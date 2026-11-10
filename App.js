@@ -21,6 +21,7 @@ import * as Linking from 'expo-linking';
 import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import MapView, { Circle, Marker, Polyline } from 'react-native-maps';
 import { Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
+import { sincronitzarRadarsAutomaticament, getCachedRadarCount } from './radarSync';
 
 const APP_LINK_SCHEME = 'gpsmotero';
 const SHARED_SEGMENT_LINK_PATH = 'tram';
@@ -1252,6 +1253,8 @@ export default function App() {
   const [userLocation, setUserLocation] = useState(null);
   const [speedKmh, setSpeedKmh] = useState(0);
   const [sectionRadarStatus, setSectionRadarStatus] = useState(null);
+  const [radarsSincronitzats, setRadarsSincronitzats] = useState([]);
+  const [radarsSyncEstat, setRadarsSyncEstat] = useState('idle'); // 'idle' | 'syncing' | 'synced' | 'error'
   const sectionRadarRef = useRef(null);
   const [destination, setDestination] = useState(null);
   const [routeCoordinates, setRouteCoordinates] = useState([]);
@@ -1857,7 +1860,9 @@ export default function App() {
     const active = sectionRadarRef.current;
 
     if (!active) {
-      const radar = SECTION_RADARS.find(
+      // Use synced radars if available, fallback to hardcoded SECTION_RADARS
+      const radarsToSearch = radarsSincronitzats.length > 0 ? radarsSincronitzats : SECTION_RADARS;
+      const radar = radarsToSearch.find(
         (item) => getDistanceKm(coordinates, item.start) <= SECTION_RADAR_TRIGGER_KM,
       );
       if (radar) {
@@ -1905,6 +1910,42 @@ export default function App() {
       remainingKm,
       overLimit,
     });
+  }, [radarsSincronitzats]);
+
+  // 🔄 RADAR SYNCHRONIZATION: Automatic background sync with fallback to local cache
+  useEffect(() => {
+    const initializeRadarSync = async () => {
+      try {
+        setRadarsSyncEstat('syncing');
+        await sincronitzarRadarsAutomaticament(setRadarsSincronitzats, {
+          forceUpdate: false,
+          onSyncStart: () => {
+            console.log('📡 Starting radar database sync...');
+          },
+          onSyncComplete: async (info) => {
+            console.log(`✅ Radar sync complete: ${info.count} radars cached`);
+            setRadarsSyncEstat('synced');
+          },
+          onSyncError: (error) => {
+            console.error('⚠️ Radar sync error:', error.message);
+            setRadarsSyncEstat('error');
+          },
+        });
+      } catch (error) {
+        console.error('Error initializing radar sync:', error);
+        setRadarsSyncEstat('error');
+      }
+    };
+
+    // Trigger sync on app load
+    initializeRadarSync();
+
+    // Optional: Setup periodic sync (e.g., every 24 hours when app is active)
+    const syncInterval = setInterval(() => {
+      initializeRadarSync();
+    }, 24 * 60 * 60 * 1000); // 24 hours
+
+    return () => clearInterval(syncInterval);
   }, []);
 
   const handleCircuitLocationUpdate = useCallback((coordinates, accuracy) => {
