@@ -22,7 +22,7 @@ import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import MapView, { Circle, Marker, Polyline } from 'react-native-maps';
 import { Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
 import { sincronitzarRadarsAutomaticament, getCachedRadarCount } from './radarSync';
-import SocialFeedComponent from './SocialFeedComponent';
+import ModulSocialRoadCrew from './ModulSocialRoadCrew';
 
 const APP_LINK_SCHEME = 'gpsmotero';
 const SHARED_SEGMENT_LINK_PATH = 'tram';
@@ -4194,7 +4194,7 @@ export default function App() {
                   </TouchableOpacity>
                 </View>
               ) : subSeccio === 'mural' ? (
-                <SocialFeedComponent />
+                <ModulSocialRoadCrew />
               ) : (
                 <View style={{ paddingBottom: 20 }}>
                   {!profileReady && (
