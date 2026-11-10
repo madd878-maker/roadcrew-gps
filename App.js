@@ -22,6 +22,7 @@ import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import MapView, { Circle, Marker, Polyline } from 'react-native-maps';
 import { Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
 import { sincronitzarRadarsAutomaticament, getCachedRadarCount } from './radarSync';
+import SocialFeedComponent from './SocialFeedComponent';
 
 const APP_LINK_SCHEME = 'gpsmotero';
 const SHARED_SEGMENT_LINK_PATH = 'tram';
@@ -3902,7 +3903,9 @@ export default function App() {
                         ? t.circuitTimeHistory
                         : subSeccio === 'compartir'
                           ? t.groupRoutes
-                          : t.myRoutes}
+                          : subSeccio === 'mural'
+                            ? 'Mural Social 🏍️'
+                            : t.myRoutes}
               </Text>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -3952,6 +3955,14 @@ export default function App() {
                   >
                     <Ionicons name="people-outline" size={22} color="#FF6600" style={styles.optionIcon} />
                     <Text style={styles.menuOptionText}>{t.groupRoutes}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    style={styles.menuOptionItem}
+                    onPress={() => setSubSeccio('mural')}
+                  >
+                    <Ionicons name="megaphone-outline" size={22} color="#FF6600" style={styles.optionIcon} />
+                    <Text style={styles.menuOptionText}>Mural Social 🏍️</Text>
                   </TouchableOpacity>
                   <View style={styles.menuOptionItemSwitch}>
                     <View style={styles.menuSwitchLabel}>
@@ -4182,6 +4193,8 @@ export default function App() {
                     </Text>
                   </TouchableOpacity>
                 </View>
+              ) : subSeccio === 'mural' ? (
+                <SocialFeedComponent />
               ) : (
                 <View style={{ paddingBottom: 20 }}>
                   {!profileReady && (

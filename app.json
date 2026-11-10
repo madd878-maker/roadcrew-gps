@@ -2,6 +2,7 @@
   "expo": {
     "name": "gps-motero",
     "slug": "gps-motero",
+    "scheme": "gpsmotero",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -19,6 +20,35 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow gps-motero to use your location to center the map and show your position."
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": [
+            "ca",
+            "es",
+            "en"
+          ]
+        }
+      ],
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-asset"
+    ]
   }
 }
