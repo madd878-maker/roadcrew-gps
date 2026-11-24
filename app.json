@@ -122,7 +122,16 @@
           "microphonePermission": "Allow $(PRODUCT_NAME) to use the microphone for group voice and videos."
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-build-properties",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-dontwarn org.webrtc.**\n-keep class org.webrtc.** { *; }"
+          }
+        }
+      ]
     ],
     "extra": {
       "expo-navigation-bar": {
