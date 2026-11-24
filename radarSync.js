@@ -23,12 +23,13 @@ const RADAR_DATA_SOURCES = [
  * @param {Function} options.onSyncStart - Called when sync starts
  * @param {Function} options.onSyncComplete - Called when sync completes
  * @param {Function} options.onSyncError - Called on sync error
+ * @param {Function} options.onLocalOnly - Called when no remote source is configured
  */
 export const sincronitzarRadarsAutomaticament = async (
   setRadarsEstat,
   options = {}
 ) => {
-  const { forceUpdate = false, onSyncStart, onSyncComplete, onSyncError } = options;
+  const { forceUpdate = false, onSyncStart, onSyncComplete, onSyncError, onLocalOnly } = options;
 
   try {
     // 1. LOAD CACHED RADARS IMMEDIATELY (Zero latency for user)
@@ -36,6 +37,13 @@ export const sincronitzarRadarsAutomaticament = async (
     if (radarsLocals) {
       setRadarsEstat(JSON.parse(radarsLocals));
       console.log('📍 Radars locals carregats de cache');
+    }
+
+    const fontsRemotes = RADAR_DATA_SOURCES.filter((url) => url && !url.includes('example.com'));
+    if (fontsRemotes.length === 0) {
+      console.log('ℹ️ Usant base de dades local de radars (sense URL remota configurada).');
+      if (onLocalOnly) onLocalOnly();
+      return;
     }
 
     // 2. CHECK NETWORK CONNECTION
@@ -70,7 +78,7 @@ export const sincronitzarRadarsAutomaticament = async (
     let ultimError = null;
 
     // Try multiple sources for redundancy
-    for (const url of RADAR_DATA_SOURCES) {
+    for (const url of fontsRemotes) {
       try {
         const resposta = await fetch(url, {
           method: 'GET',
@@ -123,7 +131,7 @@ export const sincronitzarRadarsAutomaticament = async (
 
     console.log('✅ Base de dades de radars sincronitzada i guardada localment');
   } catch (error) {
-    console.error('❌ Error durant la sincronització de radars:', error);
+    console.warn('⚠️ Sincronització de radars omesa (mode offline/local):', error.message);
     if (onSyncError) onSyncError(error);
   }
 };

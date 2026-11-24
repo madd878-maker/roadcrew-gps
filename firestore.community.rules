@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function shortText(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength
+        && value.matches('.*\\S.*');
+    }
+
+    function wallExists(postId) {
+      return exists(/databases/$(database)/documents/wall_posts/$(postId));
+    }
+
+    function routeExists(routeId) {
+      return exists(/databases/$(database)/documents/community_routes/$(routeId));
+    }
+
+    match /wall_posts/{postId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['authorId', 'authorName', 'vehicleName', 'text', 'lap', 'createdAt'])
+        && request.resource.data.keys().hasAll(['authorId', 'authorName', 'vehicleName', 'text', 'createdAt'])
+        && request.resource.data.authorId == request.auth.uid
+        && shortText(request.resource.data.authorName, 100)
+        && shortText(request.resource.data.vehicleName, 100)
+        && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+        && (!('lap' in request.resource.data) || request.resource.data.lap is map)
+        && (shortText(request.resource.data.text, 2000) || 'lap' in request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+
+      match /comments/{commentId} {
+        allow read: if signedIn() && wallExists(postId);
+        allow create: if signedIn() && wallExists(postId)
+          && request.resource.data.keys().hasOnly(['authorId', 'authorName', 'text', 'createdAt'])
+          && request.resource.data.keys().hasAll(['authorId', 'authorName', 'text', 'createdAt'])
+          && request.resource.data.authorId == request.auth.uid
+          && shortText(request.resource.data.authorName, 100)
+          && shortText(request.resource.data.text, 500)
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+      }
+    }
+
+    match /community_routes/{routeId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['authorId', 'name', 'description', 'zone', 'coordinates', 'places', 'distanceKm', 'durationMinutes', 'createdAt'])
+        && request.resource.data.keys().hasAll(['authorId', 'name', 'coordinates', 'createdAt'])
+        && request.resource.data.authorId == request.auth.uid
+        && shortText(request.resource.data.name, 150)
+        && request.resource.data.coordinates is list
+        && request.resource.data.coordinates.size() >= 2
+        && request.resource.data.coordinates.size() <= 10000
+        && (!('description' in request.resource.data) || (request.resource.data.description is string && request.resource.data.description.size() <= 1000))
+        && (!('zone' in request.resource.data) || (request.resource.data.zone is string && request.resource.data.zone.size() <= 150))
+        && (!('places' in request.resource.data) || (request.resource.data.places is list && request.resource.data.places.size() <= 100))
+        && (!('distanceKm' in request.resource.data) || (request.resource.data.distanceKm is number && request.resource.data.distanceKm >= 0))
+        && (!('durationMinutes' in request.resource.data) || (request.resource.data.durationMinutes is number && request.resource.data.durationMinutes >= 0))
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+
+      match /ratings/{uid} {
+        allow read: if signedIn() && routeExists(routeId);
+        allow create, update: if signedIn() && uid == request.auth.uid && routeExists(routeId)
+          && get(/databases/$(database)/documents/community_routes/$(routeId)).data.authorId != request.auth.uid
+          && request.resource.data.keys().hasOnly(['value', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['value', 'updatedAt'])
+          && request.resource.data.value is int
+          && request.resource.data.value >= 1 && request.resource.data.value <= 5
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if signedIn() && uid == request.auth.uid;
+      }
+
+      match /comments/{commentId} {
+        allow read: if signedIn() && routeExists(routeId);
+        allow create: if signedIn() && routeExists(routeId)
+          && request.resource.data.keys().hasOnly(['authorId', 'authorName', 'text', 'createdAt'])
+          && request.resource.data.keys().hasAll(['authorId', 'authorName', 'text', 'createdAt'])
+          && request.resource.data.authorId == request.auth.uid
+          && shortText(request.resource.data.authorName, 100)
+          && shortText(request.resource.data.text, 1000)
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+      }
+    }
+  }
+}

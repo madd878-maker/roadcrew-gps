@@ -1,35 +1,90 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
+import { NavigationBar } from 'expo-navigation-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Alert,
+  Image,
   Modal,
   Platform,
   ScrollView,
   Share,
-  StyleSheet,
   Switch,
   Text,
   TextInput,
   Vibration,
   View,
   TouchableOpacity,
+  useWindowDimensions,
 } from 'react-native';
 import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
 import { useLocales } from 'expo-localization';
 import * as Linking from 'expo-linking';
 import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import MapView, { Circle, Marker, Polyline } from 'react-native-maps';
 import { Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
-import { sincronitzarRadarsAutomaticament, getCachedRadarCount } from './radarSync';
-import ModulSocialRoadCrew from './ModulSocialRoadCrew';
+import { sincronitzarRadarsAutomaticament } from './radarSync';
+import SocialCrew from './ModulSocialRoadCrew';
+import CommunityRoutesScreen, { getCommunityRouteTexts } from './CommunityRoutesScreen';
+import IntercomScreen from './IntercomScreen';
+import { buildRecordedRoute, validCoordinate, validRoute as validCommunityRoute } from './communityRoutes';
+import { publishOnlineRoute } from './firestoreSocial';
+import { inicialitzarNotificacions } from './pushNotifications';
+import { carService } from './carService';
+import { fetchOsrmRoute } from './osrm';
+import { geocodePlace } from './geocoding';
+import * as Speech from 'expo-speech';
+import {routeRecordingTexts, translations } from './translations';
+import { styles } from './AppStyles';
+import {
+  APP_LINK_SCHEME,
+  darkMapStyle,
+  officialCircuitCountries,
+  initialLocation,
+  SECTION_RADARS,
+  SECTION_RADAR_TRIGGER_KM,
+  SECTION_RADAR_MAX_DURATION_MS,
+  buildSimulatedRoadLeg,
+  getDistanceKm,
+  createFuelStop,
+  createFuelStopAtDistance,
+  formatTime,
+  createTimedSegmentShareUrl,
+  parseSharedTimedSegmentUrl,
+  parseGroupInvitationId,
+  createTimedSegmentId,
+  getClosestPathProgress,
+  normalizeSearchText,
+} from "./mapUtils";
+import {
+  describeStep,
+  formatDistanceMeters,
+  formatDuration,
+  getNavigationTexts,
+  getStepIcon,
+} from './navigation';
+import RanquingsCircuitsComponent from './RanquingsCircuitsComponent';
+import SplashScreen from './SplashScreen';
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
 
-const APP_LINK_SCHEME = 'gpsmotero';
-const SHARED_SEGMENT_LINK_PATH = 'tram';
-const DRIVER_PROFILE_STORAGE_KEY = '@gps-motero/driver-profile-v1';
-const CIRCUIT_HISTORY_STORAGE_KEY = '@gps-motero/circuit-history-v1';
-export const ROUTES_HISTORY_STORAGE_KEY = '@gps-motero/routes-history-v1';
-const TIMED_SEGMENTS_STORAGE_KEY = '@gps-motero/timed-segments-v1';
+const DRIVER_PROFILE_STORAGE_KEY = '@roadcrew/driver-profile-v1';
+const CIRCUIT_HISTORY_STORAGE_KEY = '@roadcrew/circuit-history-v1';
+export const ROUTES_HISTORY_STORAGE_KEY = '@roadcrew/routes-history-v1';
+const TIMED_SEGMENTS_STORAGE_KEY = '@roadcrew/timed-segments-v1';
+const LEGACY_STORAGE_KEYS = {
+  [DRIVER_PROFILE_STORAGE_KEY]: '@gps-motero/driver-profile-v1',
+  [CIRCUIT_HISTORY_STORAGE_KEY]: '@gps-motero/circuit-history-v1',
+  [ROUTES_HISTORY_STORAGE_KEY]: '@gps-motero/routes-history-v1',
+  [TIMED_SEGMENTS_STORAGE_KEY]: '@gps-motero/timed-segments-v1',
+};
 const CIRCUIT_START_RADIUS_METERS = 35;
 const CIRCUIT_CHECKPOINT_RADIUS_METERS = 45;
 const MIN_CIRCUIT_DURATION_MS = 15000;
@@ -37,1147 +92,53 @@ const TIMED_SEGMENT_RADIUS_METERS = 45;
 const MIN_TIMED_SEGMENT_DURATION_MS = 5000;
 const CIRCUIT_SPLIT_COUNT = 4;
 
-const translations = {
-  ca: {
-    menu: 'MENÚ',
-    myRoutes: 'Les meves rutes',
-    shareTimedSegment: 'Compartir tram',
-    shareTimedSegmentMessage: 'Et comparteixo el tram «{name}» per a GPS Motard. Obre l’enllaç per afegir-lo:',
-    importTimedSegmentTitle: 'Tram compartit',
-    importTimedSegmentInvalid: 'L’enllaç no conté un tram vàlid.',
-    importTimedSegmentDuplicate: 'Ja tens aquest tram desat.',
-    importTimedSegmentPrompt: 'Vols afegir el tram «{name}» als teus trams? Només inclou el nom i els punts d’inici i final; no inclou cap dada del conductor.',
-    importTimedSegmentAction: 'Afegir tram',
-    importTimedSegmentDone: 'Tram afegit.',
-    groupRoutes: 'Compartir ruta / Rodar en grup',
-    shareCurrentRoute: 'Compartir la ruta actual',
-    groupRoutesDescription: 'Els grups permetran compartir una ruta i la posició en temps real.',
-    groupRoutesUnavailable: 'Els grups i la ubicació en temps real encara no estan disponibles: no hi ha cap servei de sincronització connectat.',
-    createRouteGroup: 'Crear grup de ruta',
-    createRouteGroupHint: 'Enllaços de grup no disponibles encara',
-    joinExistingRoute: 'Unir-se a una ruta existent',
-    groupCodePlaceholder: 'Introdueix el codi o enllaç del company...',
-    joinRouteGroup: 'Unir-se al grup',
-    groupCodeRequired: 'Introdueix un codi o enllaç de grup.',
-    circuitTimeHistory: 'Historial de temps i circuits',
-    timerModes: 'Mode de Navegació / Cronòmetres',
-    rainAlerts: 'Alertes de pluja',
-    rainAlertsUnavailable: 'Encara no hi ha cap servei meteorològic connectat.',
-    avoidHighwaysUnavailable: 'Evitar autopistes encara no afecta les rutes simulades.',
-    routeHistoryTitle: 'Historial de les meves rutes',
-    routeHistoryDescription: 'Aquí es mostraran les teves rutes de carrer guardades. En seleccionar-ne una, es recalcula un traçat simulat des de la ubicació actual.',
-    noRouteHistory: 'Encara no hi ha rutes desades. Aquesta aplicació encara no permet desar rutes de carrer.',
-    routeHistoryLoading: 'Carregant les rutes...',
-    routeHistoryError: 'No s’ha pogut carregar l’historial de rutes.',
-    routeHistoryExample: 'Ruta de diumenge (exemple)',
-    routeHistoryExampleDescription: 'Carreteres secundàries amb corbes',
-    routeHistoryExampleNotice: 'Aquesta és només una mostra; no és una ruta desada.',
-    back: 'Tornar',
-    official: 'Circuits Oficials',
-    searchDestinations: 'Cerca un circuit o destí',
-    noSearchResults: 'No s’han trobat destinacions.',
-    clearRoute: 'Netejar',
-    holdToCancelRoute: 'Mantén premut 2 segons per cancel·lar la ruta o sortir del mode circuit o tram.',
-    rankings: 'Rànquings',
-    anonymousRanking: 'Participar-hi de manera anònima',
-    anonymousRankingHint: 'Els teus temps es mostraran sense identificar-te.',
-    publicRankingHint: 'El teu perfil serà visible als rànquings.',
-    spain: 'Espanya',
-    germany: 'Alemanya',
-    italy: 'Itàlia',
-    unitedKingdom: 'Regne Unit',
-    france: 'França',
-    portugal: 'Portugal',
-    generate: 'Generar Circuit',
-    segment: 'Tram Cronometrat',
-    myProfile: 'Perfil del conductor',
-    driverName: 'Nom del conductor',
-    vehicles: 'Vehicles',
-    vehicleName: 'Nom o model',
-    addVehicle: 'Afegir vehicle',
-    removeVehicle: 'Eliminar vehicle',
-    removeVehicleConfirm: 'Vols eliminar aquest vehicle del perfil?',
-    changeVehicleType: 'Canviar el tipus de vehicle',
-    noVehicles: 'Encara no has afegit cap vehicle.',
-    vehicle: 'Vehicle',
-    noVehicleSelected: 'Sense vehicle seleccionat',
-    useForRoute: 'Utilitzar per a la ruta',
-    selectedForRoute: 'Seleccionat per a la ruta',
-    loadingProfile: 'Carregant el perfil...',
-    profileStorageError: 'No s’ha pogut carregar o desar el perfil del conductor.',
-    circuitStart: 'Inici del circuit',
-    selectCircuitStart: 'Mantén premut el mapa per marcar l’inici. Passa-hi per començar i torna-hi per acabar. Mantén l’app oberta.',
-    waitingForCircuitStart: 'Punt d’inici fixat. Passa-hi per començar a gravar. Mantén l’app oberta.',
-    recordingCircuit: 'Gravant el circuit. Torna a passar per l’inici per acabar. Mantén l’app oberta.',
-    circuitHistory: 'Circuits',
-    circuitMode: 'Mode Circuit',
-    timedSegments: 'Trams Cronometrats',
-    createTimedSegment: 'Crear tram',
-    timedSegmentStart: 'Inici',
-    timedSegmentFinish: 'Final',
-    selectTimedSegmentStart: 'Mantén premut el mapa per marcar l’inici del tram.',
-    selectTimedSegmentFinish: 'Ara mantén premut el mapa per marcar el final del tram.',
-    waitingForTimedSegmentStart: 'Inici verd i final vermell fixats. En arribar a l’inici verd començarà el crono.',
-    recordingTimedSegment: 'Cronometratge en curs. En arribar al final vermell, es desarà el temps.',
-    timedSegmentRanking: 'Rànquing anònim',
-    timedSegmentRankingLocal: 'Rànquing local d’aquest dispositiu; no es desa el nom del conductor.',
-    localPosition: 'La teva millor posició local',
-    myTime: 'El teu temps',
-    timedSegmentFinished: 'Tram completat. El resultat s’ha desat.',
-    startTimedSegmentPrompt: 'La ruta passa pel tram «{name}». Vols cronometrar-lo? El crono començarà automàticament a l’inici.',
-    startTimedSegmentAction: 'Sí, cronometrar',
-    showPublicCircuits: 'Mostrar circuits públics al mapa',
-    showPublicSegments: 'Mostrar trams públics al mapa',
-    timedSegmentRouteStarted: 'Cronometratge preparat: començarà en passar per l’inici verd.',
-    publicMapLocalNotice: 'La visibilitat pública només és local en aquest dispositiu; encara no hi ha sincronització en línia.',
-    runTimedSegment: 'Fer aquest tram',
-    noTimedSegments: 'Encara no has creat cap tram.',
-    timedSegmentStorageError: 'No s’han pogut carregar o desar els trams cronometrats.',
-    appInstructions: 'Instruccions d’ús',
-    generalInstructionsTitle: 'Ús general',
-    generalInstructions: 'Cerca una destinació a la barra superior i prem Retorn per veure la ruta. Al perfil, introdueix el nom, afegeix fins a cinc vehicles i toca la icona per canviar entre moto i cotxe. Selecciona el cercle del vehicle que faràs servir; els canvis es desen automàticament. Per cancel·lar una ruta o sortir del mode circuit o tram, mantén premuda la X durant 2 segons.',
-    circuitInstructionsTitle: 'Mode Circuit',
-    circuitInstructions: 'Obre Mode de Navegació / Cronòmetres i prem Gravar Nou Circuit. Mantén premut el mapa per marcar la sortida. Quan passis per la sortida començarà la gravació; torna-hi per acabar-la i desar el circuit. A Historial de temps i circuits podràs consultar-ne els temps i el rànquing. Per provar-ho, prem Circuit simulat de prova, desa’l i selecciona’l a l’historial per simular una volta.',
-    timedSegmentInstructionsTitle: 'Trams cronometrats',
-    timedSegmentInstructions: 'A Mode de Navegació / Cronòmetres, prem Crear tram. Mantén premut el mapa per marcar l’inici (verd) i torna a mantenir-lo premut per marcar el final (vermell). En arribar a l’inici verd començarà el crono, que s’aturarà en arribar al final vermell; no cal tornar a passar per l’inici. Si crees una ruta que passa pel tram, podràs activar-ne el cronometratge quan t’ho pregunti l’app. A Trams Cronometrats, toca un tram desat per veure el rànquing local o per tornar-lo a fer. Des del detall també pots compartir-lo amb un enllaç; qui el rep ha d’acceptar-lo.',
-    mapDisplayInstructions: 'Al menú principal pots mostrar o amagar els circuits i trams públics del mapa. La preferència de corbes modifica els traçats simulats de les noves rutes. Evitar autopistes encara no modifica el traçat: no hi ha cap servei de rutes reals connectat. Les cerques sense coincidències són simulades.',
-    rankingPrivacyInstructions: 'Cal permetre l’accés a la ubicació i mantenir l’app oberta mentre graves o cronometres. Els temps dels trams es desen només en aquest dispositiu, sense nom del conductor; s’hi mostra el vehicle. Els circuits marcats com a públics també són locals fins que es configuri la compartició en línia.',
-    runCircuit: 'Córrer-hi',
-    noSavedCircuits: 'Encara no has desat cap circuit.',
-    saveCircuitTitle: 'Desar circuit',
-    circuitName: 'Nom del circuit',
-    saveCircuit: 'Desar circuit',
-    cancel: 'Cancel·lar',
-    circuitHistoryStorageError: 'No s’ha pogut carregar o desar l’historial de circuits.',
-    circuitGpsAccuracyWarning: 'Cal una ubicació GPS més precisa per gravar el circuit.',
-    circuitVisibility: 'Visibilitat del circuit',
-    publicCircuit: 'Públic',
-    privateCircuit: 'Privat',
-    localPublicNotice: 'La publicació entre usuaris requereix configurar Firebase. De moment el circuit només es desa en aquest dispositiu.',
-    publicCircuitsLocalOnly: 'Els circuits públics d’aquest mapa són locals fins que es connecti Firebase.',
-    circuitRankings: 'Rànquing del circuit',
-    generalRanking: 'Rànquing general',
-    personalBestLaps: 'Les teves 10 millors voltes',
-    noLapRecords: 'Encara no hi ha voltes registrades.',
-    demoCircuit: 'Circuit simulat de prova',
-    demoCircuitHint: 'Crea un circuit de mostra per provar el desat i els cronòmetres.',
-    simulateLap: 'Simular una volta (12 s)',
-    simulatedLapRunning: 'Volta simulada en curs...',
-    driver: 'Conductor',
-    usedVehicle: 'Vehicle',
-    downloadCircuit: 'Descarregar al dispositiu',
-    circuitDownloaded: 'El circuit ja està desat en aquest dispositiu.',
-    localCircuit: 'Només en aquest dispositiu',
-    openCircuit: 'Obrir circuit',
-    bestLap: 'Millor volta',
-    lastLap: 'Última volta',
-    currentLap: 'Volta actual',
-    waitingForStartLine: 'Surt de la zona d’inici i torna-hi per començar la volta.',
-    currentSegment: 'Parcial actual',
-    split: 'Parcial',
-    bestSplit: 'Millor',
-    motorcycle: 'Moto',
-    car: 'Cotxe',
-    curves: 'Prioritzar carreteres amb corbes',
-    record: 'Gravar Nou Circuit',
-    simulate: 'Simular Volta Completa',
-    publish: 'Publicar a la comunitat',
-    newSegment: 'Dibuixar nou Tram',
-    tapMap: 'Mantén premut el mapa per marcar el punt A i després el punt B.',
-    startLine: 'Mantén premut el mapa per fixar la línia de meta.',
-    historyTitle: 'Historial de Rutes',
-    portRoute: 'Ruta: Port de la Bonaigua',
-    montmelo: 'Tandes: Circuit de Montmeló',
-    photos: 'Fotos del dia',
-    share: 'Compartir ruta',
-    close: 'Tancar',
-    lap: 'Volta',
-    reset: 'Reiniciar',
-    emergency: 'Avaria',
-    fuel: 'Benzina',
-    hazard: 'Perill',
-    menuButton: 'Menú',
-    longRoute: 'Avís de ruta llarga',
-    searchingFuel: 'Cercant benzinera...',
-    recalculate: 'Cerca una benzinera',
-    dismiss: 'Ignorar',
-    gasRouteNotice: '⛽ Ruta desviada cap a la propera benzinera',
-    gasCriticalNotice: '⚠️ Alerta: Benzinera a més de 50km. Reencaminant a la benzinera anterior propera!',
-    audioSettings: 'Ajustos d’àudio',
-    groupVolume: 'Volum del grup',
-    voiceChannel: 'Canal de veu',
-    groupChannel: 'Grup',
-    ridingChannel: 'Pilotatge',
-    avoidHighways: 'Evitar Autopistes ⛔🛣️',
-    muteMicrophone: 'Silenciar micròfon',
-    unmuteMicrophone: 'Activar micròfon',
-    gpsError: 'No s’ha pogut obtenir la ubicació.',
-    sectionRadar: 'Radar de tram',
-    sectionAverageSpeed: 'Mitjana',
-    sectionSpeedLimit: 'Límit',
-    sectionRemaining: 'Queden',
-    sectionOverLimit: 'Redueix la velocitat: mitjana per sobre del límit',
-    localOnly: 'El circuit s’ha desat només durant aquesta sessió.',
-    noTrack: 'Primer grava un circuit i simula una volta.',
-    private: 'Privat',
-  },
-  es: {
-    menu: 'MENÚ',
-    myRoutes: 'Mis Rutas',
-    shareTimedSegment: 'Compartir tramo',
-    shareTimedSegmentMessage: 'Te comparto el tramo «{name}» para GPS Motard. Abre el enlace para añadirlo:',
-    importTimedSegmentTitle: 'Tramo compartido',
-    importTimedSegmentInvalid: 'El enlace no contiene un tramo válido.',
-    importTimedSegmentDuplicate: 'Ya tienes este tramo guardado.',
-    importTimedSegmentPrompt: '¿Quieres añadir el tramo «{name}» a tus tramos? Solo incluye el nombre y los puntos de inicio y final; no incluye ningún dato del conductor.',
-    importTimedSegmentAction: 'Añadir tramo',
-    importTimedSegmentDone: 'Tramo añadido.',
-    groupRoutes: 'Compartir ruta / Rodar en grupo',
-    shareCurrentRoute: 'Compartir la ruta actual',
-    groupRoutesDescription: 'Los grupos permitirán compartir una ruta y la posición en tiempo real.',
-    groupRoutesUnavailable: 'Los grupos y la ubicación en tiempo real aún no están disponibles: no hay ningún servicio de sincronización conectado.',
-    createRouteGroup: 'Crear grupo de ruta',
-    createRouteGroupHint: 'Enlaces de grupo aún no disponibles',
-    joinExistingRoute: 'Unirse a una ruta existente',
-    groupCodePlaceholder: 'Introduce el código o enlace de tu compañero...',
-    joinRouteGroup: 'Unirse al grupo',
-    groupCodeRequired: 'Introduce un código o enlace de grupo.',
-    circuitTimeHistory: 'Historial de tiempos y circuitos',
-    timerModes: 'Modo de Navegación / Cronómetros',
-    rainAlerts: 'Alertas de lluvia',
-    rainAlertsUnavailable: 'Todavía no hay ningún servicio meteorológico conectado.',
-    avoidHighwaysUnavailable: 'Evitar autopistas todavía no afecta a las rutas simuladas.',
-    routeHistoryTitle: 'Historial de Mis Rutas',
-    routeHistoryDescription: 'Aquí se mostrarán tus rutas de calle guardadas. Al seleccionar una, se recalcula un trazado simulado desde la ubicación actual.',
-    noRouteHistory: 'Todavía no hay rutas guardadas. Esta aplicación aún no permite guardar rutas de calle.',
-    routeHistoryLoading: 'Cargando rutas...',
-    routeHistoryError: 'No se ha podido cargar el historial de rutas.',
-    routeHistoryExample: 'Ruta de domingo (ejemplo)',
-    routeHistoryExampleDescription: 'Carreteras secundarias con curvas',
-    routeHistoryExampleNotice: 'Esto es solo una muestra; no es una ruta guardada.',
-    back: 'Volver',
-    official: 'Circuitos Oficiales',
-    searchDestinations: 'Busca un circuito o destino',
-    noSearchResults: 'No se encontraron destinos.',
-    clearRoute: 'Limpiar',
-    holdToCancelRoute: 'Mantén pulsado 2 segundos para cancelar la ruta o salir del modo circuito o tramo.',
-    rankings: 'Rankings',
-    anonymousRanking: 'Participar de forma anónima',
-    anonymousRankingHint: 'Tus tiempos se mostrarán sin identificarte.',
-    publicRankingHint: 'Tu perfil será visible en los rankings.',
-    spain: 'España',
-    germany: 'Alemania',
-    italy: 'Italia',
-    unitedKingdom: 'Reino Unido',
-    france: 'Francia',
-    portugal: 'Portugal',
-    generate: 'Generar Circuito',
-    segment: 'Tramo Cronometrado',
-    myProfile: 'Perfil del conductor',
-    driverName: 'Nombre del conductor',
-    vehicles: 'Vehículos',
-    vehicleName: 'Nombre o modelo',
-    addVehicle: 'Añadir vehículo',
-    removeVehicle: 'Eliminar vehículo',
-    removeVehicleConfirm: '¿Quieres eliminar este vehículo del perfil?',
-    changeVehicleType: 'Cambiar el tipo de vehículo',
-    noVehicles: 'Todavía no has añadido ningún vehículo.',
-    vehicle: 'Vehículo',
-    noVehicleSelected: 'Sin vehículo seleccionado',
-    useForRoute: 'Usar para la ruta',
-    selectedForRoute: 'Seleccionado para la ruta',
-    loadingProfile: 'Cargando el perfil...',
-    profileStorageError: 'No se ha podido cargar o guardar el perfil del conductor.',
-    circuitStart: 'Inicio del circuito',
-    selectCircuitStart: 'Mantén pulsado el mapa para marcar el inicio. Pasa por él para empezar y vuelve para terminar. Mantén la app abierta.',
-    waitingForCircuitStart: 'Punto de inicio fijado. Pasa por él para empezar a grabar. Mantén la app abierta.',
-    recordingCircuit: 'Grabando el circuito. Vuelve a pasar por el inicio para terminar. Mantén la app abierta.',
-    circuitHistory: 'Circuitos',
-    circuitMode: 'Modo Circuito',
-    timedSegments: 'Tramos cronometrados',
-    createTimedSegment: 'Crear tramo',
-    timedSegmentStart: 'Inicio',
-    timedSegmentFinish: 'Final',
-    selectTimedSegmentStart: 'Mantén pulsado el mapa para marcar el inicio del tramo.',
-    selectTimedSegmentFinish: 'Ahora mantén pulsado el mapa para marcar el final del tramo.',
-    waitingForTimedSegmentStart: 'Inicio verde y final rojo fijados. Al llegar al inicio verde empezará el crono.',
-    recordingTimedSegment: 'Cronometraje en curso. Al llegar al final rojo, se guardará el tiempo.',
-    timedSegmentRanking: 'Ranking anónimo',
-    timedSegmentRankingLocal: 'Ranking local de este dispositivo; no se guarda el nombre del conductor.',
-    localPosition: 'Tu mejor puesto local',
-    myTime: 'Tu tiempo',
-    timedSegmentFinished: 'Tramo completado. El resultado se ha guardado.',
-    startTimedSegmentPrompt: 'La ruta pasa por el tramo «{name}». ¿Quieres cronometrarlo? El crono empezará automáticamente en el inicio.',
-    startTimedSegmentAction: 'Sí, cronometrar',
-    showPublicCircuits: 'Mostrar circuitos públicos en el mapa',
-    showPublicSegments: 'Mostrar tramos públicos en el mapa',
-    timedSegmentRouteStarted: 'Cronometraje preparado: empezará al pasar por el inicio verde.',
-    publicMapLocalNotice: 'La visibilidad pública solo es local en este dispositivo; todavía no hay sincronización en línea.',
-    runTimedSegment: 'Hacer este tramo',
-    noTimedSegments: 'Todavía no has creado ningún tramo.',
-    timedSegmentStorageError: 'No se han podido cargar o guardar los tramos cronometrados.',
-    appInstructions: 'Instrucciones de uso',
-    generalInstructionsTitle: 'Uso general',
-    generalInstructions: 'Busca un destino en la barra superior y pulsa Intro para ver la ruta. En el perfil, introduce el nombre, añade hasta cinco vehículos y toca el icono para cambiar entre moto y coche. Selecciona el círculo del vehículo que usarás; los cambios se guardan automáticamente. Para cancelar una ruta o salir del modo circuito o tramo, mantén pulsada la X durante 2 segundos.',
-    circuitInstructionsTitle: 'Modo Circuito',
-    circuitInstructions: 'Abre Modo de Navegación / Cronómetros y pulsa Grabar Nuevo Circuito. Mantén pulsado el mapa para marcar la salida. Al pasar por la salida empezará la grabación; vuelve a pasar por ella para terminarla y guardar el circuito. En Historial de tiempos y circuitos podrás consultar sus tiempos y el ranking. Para probarlo, pulsa Circuito simulado de prueba, guárdalo y selecciónalo en el historial para simular una vuelta.',
-    timedSegmentInstructionsTitle: 'Tramos cronometrados',
-    timedSegmentInstructions: 'En Modo de Navegación / Cronómetros, pulsa Crear tramo. Mantén pulsado el mapa para marcar el inicio (verde) y vuelve a mantenerlo pulsado para marcar el final (rojo). Al llegar al inicio verde empezará el crono y se detendrá al llegar al final rojo; no es necesario volver a pasar por el inicio. Si creas una ruta que pasa por el tramo, podrás activar el cronometraje cuando te lo pregunte la app. En Tramos cronometrados, toca un tramo guardado para ver el ranking local o volver a recorrerlo. Desde su detalle también puedes compartirlo con un enlace; quien lo recibe debe aceptarlo.',
-    mapDisplayInstructions: 'En el menú principal puedes mostrar u ocultar los circuitos y tramos públicos del mapa. La preferencia de curvas modifica los trazados simulados de las nuevas rutas. Evitar autopistas todavía no modifica el trazado: no hay ningún servicio de rutas reales conectado. Las búsquedas sin coincidencias son simuladas.',
-    rankingPrivacyInstructions: 'Debes permitir el acceso a la ubicación y mantener la app abierta mientras grabas o cronometras. Los tiempos de los tramos se guardan solo en este dispositivo, sin el nombre del conductor; se muestra el vehículo. Los circuitos marcados como públicos también son locales hasta que se configure la publicación en línea.',
-    runCircuit: 'Correr en él',
-    noSavedCircuits: 'Todavía no has guardado ningún circuito.',
-    saveCircuitTitle: 'Guardar circuito',
-    circuitName: 'Nombre del circuito',
-    saveCircuit: 'Guardar circuito',
-    cancel: 'Cancelar',
-    circuitHistoryStorageError: 'No se ha podido cargar o guardar el historial de circuitos.',
-    circuitGpsAccuracyWarning: 'Se necesita una ubicación GPS más precisa para grabar el circuito.',
-    circuitVisibility: 'Visibilidad del circuito',
-    publicCircuit: 'Público',
-    privateCircuit: 'Privado',
-    localPublicNotice: 'La publicación entre usuarios requiere configurar Firebase. Por ahora el circuito solo se guarda en este dispositivo.',
-    publicCircuitsLocalOnly: 'Los circuitos públicos de este mapa son locales hasta conectar Firebase.',
-    circuitRankings: 'Ranking del circuito',
-    generalRanking: 'Ranking general',
-    personalBestLaps: 'Tus 10 mejores vueltas',
-    noLapRecords: 'Todavía no hay vueltas registradas.',
-    demoCircuit: 'Circuito simulado de prueba',
-    demoCircuitHint: 'Crea un circuito de muestra para probar el guardado y los cronómetros.',
-    simulateLap: 'Simular una vuelta (12 s)',
-    simulatedLapRunning: 'Vuelta simulada en curso...',
-    driver: 'Conductor',
-    usedVehicle: 'Vehículo',
-    downloadCircuit: 'Descargar al dispositivo',
-    circuitDownloaded: 'El circuito ya está guardado en este dispositivo.',
-    localCircuit: 'Solo en este dispositivo',
-    openCircuit: 'Abrir circuito',
-    bestLap: 'Mejor vuelta',
-    lastLap: 'Última vuelta',
-    currentLap: 'Vuelta actual',
-    waitingForStartLine: 'Sal de la zona de inicio y vuelve a ella para empezar la vuelta.',
-    currentSegment: 'Parcial actual',
-    split: 'Parcial',
-    bestSplit: 'Mejor',
-    motorcycle: 'Moto',
-    car: 'Coche',
-    curves: 'Priorizar carreteras con curvas',
-    record: 'Grabar Nuevo Circuito',
-    simulate: 'Simular Vuelta Completa',
-    publish: 'Publicar en la comunidad',
-    newSegment: 'Dibujar nuevo Tramo',
-    tapMap: 'Mantén pulsado el mapa para marcar el punto A y después el punto B.',
-    startLine: 'Mantén pulsado el mapa para fijar la línea de meta.',
-    historyTitle: 'Historial de Rutas',
-    portRoute: 'Ruta: Puerto de la Bonaigua',
-    montmelo: 'Tandas: Circuito de Montmeló',
-    photos: 'Fotos del día',
-    share: 'Compartir ruta',
-    close: 'Cerrar',
-    lap: 'Vuelta',
-    reset: 'Reiniciar',
-    emergency: 'Avería',
-    fuel: 'Gasolina',
-    hazard: 'Peligro',
-    menuButton: 'Menú',
-    longRoute: 'Aviso de ruta larga',
-    searchingFuel: 'Buscando gasolinera...',
-    recalculate: 'Buscar una gasolinera',
-    dismiss: 'Ignorar',
-    gasRouteNotice: '⛽ Ruta desviada hacia la próxima gasolinera',
-    gasCriticalNotice: '⚠️ Alerta: Gasolinera a más de 50km. ¡Reencaminando a la gasolinera anterior más cercana!',
-    audioSettings: 'Ajustes de audio',
-    groupVolume: 'Volumen del grupo',
-    voiceChannel: 'Canal de voz',
-    groupChannel: 'Grupo',
-    ridingChannel: 'Pilotaje',
-    avoidHighways: 'Evitar autopistas ⛔🛣️',
-    muteMicrophone: 'Silenciar micrófono',
-    unmuteMicrophone: 'Activar micrófono',
-    gpsError: 'No se ha podido obtener la ubicación.',
-    sectionRadar: 'Radar de tramo',
-    sectionAverageSpeed: 'Media',
-    sectionSpeedLimit: 'Límite',
-    sectionRemaining: 'Quedan',
-    sectionOverLimit: 'Reduce la velocidad: media por encima del límite',
-    localOnly: 'El circuito solo se ha guardado durante esta sesión.',
-    noTrack: 'Primero graba un circuito y simula una vuelta.',
-    private: 'Privado',
-  },
-  en: {
-    menu: 'MENU',
-    myRoutes: 'My Routes',
-    shareTimedSegment: 'Share segment',
-    shareTimedSegmentMessage: 'I’m sharing the segment “{name}” for GPS Motard. Open the link to add it:',
-    importTimedSegmentTitle: 'Shared segment',
-    importTimedSegmentInvalid: 'The link does not contain a valid segment.',
-    importTimedSegmentDuplicate: 'You already have this segment saved.',
-    importTimedSegmentPrompt: 'Add the segment “{name}” to your segments? It only contains the name and the start and finish points, with no driver data.',
-    importTimedSegmentAction: 'Add segment',
-    importTimedSegmentDone: 'Segment added.',
-    groupRoutes: 'Share route / Group ride',
-    shareCurrentRoute: 'Share current route',
-    groupRoutesDescription: 'Groups will allow you to share a route and real-time location.',
-    groupRoutesUnavailable: 'Groups and real-time location are not yet available: no synchronization service is connected.',
-    createRouteGroup: 'Create route group',
-    createRouteGroupHint: 'Group links are not available yet',
-    joinExistingRoute: 'Join an existing route',
-    groupCodePlaceholder: 'Enter your companion’s group code or link...',
-    joinRouteGroup: 'Join group',
-    groupCodeRequired: 'Enter a group code or link.',
-    circuitTimeHistory: 'Times and circuits history',
-    timerModes: 'Navigation Mode / Timers',
-    rainAlerts: 'Rain alerts',
-    rainAlertsUnavailable: 'No weather service is connected yet.',
-    avoidHighwaysUnavailable: 'Avoid highways does not yet affect simulated routes.',
-    routeHistoryTitle: 'My Routes history',
-    routeHistoryDescription: 'Your saved road routes will appear here. Selecting one recalculates a simulated path from your current location.',
-    noRouteHistory: 'There are no saved routes yet. This app cannot save road routes yet.',
-    routeHistoryLoading: 'Loading routes...',
-    routeHistoryError: 'Could not load route history.',
-    routeHistoryExample: 'Sunday route (example)',
-    routeHistoryExampleDescription: 'Curvy secondary roads',
-    routeHistoryExampleNotice: 'This is only an example, not a saved route.',
-    back: 'Back',
-    official: 'Official Circuits',
-    searchDestinations: 'Search for a circuit or destination',
-    noSearchResults: 'No destinations found.',
-    clearRoute: 'Clear',
-    holdToCancelRoute: 'Press and hold for 2 seconds to cancel the route or exit circuit or segment mode.',
-    rankings: 'Rankings',
-    anonymousRanking: 'Participate anonymously',
-    anonymousRankingHint: 'Your times will be shown without identifying you.',
-    publicRankingHint: 'Your profile will be visible in the rankings.',
-    spain: 'Spain',
-    germany: 'Germany',
-    italy: 'Italy',
-    unitedKingdom: 'United Kingdom',
-    france: 'France',
-    portugal: 'Portugal',
-    generate: 'Generate Circuit',
-    segment: 'Timed Segment',
-    myProfile: 'Rider profile',
-    driverName: 'Driver name',
-    vehicles: 'Vehicles',
-    vehicleName: 'Name or model',
-    addVehicle: 'Add vehicle',
-    removeVehicle: 'Remove vehicle',
-    removeVehicleConfirm: 'Remove this vehicle from your profile?',
-    changeVehicleType: 'Change vehicle type',
-    noVehicles: 'You have not added any vehicles yet.',
-    vehicle: 'Vehicle',
-    noVehicleSelected: 'No vehicle selected',
-    useForRoute: 'Use for this route',
-    selectedForRoute: 'Selected for this route',
-    loadingProfile: 'Loading profile...',
-    profileStorageError: 'Could not load or save the driver profile.',
-    circuitStart: 'Circuit start',
-    selectCircuitStart: 'Long-press the map to mark the start. Pass it to start recording and return to finish. Keep the app open.',
-    waitingForCircuitStart: 'Start point set. Pass it to start recording. Keep the app open.',
-    recordingCircuit: 'Recording the circuit. Pass the start point again to finish. Keep the app open.',
-    circuitHistory: 'Circuits',
-    circuitMode: 'Circuit mode',
-    timedSegments: 'Timed segments',
-    createTimedSegment: 'Create segment',
-    timedSegmentStart: 'Start',
-    timedSegmentFinish: 'Finish',
-    selectTimedSegmentStart: 'Long-press the map to mark the segment start.',
-    selectTimedSegmentFinish: 'Now long-press the map to mark the segment finish.',
-    waitingForTimedSegmentStart: 'Green start and red finish set. The timer starts when you reach the green start.',
-    recordingTimedSegment: 'Timing in progress. Your time will be saved at the red finish.',
-    timedSegmentRanking: 'Anonymous ranking',
-    timedSegmentRankingLocal: 'Ranking saved locally on this device; driver names are not stored.',
-    localPosition: 'Your best local position',
-    myTime: 'Your time',
-    timedSegmentFinished: 'Segment complete. The result has been saved.',
-    startTimedSegmentPrompt: 'The route passes through “{name}”. Would you like to time it? The timer starts automatically at the start point.',
-    startTimedSegmentAction: 'Yes, time it',
-    showPublicCircuits: 'Show public circuits on map',
-    showPublicSegments: 'Show public timed segments on map',
-    timedSegmentRouteStarted: 'Timing is ready and will start when you pass the green start point.',
-    publicMapLocalNotice: 'Public visibility is local to this device; online synchronization is not configured.',
-    runTimedSegment: 'Run this segment',
-    noTimedSegments: 'You have not created any segments yet.',
-    timedSegmentStorageError: 'Could not load or save timed segments.',
-    appInstructions: 'How to use the app',
-    generalInstructionsTitle: 'Getting started',
-    generalInstructions: 'Search for a destination in the top bar and press Enter to view the route. In your profile, enter your name, add up to five vehicles and tap the icon to switch between motorcycle and car. Select the circle for the vehicle you will use; changes are saved automatically. To cancel a route or exit circuit or segment mode, press and hold X for 2 seconds.',
-    circuitInstructionsTitle: 'Circuit mode',
-    circuitInstructions: 'Open Navigation Mode / Timers and tap Record New Circuit. Long-press the map to mark the start. Passing the start begins recording; pass it again to finish and save the circuit. View its times and ranking in Times and circuits history. To try the demo, tap Simulated test circuit, save it and select it in the history to simulate a lap.',
-    timedSegmentInstructionsTitle: 'Timed segments',
-    timedSegmentInstructions: 'In Navigation Mode / Timers, tap Create segment. Long-press the map to mark the start (green), then long-press again to mark the finish (red). The timer starts when you reach the green start and stops at the red finish; you do not need to cross the start again. If you create a route that passes through a segment, the app can ask whether to time it. In Timed segments, tap a saved segment to view its local ranking or ride it again. From its detail you can also share it with a link; the recipient must accept it.',
-    mapDisplayInstructions: 'In the main menu you can show or hide public circuits and segments on the map. The curves preference changes the simulated paths of new routes. Avoid highways does not yet change the path: no real routing service is connected. Searches without a match are simulated.',
-    rankingPrivacyInstructions: 'Allow location access and keep the app open while recording or timing. Segment times are saved only on this device without the driver’s name; the vehicle is shown. Circuits marked public are also local until online sharing is configured.',
-    runCircuit: 'Run this circuit',
-    noSavedCircuits: 'You have not saved any circuits yet.',
-    saveCircuitTitle: 'Save circuit',
-    circuitName: 'Circuit name',
-    saveCircuit: 'Save circuit',
-    cancel: 'Cancel',
-    circuitHistoryStorageError: 'Could not load or save circuit history.',
-    circuitGpsAccuracyWarning: 'A more accurate GPS fix is needed to record this circuit.',
-    circuitVisibility: 'Circuit visibility',
-    publicCircuit: 'Public',
-    privateCircuit: 'Private',
-    localPublicNotice: 'Sharing between users requires Firebase setup. For now, the circuit is saved only on this device.',
-    publicCircuitsLocalOnly: 'Public circuits on this map are local until Firebase is connected.',
-    circuitRankings: 'Circuit ranking',
-    generalRanking: 'Overall ranking',
-    personalBestLaps: 'Your 10 best laps',
-    noLapRecords: 'No laps recorded yet.',
-    demoCircuit: 'Simulated test circuit',
-    demoCircuitHint: 'Create a sample circuit to test saving and lap timers.',
-    simulateLap: 'Simulate a lap (12 s)',
-    simulatedLapRunning: 'Simulated lap in progress...',
-    driver: 'Driver',
-    usedVehicle: 'Vehicle',
-    downloadCircuit: 'Download to device',
-    circuitDownloaded: 'This circuit is already saved on this device.',
-    localCircuit: 'This device only',
-    openCircuit: 'Open circuit',
-    bestLap: 'Best lap',
-    lastLap: 'Last lap',
-    currentLap: 'Current lap',
-    waitingForStartLine: 'Leave the start area and cross it again to start a lap.',
-    currentSegment: 'Current split',
-    split: 'Split',
-    bestSplit: 'Best',
-    motorcycle: 'Motorcycle',
-    car: 'Car',
-    curves: 'Prefer winding roads',
-    record: 'Record New Circuit',
-    simulate: 'Simulate Full Lap',
-    publish: 'Publish to community',
-    newSegment: 'Draw new segment',
-    tapMap: 'Long-press the map to set point A, then point B.',
-    startLine: 'Long-press the map to set the finish line.',
-    historyTitle: 'Route History',
-    portRoute: 'Route: Port de la Bonaigua',
-    montmelo: 'Track day: Circuit de Barcelona-Catalunya',
-    photos: 'Photos from the day',
-    share: 'Share route',
-    close: 'Close',
-    lap: 'Lap',
-    reset: 'Reset',
-    emergency: 'Breakdown',
-    fuel: 'Fuel',
-    hazard: 'Hazard',
-    menuButton: 'Menu',
-    longRoute: 'Long route notice',
-    searchingFuel: 'Searching for a fuel stop...',
-    recalculate: 'Find a fuel stop',
-    dismiss: 'Dismiss',
-    gasRouteNotice: '⛽ Route diverted to the next gas station',
-    gasCriticalNotice: '⚠️ Alert: Gas station is over 50 km away. Rerouting to the previous nearby station!',
-    audioSettings: 'Audio settings',
-    groupVolume: 'Group volume',
-    voiceChannel: 'Voice channel',
-    groupChannel: 'Group',
-    ridingChannel: 'Riding',
-    avoidHighways: 'Avoid highways ⛔🛣️',
-    muteMicrophone: 'Mute microphone',
-    unmuteMicrophone: 'Unmute microphone',
-    gpsError: 'Could not get your location.',
-    sectionRadar: 'Section speed check',
-    sectionAverageSpeed: 'Average',
-    sectionSpeedLimit: 'Limit',
-    sectionRemaining: 'Left',
-    sectionOverLimit: 'Slow down: average above the limit',
-    localOnly: 'The circuit was saved for this session only.',
-    noTrack: 'Record a circuit and simulate a lap first.',
-    private: 'Private',
-  },
-  fr: {
-    menu: 'MENU',
-    myRoutes: 'Mes itinéraires',
-    shareTimedSegment: 'Partager le tronçon',
-    shareTimedSegmentMessage: 'Je partage le tronçon « {name} » pour GPS Motard. Ouvre le lien pour l’ajouter :',
-    importTimedSegmentTitle: 'Tronçon partagé',
-    importTimedSegmentInvalid: 'Le lien ne contient pas de tronçon valide.',
-    importTimedSegmentDuplicate: 'Tu as déjà ce tronçon enregistré.',
-    importTimedSegmentPrompt: 'Ajouter le tronçon « {name} » à tes tronçons ? Il contient uniquement le nom et les points de départ et d’arrivée, sans données du pilote.',
-    importTimedSegmentAction: 'Ajouter le tronçon',
-    importTimedSegmentDone: 'Tronçon ajouté.',
-    groupRoutes: 'Partager l’itinéraire / Rouler en groupe',
-    shareCurrentRoute: 'Partager l’itinéraire actuel',
-    groupRoutesDescription: 'Les groupes permettront de partager un itinéraire et la position en temps réel.',
-    groupRoutesUnavailable: 'Les groupes et la position en temps réel ne sont pas encore disponibles : aucun service de synchronisation n’est connecté.',
-    createRouteGroup: 'Créer un groupe d’itinéraire',
-    createRouteGroupHint: 'Les liens de groupe ne sont pas encore disponibles',
-    joinExistingRoute: 'Rejoindre un itinéraire existant',
-    groupCodePlaceholder: 'Saisis le code ou le lien du groupe de ton partenaire...',
-    joinRouteGroup: 'Rejoindre le groupe',
-    groupCodeRequired: 'Saisis un code ou un lien de groupe.',
-    circuitTimeHistory: 'Historique des temps et circuits',
-    timerModes: 'Mode de navigation / Chronomètres',
-    rainAlerts: 'Alertes de pluie',
-    rainAlertsUnavailable: 'Aucun service météo n’est encore connecté.',
-    avoidHighwaysUnavailable: 'Éviter les autoroutes n’affecte pas encore les itinéraires simulés.',
-    routeHistoryTitle: 'Historique de Mes itinéraires',
-    routeHistoryDescription: 'Tes itinéraires routiers enregistrés apparaîtront ici. En sélectionner un recalcule un trajet simulé depuis ta position actuelle.',
-    noRouteHistory: 'Aucun itinéraire enregistré pour le moment. Cette application ne peut pas encore enregistrer d’itinéraires routiers.',
-    routeHistoryLoading: 'Chargement des itinéraires...',
-    routeHistoryError: 'Impossible de charger l’historique des itinéraires.',
-    routeHistoryExample: 'Itinéraire du dimanche (exemple)',
-    routeHistoryExampleDescription: 'Routes secondaires sinueuses',
-    routeHistoryExampleNotice: 'Ceci n’est qu’un exemple, pas un itinéraire enregistré.',
-    back: 'Retour',
-    official: 'Circuits officiels',
-    searchDestinations: 'Rechercher un circuit ou une destination',
-    noSearchResults: 'Aucune destination trouvée.',
-    clearRoute: 'Effacer',
-    holdToCancelRoute: 'Maintiens appuyé 2 secondes pour annuler l’itinéraire ou quitter le mode circuit ou tronçon.',
-    rankings: 'Classements',
-    anonymousRanking: 'Participer anonymement',
-    anonymousRankingHint: 'Tes temps seront affichés sans t’identifier.',
-    publicRankingHint: 'Ton profil sera visible dans les classements.',
-    spain: 'Espagne',
-    germany: 'Allemagne',
-    italy: 'Italie',
-    unitedKingdom: 'Royaume-Uni',
-    france: 'France',
-    portugal: 'Portugal',
-    generate: 'Générer un circuit',
-    segment: 'Tronçon chronométré',
-    myProfile: 'Profil du pilote',
-    driverName: 'Nom du pilote',
-    vehicles: 'Véhicules',
-    vehicleName: 'Nom ou modèle',
-    addVehicle: 'Ajouter un véhicule',
-    removeVehicle: 'Supprimer le véhicule',
-    removeVehicleConfirm: 'Supprimer ce véhicule de ton profil ?',
-    changeVehicleType: 'Changer le type de véhicule',
-    noVehicles: 'Tu n’as encore ajouté aucun véhicule.',
-    vehicle: 'Véhicule',
-    noVehicleSelected: 'Aucun véhicule sélectionné',
-    useForRoute: 'Utiliser pour cet itinéraire',
-    selectedForRoute: 'Sélectionné pour cet itinéraire',
-    loadingProfile: 'Chargement du profil...',
-    profileStorageError: 'Impossible de charger ou d’enregistrer le profil du pilote.',
-    circuitStart: 'Départ du circuit',
-    selectCircuitStart: 'Appuie longuement sur la carte pour marquer le départ. Passe-le pour lancer l’enregistrement et reviens pour terminer. Garde l’application ouverte.',
-    waitingForCircuitStart: 'Point de départ défini. Passe-le pour lancer l’enregistrement. Garde l’application ouverte.',
-    recordingCircuit: 'Enregistrement du circuit. Repasse le point de départ pour terminer. Garde l’application ouverte.',
-    circuitHistory: 'Circuits',
-    circuitMode: 'Mode circuit',
-    timedSegments: 'Tronçons chronométrés',
-    createTimedSegment: 'Créer un tronçon',
-    timedSegmentStart: 'Départ',
-    timedSegmentFinish: 'Arrivée',
-    selectTimedSegmentStart: 'Appuie longuement sur la carte pour marquer le départ du tronçon.',
-    selectTimedSegmentFinish: 'Appuie maintenant longuement sur la carte pour marquer l’arrivée du tronçon.',
-    waitingForTimedSegmentStart: 'Départ vert et arrivée rouge définis. Le chrono démarre en atteignant le départ vert.',
-    recordingTimedSegment: 'Chronométrage en cours. Ton temps sera enregistré à l’arrivée rouge.',
-    timedSegmentRanking: 'Classement anonyme',
-    timedSegmentRankingLocal: 'Classement enregistré localement sur cet appareil ; les noms des pilotes ne sont pas conservés.',
-    localPosition: 'Ta meilleure position locale',
-    myTime: 'Ton temps',
-    timedSegmentFinished: 'Tronçon terminé. Le résultat a été enregistré.',
-    startTimedSegmentPrompt: 'L’itinéraire passe par « {name} ». Veux-tu le chronométrer ? Le chrono démarre automatiquement au point de départ.',
-    startTimedSegmentAction: 'Oui, chronométrer',
-    showPublicCircuits: 'Afficher les circuits publics sur la carte',
-    showPublicSegments: 'Afficher les tronçons chronométrés publics sur la carte',
-    timedSegmentRouteStarted: 'Le chronométrage est prêt et démarrera quand tu passeras le départ vert.',
-    publicMapLocalNotice: 'La visibilité publique est locale à cet appareil ; la synchronisation en ligne n’est pas configurée.',
-    runTimedSegment: 'Faire ce tronçon',
-    noTimedSegments: 'Tu n’as encore créé aucun tronçon.',
-    timedSegmentStorageError: 'Impossible de charger ou d’enregistrer les tronçons chronométrés.',
-    appInstructions: 'Mode d’emploi de l’application',
-    generalInstructionsTitle: 'Pour commencer',
-    generalInstructions: 'Recherche une destination dans la barre du haut et appuie sur Entrée pour voir l’itinéraire. Dans ton profil, saisis ton nom, ajoute jusqu’à cinq véhicules et touche l’icône pour alterner entre moto et voiture. Sélectionne le cercle du véhicule que tu utiliseras ; les modifications sont enregistrées automatiquement. Pour annuler un itinéraire ou quitter le mode circuit ou tronçon, maintiens X appuyé 2 secondes.',
-    circuitInstructionsTitle: 'Mode circuit',
-    circuitInstructions: 'Ouvre Mode de navigation / Chronomètres et touche Enregistrer un nouveau circuit. Appuie longuement sur la carte pour marquer le départ. Passer le départ lance l’enregistrement ; repasse-le pour terminer et enregistrer le circuit. Consulte ses temps et son classement dans l’historique des temps et circuits. Pour essayer la démo, touche Circuit de test simulé, enregistre-le et sélectionne-le dans l’historique pour simuler un tour.',
-    timedSegmentInstructionsTitle: 'Tronçons chronométrés',
-    timedSegmentInstructions: 'Dans Mode de navigation / Chronomètres, touche Créer un tronçon. Appuie longuement sur la carte pour marquer le départ (vert), puis à nouveau pour marquer l’arrivée (rouge). Le chrono démarre en atteignant le départ vert et s’arrête à l’arrivée rouge ; il n’est pas nécessaire de repasser le départ. Si tu crées un itinéraire passant par un tronçon, l’application peut demander si tu veux le chronométrer. Dans Tronçons chronométrés, touche un tronçon enregistré pour voir son classement local ou le refaire. Depuis son détail, tu peux aussi le partager par lien ; la personne qui le reçoit doit l’accepter.',
-    mapDisplayInstructions: 'Dans le menu principal, tu peux afficher ou masquer les circuits et tronçons publics sur la carte. La préférence pour les virages modifie les trajets simulés des nouveaux itinéraires. Éviter les autoroutes ne modifie pas encore le trajet : aucun service de calcul d’itinéraire réel n’est connecté. Les recherches sans résultat sont simulées.',
-    rankingPrivacyInstructions: 'Autorise l’accès à la position et garde l’application ouverte pendant l’enregistrement ou le chronométrage. Les temps des tronçons sont enregistrés uniquement sur cet appareil, sans le nom du pilote ; le véhicule est affiché. Les circuits marqués publics restent aussi locaux tant que le partage en ligne n’est pas configuré.',
-    runCircuit: 'Faire ce circuit',
-    noSavedCircuits: 'Tu n’as encore enregistré aucun circuit.',
-    saveCircuitTitle: 'Enregistrer le circuit',
-    circuitName: 'Nom du circuit',
-    saveCircuit: 'Enregistrer le circuit',
-    cancel: 'Annuler',
-    circuitHistoryStorageError: 'Impossible de charger ou d’enregistrer l’historique des circuits.',
-    circuitGpsAccuracyWarning: 'Un signal GPS plus précis est nécessaire pour enregistrer ce circuit.',
-    circuitVisibility: 'Visibilité du circuit',
-    publicCircuit: 'Public',
-    privateCircuit: 'Privé',
-    localPublicNotice: 'Le partage entre utilisateurs nécessite la configuration de Firebase. Pour l’instant, le circuit est enregistré uniquement sur cet appareil.',
-    publicCircuitsLocalOnly: 'Les circuits publics de cette carte sont locaux tant que Firebase n’est pas connecté.',
-    circuitRankings: 'Classement du circuit',
-    generalRanking: 'Classement général',
-    personalBestLaps: 'Tes 10 meilleurs tours',
-    noLapRecords: 'Aucun tour enregistré pour le moment.',
-    demoCircuit: 'Circuit de test simulé',
-    demoCircuitHint: 'Crée un circuit d’exemple pour tester l’enregistrement et les chronos de tour.',
-    simulateLap: 'Simuler un tour (12 s)',
-    simulatedLapRunning: 'Tour simulé en cours...',
-    driver: 'Pilote',
-    usedVehicle: 'Véhicule',
-    downloadCircuit: 'Télécharger sur l’appareil',
-    circuitDownloaded: 'Ce circuit est déjà enregistré sur cet appareil.',
-    localCircuit: 'Cet appareil uniquement',
-    openCircuit: 'Ouvrir le circuit',
-    bestLap: 'Meilleur tour',
-    lastLap: 'Dernier tour',
-    currentLap: 'Tour en cours',
-    waitingForStartLine: 'Quitte la zone de départ et repasse-la pour lancer un tour.',
-    currentSegment: 'Secteur en cours',
-    split: 'Secteur',
-    bestSplit: 'Meilleur',
-    motorcycle: 'Moto',
-    car: 'Voiture',
-    curves: 'Privilégier les routes sinueuses',
-    record: 'Enregistrer un nouveau circuit',
-    simulate: 'Simuler un tour complet',
-    publish: 'Publier à la communauté',
-    newSegment: 'Dessiner un nouveau tronçon',
-    tapMap: 'Appuie longuement sur la carte pour placer le point A, puis le point B.',
-    startLine: 'Appuie longuement sur la carte pour placer la ligne d’arrivée.',
-    historyTitle: 'Historique des itinéraires',
-    portRoute: 'Itinéraire : Port de la Bonaigua',
-    montmelo: 'Journée circuit : Circuit de Barcelona-Catalunya',
-    photos: 'Photos de la journée',
-    share: 'Partager l’itinéraire',
-    close: 'Fermer',
-    lap: 'Tour',
-    reset: 'Réinitialiser',
-    emergency: 'Panne',
-    fuel: 'Carburant',
-    hazard: 'Danger',
-    menuButton: 'Menu',
-    longRoute: 'Avis d’itinéraire long',
-    searchingFuel: 'Recherche d’une station-service...',
-    recalculate: 'Trouver une station-service',
-    dismiss: 'Ignorer',
-    gasRouteNotice: '⛽ Itinéraire dévié vers la prochaine station-service',
-    gasCriticalNotice: '⚠️ Alerte : la station-service est à plus de 50 km. Déviation vers la station proche précédente !',
-    audioSettings: 'Réglages audio',
-    groupVolume: 'Volume du groupe',
-    voiceChannel: 'Canal vocal',
-    groupChannel: 'Groupe',
-    ridingChannel: 'En route',
-    avoidHighways: 'Éviter les autoroutes ⛔🛣️',
-    muteMicrophone: 'Couper le microphone',
-    unmuteMicrophone: 'Activer le microphone',
-    gpsError: 'Impossible d’obtenir ta position.',
-    sectionRadar: 'Radar tronçon',
-    sectionAverageSpeed: 'Moyenne',
-    sectionSpeedLimit: 'Limite',
-    sectionRemaining: 'Reste',
-    sectionOverLimit: 'Ralentis : moyenne au-dessus de la limite',
-    localOnly: 'Le circuit n’a été enregistré que pour cette session.',
-    noTrack: 'Enregistre d’abord un circuit et simule un tour.',
-    private: 'Privé',
-  },
-  de: {
-    menu: 'MENÜ',
-    myRoutes: 'Meine Routen',
-    shareTimedSegment: 'Abschnitt teilen',
-    shareTimedSegmentMessage: 'Ich teile den Abschnitt „{name}“ für GPS Motard. Öffne den Link, um ihn hinzuzufügen:',
-    importTimedSegmentTitle: 'Geteilter Abschnitt',
-    importTimedSegmentInvalid: 'Der Link enthält keinen gültigen Abschnitt.',
-    importTimedSegmentDuplicate: 'Du hast diesen Abschnitt bereits gespeichert.',
-    importTimedSegmentPrompt: 'Den Abschnitt „{name}“ zu deinen Abschnitten hinzufügen? Er enthält nur den Namen sowie Start- und Zielpunkt, keine Fahrerdaten.',
-    importTimedSegmentAction: 'Abschnitt hinzufügen',
-    importTimedSegmentDone: 'Abschnitt hinzugefügt.',
-    groupRoutes: 'Route teilen / Gruppenfahrt',
-    shareCurrentRoute: 'Aktuelle Route teilen',
-    groupRoutesDescription: 'Mit Gruppen kannst du eine Route und den Live-Standort teilen.',
-    groupRoutesUnavailable: 'Gruppen und Live-Standort sind noch nicht verfügbar: Es ist kein Synchronisierungsdienst verbunden.',
-    createRouteGroup: 'Routengruppe erstellen',
-    createRouteGroupHint: 'Gruppenlinks sind noch nicht verfügbar',
-    joinExistingRoute: 'Bestehender Route beitreten',
-    groupCodePlaceholder: 'Gruppencode oder Link deines Mitfahrers eingeben...',
-    joinRouteGroup: 'Gruppe beitreten',
-    groupCodeRequired: 'Gib einen Gruppencode oder Link ein.',
-    circuitTimeHistory: 'Zeiten- und Rennstreckenverlauf',
-    timerModes: 'Navigationsmodus / Zeitmessung',
-    rainAlerts: 'Regenwarnungen',
-    rainAlertsUnavailable: 'Es ist noch kein Wetterdienst verbunden.',
-    avoidHighwaysUnavailable: 'Autobahnen vermeiden wirkt sich noch nicht auf simulierte Routen aus.',
-    routeHistoryTitle: 'Verlauf von Meine Routen',
-    routeHistoryDescription: 'Deine gespeicherten Straßenrouten erscheinen hier. Bei Auswahl wird ein simulierter Weg ab deinem aktuellen Standort neu berechnet.',
-    noRouteHistory: 'Noch keine Routen gespeichert. Diese App kann Straßenrouten noch nicht speichern.',
-    routeHistoryLoading: 'Routen werden geladen...',
-    routeHistoryError: 'Routenverlauf konnte nicht geladen werden.',
-    routeHistoryExample: 'Sonntagsroute (Beispiel)',
-    routeHistoryExampleDescription: 'Kurvige Nebenstraßen',
-    routeHistoryExampleNotice: 'Dies ist nur ein Beispiel, keine gespeicherte Route.',
-    back: 'Zurück',
-    official: 'Offizielle Rennstrecken',
-    searchDestinations: 'Rennstrecke oder Ziel suchen',
-    noSearchResults: 'Keine Ziele gefunden.',
-    clearRoute: 'Löschen',
-    holdToCancelRoute: '2 Sekunden gedrückt halten, um die Route abzubrechen oder den Rennstrecken- bzw. Abschnittsmodus zu beenden.',
-    rankings: 'Ranglisten',
-    anonymousRanking: 'Anonym teilnehmen',
-    anonymousRankingHint: 'Deine Zeiten werden ohne Identifikation angezeigt.',
-    publicRankingHint: 'Dein Profil ist in den Ranglisten sichtbar.',
-    spain: 'Spanien',
-    germany: 'Deutschland',
-    italy: 'Italien',
-    unitedKingdom: 'Vereinigtes Königreich',
-    france: 'Frankreich',
-    portugal: 'Portugal',
-    generate: 'Rennstrecke erzeugen',
-    segment: 'Zeitmessabschnitt',
-    myProfile: 'Fahrerprofil',
-    driverName: 'Fahrername',
-    vehicles: 'Fahrzeuge',
-    vehicleName: 'Name oder Modell',
-    addVehicle: 'Fahrzeug hinzufügen',
-    removeVehicle: 'Fahrzeug entfernen',
-    removeVehicleConfirm: 'Dieses Fahrzeug aus deinem Profil entfernen?',
-    changeVehicleType: 'Fahrzeugtyp ändern',
-    noVehicles: 'Du hast noch keine Fahrzeuge hinzugefügt.',
-    vehicle: 'Fahrzeug',
-    noVehicleSelected: 'Kein Fahrzeug ausgewählt',
-    useForRoute: 'Für diese Route verwenden',
-    selectedForRoute: 'Für diese Route ausgewählt',
-    loadingProfile: 'Profil wird geladen...',
-    profileStorageError: 'Fahrerprofil konnte nicht geladen oder gespeichert werden.',
-    circuitStart: 'Start der Rennstrecke',
-    selectCircuitStart: 'Halte die Karte gedrückt, um den Start zu markieren. Fahre hindurch, um die Aufzeichnung zu starten, und komm zurück, um sie zu beenden. Lass die App geöffnet.',
-    waitingForCircuitStart: 'Startpunkt gesetzt. Fahre hindurch, um die Aufzeichnung zu starten. Lass die App geöffnet.',
-    recordingCircuit: 'Rennstrecke wird aufgezeichnet. Fahre erneut durch den Startpunkt, um zu beenden. Lass die App geöffnet.',
-    circuitHistory: 'Rennstrecken',
-    circuitMode: 'Rennstreckenmodus',
-    timedSegments: 'Zeitmessabschnitte',
-    createTimedSegment: 'Abschnitt erstellen',
-    timedSegmentStart: 'Start',
-    timedSegmentFinish: 'Ziel',
-    selectTimedSegmentStart: 'Halte die Karte gedrückt, um den Abschnittsstart zu markieren.',
-    selectTimedSegmentFinish: 'Halte nun die Karte gedrückt, um das Abschnittsziel zu markieren.',
-    waitingForTimedSegmentStart: 'Grüner Start und rotes Ziel gesetzt. Die Zeit startet am grünen Start.',
-    recordingTimedSegment: 'Zeitmessung läuft. Deine Zeit wird am roten Ziel gespeichert.',
-    timedSegmentRanking: 'Anonyme Rangliste',
-    timedSegmentRankingLocal: 'Rangliste lokal auf diesem Gerät gespeichert; Fahrernamen werden nicht gespeichert.',
-    localPosition: 'Deine beste lokale Platzierung',
-    myTime: 'Deine Zeit',
-    timedSegmentFinished: 'Abschnitt abgeschlossen. Das Ergebnis wurde gespeichert.',
-    startTimedSegmentPrompt: 'Die Route führt durch „{name}“. Möchtest du die Zeit messen? Die Zeit startet automatisch am Startpunkt.',
-    startTimedSegmentAction: 'Ja, Zeit messen',
-    showPublicCircuits: 'Öffentliche Rennstrecken auf der Karte anzeigen',
-    showPublicSegments: 'Öffentliche Zeitmessabschnitte auf der Karte anzeigen',
-    timedSegmentRouteStarted: 'Die Zeitmessung ist bereit und startet, wenn du den grünen Startpunkt passierst.',
-    publicMapLocalNotice: 'Die öffentliche Sichtbarkeit gilt nur lokal auf diesem Gerät; die Online-Synchronisierung ist nicht eingerichtet.',
-    runTimedSegment: 'Diesen Abschnitt fahren',
-    noTimedSegments: 'Du hast noch keine Abschnitte erstellt.',
-    timedSegmentStorageError: 'Zeitmessabschnitte konnten nicht geladen oder gespeichert werden.',
-    appInstructions: 'So benutzt du die App',
-    generalInstructionsTitle: 'Erste Schritte',
-    generalInstructions: 'Suche in der oberen Leiste nach einem Ziel und drücke die Eingabetaste, um die Route zu sehen. Gib in deinem Profil deinen Namen ein, füge bis zu fünf Fahrzeuge hinzu und tippe auf das Symbol, um zwischen Motorrad und Auto zu wechseln. Wähle den Kreis des Fahrzeugs, das du nutzt; Änderungen werden automatisch gespeichert. Um eine Route abzubrechen oder den Rennstrecken- bzw. Abschnittsmodus zu beenden, halte X 2 Sekunden gedrückt.',
-    circuitInstructionsTitle: 'Rennstreckenmodus',
-    circuitInstructions: 'Öffne Navigationsmodus / Zeitmessung und tippe auf Neue Rennstrecke aufzeichnen. Halte die Karte gedrückt, um den Start zu markieren. Das Passieren des Starts beginnt die Aufzeichnung; passiere ihn erneut, um die Rennstrecke zu beenden und zu speichern. Zeiten und Rangliste findest du im Zeiten- und Rennstreckenverlauf. Für die Demo tippe auf Simulierte Testrennstrecke, speichere sie und wähle sie im Verlauf aus, um eine Runde zu simulieren.',
-    timedSegmentInstructionsTitle: 'Zeitmessabschnitte',
-    timedSegmentInstructions: 'Tippe in Navigationsmodus / Zeitmessung auf Abschnitt erstellen. Halte die Karte gedrückt, um den Start (grün) zu markieren, und dann erneut für das Ziel (rot). Die Zeit startet am grünen Start und endet am roten Ziel; du musst den Start nicht erneut passieren. Wenn deine Route durch einen Abschnitt führt, kann die App fragen, ob die Zeit gemessen werden soll. Tippe in Zeitmessabschnitte auf einen gespeicherten Abschnitt, um die lokale Rangliste zu sehen oder ihn erneut zu fahren. In den Details kannst du ihn auch per Link teilen; der Empfänger muss ihn akzeptieren.',
-    mapDisplayInstructions: 'Im Hauptmenü kannst du öffentliche Rennstrecken und Abschnitte auf der Karte ein- oder ausblenden. Die Kurvenpräferenz ändert die simulierten Wege neuer Routen. Autobahnen vermeiden ändert den Weg noch nicht: Es ist kein echter Routenberechnungsdienst verbunden. Suchen ohne Treffer werden simuliert.',
-    rankingPrivacyInstructions: 'Erlaube den Standortzugriff und lass die App während Aufzeichnung oder Zeitmessung geöffnet. Abschnittszeiten werden nur auf diesem Gerät ohne Fahrernamen gespeichert; das Fahrzeug wird angezeigt. Als öffentlich markierte Rennstrecken bleiben ebenfalls lokal, bis das Online-Teilen eingerichtet ist.',
-    runCircuit: 'Diese Rennstrecke fahren',
-    noSavedCircuits: 'Du hast noch keine Rennstrecken gespeichert.',
-    saveCircuitTitle: 'Rennstrecke speichern',
-    circuitName: 'Name der Rennstrecke',
-    saveCircuit: 'Rennstrecke speichern',
-    cancel: 'Abbrechen',
-    circuitHistoryStorageError: 'Rennstreckenverlauf konnte nicht geladen oder gespeichert werden.',
-    circuitGpsAccuracyWarning: 'Für die Aufzeichnung dieser Rennstrecke ist ein genaueres GPS-Signal nötig.',
-    circuitVisibility: 'Sichtbarkeit der Rennstrecke',
-    publicCircuit: 'Öffentlich',
-    privateCircuit: 'Privat',
-    localPublicNotice: 'Das Teilen zwischen Nutzern erfordert die Einrichtung von Firebase. Vorerst wird die Rennstrecke nur auf diesem Gerät gespeichert.',
-    publicCircuitsLocalOnly: 'Öffentliche Rennstrecken auf dieser Karte sind lokal, bis Firebase verbunden ist.',
-    circuitRankings: 'Rangliste der Rennstrecke',
-    generalRanking: 'Gesamtrangliste',
-    personalBestLaps: 'Deine 10 besten Runden',
-    noLapRecords: 'Noch keine Runden aufgezeichnet.',
-    demoCircuit: 'Simulierte Testrennstrecke',
-    demoCircuitHint: 'Erstelle eine Beispielrennstrecke, um Speichern und Rundenzeiten zu testen.',
-    simulateLap: 'Runde simulieren (12 s)',
-    simulatedLapRunning: 'Simulierte Runde läuft...',
-    driver: 'Fahrer',
-    usedVehicle: 'Fahrzeug',
-    downloadCircuit: 'Auf das Gerät herunterladen',
-    circuitDownloaded: 'Diese Rennstrecke ist bereits auf diesem Gerät gespeichert.',
-    localCircuit: 'Nur dieses Gerät',
-    openCircuit: 'Rennstrecke öffnen',
-    bestLap: 'Beste Runde',
-    lastLap: 'Letzte Runde',
-    currentLap: 'Aktuelle Runde',
-    waitingForStartLine: 'Verlasse den Startbereich und passiere ihn erneut, um eine Runde zu starten.',
-    currentSegment: 'Aktueller Sektor',
-    split: 'Sektor',
-    bestSplit: 'Beste',
-    motorcycle: 'Motorrad',
-    car: 'Auto',
-    curves: 'Kurvige Straßen bevorzugen',
-    record: 'Neue Rennstrecke aufzeichnen',
-    simulate: 'Komplette Runde simulieren',
-    publish: 'Für die Community veröffentlichen',
-    newSegment: 'Neuen Abschnitt zeichnen',
-    tapMap: 'Halte die Karte gedrückt, um Punkt A und dann Punkt B zu setzen.',
-    startLine: 'Halte die Karte gedrückt, um die Ziellinie zu setzen.',
-    historyTitle: 'Routenverlauf',
-    portRoute: 'Route: Port de la Bonaigua',
-    montmelo: 'Trackday: Circuit de Barcelona-Catalunya',
-    photos: 'Fotos des Tages',
-    share: 'Route teilen',
-    close: 'Schließen',
-    lap: 'Runde',
-    reset: 'Zurücksetzen',
-    emergency: 'Panne',
-    fuel: 'Kraftstoff',
-    hazard: 'Gefahr',
-    menuButton: 'Menü',
-    longRoute: 'Hinweis zur langen Route',
-    searchingFuel: 'Tankstelle wird gesucht...',
-    recalculate: 'Tankstelle finden',
-    dismiss: 'Schließen',
-    gasRouteNotice: '⛽ Route zur nächsten Tankstelle umgeleitet',
-    gasCriticalNotice: '⚠️ Warnung: Die Tankstelle ist über 50 km entfernt. Umleitung zur vorherigen nahen Tankstelle!',
-    audioSettings: 'Audioeinstellungen',
-    groupVolume: 'Gruppenlautstärke',
-    voiceChannel: 'Sprachkanal',
-    groupChannel: 'Gruppe',
-    ridingChannel: 'Unterwegs',
-    avoidHighways: 'Autobahnen vermeiden ⛔🛣️',
-    muteMicrophone: 'Mikrofon stummschalten',
-    unmuteMicrophone: 'Mikrofon aktivieren',
-    gpsError: 'Dein Standort konnte nicht ermittelt werden.',
-    sectionRadar: 'Abschnittskontrolle',
-    sectionAverageSpeed: 'Schnitt',
-    sectionSpeedLimit: 'Limit',
-    sectionRemaining: 'Noch',
-    sectionOverLimit: 'Langsamer: Schnitt über dem Limit',
-    localOnly: 'Die Rennstrecke wurde nur für diese Sitzung gespeichert.',
-    noTrack: 'Zeichne zuerst eine Rennstrecke auf und simuliere eine Runde.',
-    private: 'Privat',
-  },
-};
+async function getMigratedStorageItem(key) {
+  const value = await AsyncStorage.getItem(key);
+  if (value !== null) return value;
 
-const officialCircuitCountries = [
-  {
-    country: 'spain',
-    circuits: [
-      { name: 'Circuit de Barcelona-Catalunya 🇪🇸', latitude: 41.570, longitude: 2.261 },
-      { name: 'MotorLand Aragón 🇪🇸', latitude: 41.078, longitude: -0.202 },
-      { name: 'Circuit de Calafat 🇪🇸', latitude: 40.934, longitude: 0.841 },
-      { name: 'Parcmotor Castellolí 🇪🇸', latitude: 41.597, longitude: 1.674 },
-      { name: 'Circuito del Jarama 🇪🇸', latitude: 40.617, longitude: -3.585 },
-      { name: 'Circuit d’Alcarràs 🇪🇸', latitude: 41.602, longitude: 0.455 },
-    ],
-  },
-  {
-    country: 'germany',
-    circuits: [{ name: 'Nürburgring Nordschleife 🇩🇪', latitude: 50.334, longitude: 6.942 }],
-  },
-  {
-    country: 'italy',
-    circuits: [{ name: 'Autodromo Nazionale Monza 🇮🇹', latitude: 45.618, longitude: 9.281 }],
-  },
-  {
-    country: 'unitedKingdom',
-    circuits: [{ name: 'Silverstone Circuit 🇬🇧', latitude: 52.078, longitude: -1.016 }],
-  },
-  {
-    country: 'france',
-    circuits: [{ name: 'Circuit de la Sarthe (Le Mans) 🇫🇷', latitude: 47.938, longitude: 0.222 }],
-  },
-  {
-    country: 'portugal',
-    circuits: [{ name: 'Autódromo Internacional do Algarve 🇵🇹', latitude: 37.231, longitude: -8.628 }],
-  },
-];
+  const legacyKey = LEGACY_STORAGE_KEYS[key];
+  if (!legacyKey) return null;
 
-const initialLocation = { latitude: 41.385, longitude: 2.173 };
-
-function buildSimulatedRoadLeg(origin, destination, useCurves) {
-  const meanLatitude = ((origin.latitude + destination.latitude) / 2) * (Math.PI / 180);
-  const longitudeScale = Math.max(Math.abs(Math.cos(meanLatitude)), 0.01);
-  const deltaX = (destination.longitude - origin.longitude) * longitudeScale;
-  const deltaY = destination.latitude - origin.latitude;
-  const distance = Math.hypot(deltaX, deltaY);
-
-  if (distance === 0) return [origin, destination];
-
-  return Array.from({ length: 11 }, (_, index) => {
-    const progress = index / 10;
-    const curve =
-      distance *
-      (useCurves ? 0.13 : 0.004) *
-      Math.sin(progress * Math.PI) *
-      Math.sin(progress * Math.PI * 3);
-
-    return {
-      latitude: origin.latitude + deltaY * progress + (deltaX / distance) * curve,
-      longitude:
-        origin.longitude + (deltaX * progress - (deltaY / distance) * curve) / longitudeScale,
-    };
-  });
+  const legacyValue = await AsyncStorage.getItem(legacyKey);
+  if (legacyValue !== null) {
+    await AsyncStorage.setItem(key, legacyValue);
+  }
+  return legacyValue;
 }
 
-// Dades d'exemple amb coordenades fictícies: substitueix-les per radars reals verificats.
-const SECTION_RADARS = [
-  {
-    id: 'tram_c17_nord',
-    limit: 100,
-    road: 'C-17',
-    start: { latitude: 41.6521, longitude: 2.2543 },
-    end: { latitude: 41.6894, longitude: 2.2612 },
-  },
-];
-const SECTION_RADAR_TRIGGER_KM = 0.08;
-const SECTION_RADAR_MAX_DURATION_MS = 30 * 60 * 1000;
-
-function getDistanceKm(origin, destination) {
-  const radians = (degrees) => (degrees * Math.PI) / 180;
-  const latitudeDifference = radians(destination.latitude - origin.latitude);
-  const longitudeDifference = radians(destination.longitude - origin.longitude);
-  const originLatitude = radians(origin.latitude);
-  const destinationLatitude = radians(destination.latitude);
-  const haversine =
-    Math.sin(latitudeDifference / 2) ** 2 +
-    Math.cos(originLatitude) *
-      Math.cos(destinationLatitude) *
-      Math.sin(longitudeDifference / 2) ** 2;
-
-  return 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+async function readRouteHistory() {
+  const stored = await getMigratedStorageItem(ROUTES_HISTORY_STORAGE_KEY);
+  const routes = stored === null ? [] : JSON.parse(stored);
+  if (!Array.isArray(routes)) throw new Error('Invalid saved route history.');
+  const ids = new Set();
+  for (const route of routes) {
+    if (!route || !['string', 'number'].includes(typeof route.id)
+      || (typeof route.id === 'number' && !Number.isFinite(route.id))
+      || !String(route.id).trim() || ids.has(String(route.id))
+      || typeof route.name !== 'string' || !route.name.trim()
+      || (!validCommunityRoute(route) && !validCoordinate(route))
+      || (route.description !== undefined && typeof route.description !== 'string')) {
+      throw new Error('Invalid saved route.');
+    }
+    ids.add(String(route.id));
+  }
+  return routes;
 }
 
-function createFuelStop(origin, destination) {
-  const distanceKm = getDistanceKm(origin, destination);
-  if (distanceKm === 0) return origin;
 
-  const progress = (distanceKm - Math.min(3, distanceKm / 2)) / distanceKm;
-  return {
-    latitude: origin.latitude + (destination.latitude - origin.latitude) * progress,
-    longitude: origin.longitude + (destination.longitude - origin.longitude) * progress,
-  };
-}
 
-function createFuelStopAtDistance(origin, destination, distanceKm) {
-  const totalDistanceKm = getDistanceKm(origin, destination);
-  if (totalDistanceKm === 0) return origin;
 
-  const progress = Math.min(distanceKm, totalDistanceKm) / totalDistanceKm;
-  return {
-    latitude: origin.latitude + (destination.latitude - origin.latitude) * progress,
-    longitude: origin.longitude + (destination.longitude - origin.longitude) * progress,
-  };
-}
-
-function formatTime(milliseconds) {
-  const safeTime = Math.max(0, milliseconds);
-  const minutes = Math.floor(safeTime / 60000);
-  const seconds = Math.floor((safeTime % 60000) / 1000);
-  const centiseconds = Math.floor((safeTime % 1000) / 10);
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(centiseconds).padStart(2, '0')}`;
-}
-
-function isValidCoordinate(point) {
+export default function App() {
   return (
-    Number.isFinite(point?.latitude) &&
-    Math.abs(point.latitude) <= 90 &&
-    Number.isFinite(point?.longitude) &&
-    Math.abs(point.longitude) <= 180
+    <SplashScreen>
+      <RoadCrewApp />
+    </SplashScreen>
   );
 }
 
-function createTimedSegmentShareUrl(segment) {
-  const data = JSON.stringify({
-    v: 1,
-    n: segment.name,
-    a: [segment.startPoint.latitude, segment.startPoint.longitude],
-    b: [segment.endPoint.latitude, segment.endPoint.longitude],
-  });
-  return Linking.createURL(SHARED_SEGMENT_LINK_PATH, {
-    scheme: APP_LINK_SCHEME,
-    queryParams: { data },
-  });
-}
-
-// Returns null for unrelated links and { invalid: true } for malformed segment links.
-function parseSharedTimedSegmentUrl(url) {
-  let parsed;
-  try {
-    parsed = Linking.parse(url);
-  } catch {
-    return null;
-  }
-  if (parsed.hostname !== SHARED_SEGMENT_LINK_PATH && parsed.path !== SHARED_SEGMENT_LINK_PATH) {
-    return null;
-  }
-  try {
-    const shared = JSON.parse(String(parsed.queryParams?.data));
-    const name = typeof shared?.n === 'string' ? shared.n.trim() : '';
-    const startPoint = { latitude: shared?.a?.[0], longitude: shared?.a?.[1] };
-    const endPoint = { latitude: shared?.b?.[0], longitude: shared?.b?.[1] };
-    const distanceKm = getDistanceKm(startPoint, endPoint);
-    if (
-      shared.v !== 1 ||
-      !name ||
-      name.length > 60 ||
-      !isValidCoordinate(startPoint) ||
-      !isValidCoordinate(endPoint) ||
-      distanceKm < 0.02 ||
-      distanceKm > 500
-    ) {
-      return { invalid: true };
-    }
-    return { name, startPoint, endPoint, distanceKm };
-  } catch {
-    return { invalid: true };
-  }
-}
-
-function createTimedSegmentId(existingIds) {
-  return Math.max(Date.now(), ...existingIds);
-}
-
-function getClosestPathProgress(point, path) {
-  const meanLatitude = (point.latitude * Math.PI) / 180;
-  const metersPerLongitudeDegree = 111320 * Math.max(Math.cos(meanLatitude), 0.01);
-  const metersPerLatitudeDegree = 110540;
-  let totalDistance = 0;
-  const distances = path.slice(1).map((coordinate, index) => {
-    const previous = path[index];
-    const deltaX = (coordinate.longitude - previous.longitude) * metersPerLongitudeDegree;
-    const deltaY = (coordinate.latitude - previous.latitude) * metersPerLatitudeDegree;
-    const length = Math.hypot(deltaX, deltaY);
-    totalDistance += length;
-    return length;
-  });
-  if (totalDistance === 0) return null;
-
-  let traversedDistance = 0;
-  let closestDistance = Infinity;
-  let closestProgress = null;
-  path.slice(1).forEach((coordinate, index) => {
-    const previous = path[index];
-    const startX = (previous.longitude - point.longitude) * metersPerLongitudeDegree;
-    const startY = (previous.latitude - point.latitude) * metersPerLatitudeDegree;
-    const deltaX = (coordinate.longitude - previous.longitude) * metersPerLongitudeDegree;
-    const deltaY = (coordinate.latitude - previous.latitude) * metersPerLatitudeDegree;
-    const lengthSquared = deltaX * deltaX + deltaY * deltaY;
-    const fraction = lengthSquared === 0
-      ? 0
-      : Math.max(0, Math.min(1, -(startX * deltaX + startY * deltaY) / lengthSquared));
-    const distance = Math.hypot(startX + fraction * deltaX, startY + fraction * deltaY);
-    if (distance < closestDistance) {
-      closestDistance = distance;
-      closestProgress = (traversedDistance + distances[index] * fraction) / totalDistance;
-    }
-    traversedDistance += distances[index];
-  });
-
-  return { distanceMeters: closestDistance, progress: closestProgress };
-}
-
-function normalizeSearchText(value) {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-}
-
-export default function App() {
+function RoadCrewApp() {
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
   const mapRef = useRef(null);
   const searchInputRef = useRef(null);
   const timerStartedAtRef = useRef(0);
@@ -1223,12 +184,25 @@ export default function App() {
       ?.map((locale) => locale.languageCode?.toLowerCase())
       .find((code) => code && Object.hasOwn(translations, code)) ?? 'en';
   const t = translations[languageCode];
+  const recordingText = routeRecordingTexts[languageCode] ?? routeRecordingTexts.en;
 
   const [menuVisible, setMenuVisible] = useState(false);
+  const [intercomStarted, setIntercomStarted] = useState(false);
+  const [intercomVisible, setIntercomVisible] = useState(false);
+  const [intercomControl, setIntercomControl] = useState({ muted: true, available: false });
+  const intercomRef = useRef(null);
   const [subSeccio, setSubSeccio] = useState('principal');
   const [groupCode, setGroupCode] = useState('');
   const [savedRoutes, setSavedRoutes] = useState([]);
   const [routeHistoryStatus, setRouteHistoryStatus] = useState('loading');
+  const recordingRef = useRef(null);
+  const recordingSaveLock = useRef(false);
+  const routeHistoryVersion = useRef(0);
+  const publishingRouteLock = useRef(false);
+  const [gpsReady, setGpsReady] = useState(false);
+  const [recordingStatus, setRecordingStatus] = useState('idle');
+  const [recordedRoute, setRecordedRoute] = useState(null);
+  const [publishingRoute, setPublishingRoute] = useState(false);
   const [circuitHubVisible, setCircuitHubVisible] = useState(false);
   const [timedSegmentHubVisible, setTimedSegmentHubVisible] = useState(false);
   const [timedSegmentDetail, setTimedSegmentDetail] = useState(null);
@@ -1240,8 +214,6 @@ export default function App() {
   const [activeTimedSegmentId, setActiveTimedSegmentId] = useState(null);
   const [showPublicCircuits, setShowPublicCircuits] = useState(true);
   const [showPublicSegments, setShowPublicSegments] = useState(true);
-  const [compartirObert, setCompartirObert] = useState(false);
-  const [profileExpanded, setProfileExpanded] = useState(false);
   const [driverName, setDriverName] = useState('');
   const [vehicles, setVehicles] = useState([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState(null);
@@ -1255,10 +227,16 @@ export default function App() {
   const [speedKmh, setSpeedKmh] = useState(0);
   const [sectionRadarStatus, setSectionRadarStatus] = useState(null);
   const [radarsSincronitzats, setRadarsSincronitzats] = useState([]);
-  const [radarsSyncEstat, setRadarsSyncEstat] = useState('idle'); // 'idle' | 'syncing' | 'synced' | 'error'
+  const [, setRadarsSyncEstat] = useState('idle'); // 'idle' | 'syncing' | 'synced' | 'offline' | 'error'
   const sectionRadarRef = useRef(null);
   const [destination, setDestination] = useState(null);
   const [routeCoordinates, setRouteCoordinates] = useState([]);
+  const [routeInfo, setRouteInfo] = useState(null);
+  const [navigationRoute, setNavigationRoute] = useState(null);
+  const [nextStepIndex, setNextStepIndex] = useState(0);
+  const lastRerouteAtRef = useRef(0);
+  const guidancePositionRef = useRef(null);
+  const headingRef = useRef(null);
   const [puntA, setPuntA] = useState(null);
   const [puntB, setPuntB] = useState(null);
   const [customCircuitMeta, setCustomCircuitMeta] = useState(null);
@@ -1272,6 +250,7 @@ export default function App() {
   const [circuitVisibility, setCircuitVisibility] = useState('private');
   const [selectedPublicCircuit, setSelectedPublicCircuit] = useState(null);
   const [savedCircuits, setSavedCircuits] = useState([]);
+  const [pendingCircuitLapShare, setPendingCircuitLapShare] = useState(null);
   const [circuitHistoryReady, setCircuitHistoryReady] = useState(false);
   const [activeCircuit, setActiveCircuit] = useState(null);
   const [circuitDetail, setCircuitDetail] = useState(null);
@@ -1292,7 +271,6 @@ export default function App() {
   const [gasBannerFix, setGasBannerFix] = useState(false);
   const [gasCriticalBanner, setGasCriticalBanner] = useState(false);
   const [stormAlertActive, setStormAlertActive] = useState(false);
-  const [micMuted, setMicMuted] = useState(false);
   const [alertesPlujaActives, setAlertesPlujaActives] = useState(true);
   const [mostrarBannerTempesta, setMostrarBannerTempesta] = useState(false); // true per provar-ho
   const [audioSettingsVisible, setAudioSettingsVisible] = useState(false);
@@ -1326,40 +304,35 @@ export default function App() {
     rankedTimedSegmentRecords.findIndex((record) => record.isLocal) + 1;
 
   useEffect(() => {
-    if (!menuVisible || subSeccio !== 'rutes') return;
+    inicialitzarNotificacions();
+
+    const subscriptionReceived = Notifications.addNotificationReceivedListener((notification) => {
+      console.log('Notificació de la Crew rebuda:', notification.request.content.title);
+    });
+    const subscriptionResponse = Notifications.addNotificationResponseReceivedListener(() => {
+      console.log('El pilot ha obert l’app des d’una notificació.');
+    });
+
+    return () => {
+      subscriptionReceived.remove();
+      subscriptionResponse.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!menuVisible || (subSeccio !== 'rutes' && subSeccio !== 'communityRoutes')) return;
     let active = true;
+    const version = routeHistoryVersion.current;
 
     const loadRouteHistory = async () => {
       try {
-        const storedHistory = await AsyncStorage.getItem(ROUTES_HISTORY_STORAGE_KEY);
-        const routes = storedHistory === null ? [] : JSON.parse(storedHistory);
-        if (!Array.isArray(routes)) throw new Error('Invalid saved route history.');
-        const ids = new Set();
-        for (const route of routes) {
-          if (
-            !route ||
-            !['string', 'number'].includes(typeof route.id) ||
-            (typeof route.id === 'number' && !Number.isFinite(route.id)) ||
-            String(route.id).trim() === '' ||
-            ids.has(String(route.id)) ||
-            typeof route.name !== 'string' ||
-            !route.name.trim() ||
-            !Number.isFinite(route.latitude) ||
-            Math.abs(route.latitude) > 90 ||
-            !Number.isFinite(route.longitude) ||
-            Math.abs(route.longitude) > 180 ||
-            (route.description !== undefined && typeof route.description !== 'string')
-          ) {
-            throw new Error('Invalid saved route.');
-          }
-          ids.add(String(route.id));
-        }
-        if (active) {
+        const routes = await readRouteHistory();
+        if (active && version === routeHistoryVersion.current) {
           setSavedRoutes(routes);
           setRouteHistoryStatus('ready');
         }
       } catch (error) {
-        if (active) {
+        if (active && version === routeHistoryVersion.current) {
           setRouteHistoryStatus('error');
           Alert.alert(t.routeHistoryError, error instanceof Error ? error.message : String(error));
         }
@@ -1377,7 +350,7 @@ export default function App() {
 
     const loadProfile = async () => {
       try {
-        const storedProfile = await AsyncStorage.getItem(DRIVER_PROFILE_STORAGE_KEY);
+        const storedProfile = await getMigratedStorageItem(DRIVER_PROFILE_STORAGE_KEY);
         if (!active) return;
 
         if (storedProfile) {
@@ -1447,7 +420,7 @@ export default function App() {
 
     const loadCircuitHistory = async () => {
       try {
-        const storedHistory = await AsyncStorage.getItem(CIRCUIT_HISTORY_STORAGE_KEY);
+        const storedHistory = await getMigratedStorageItem(CIRCUIT_HISTORY_STORAGE_KEY);
         if (!active) return;
         if (storedHistory) {
           const parsedHistory = JSON.parse(storedHistory);
@@ -1524,7 +497,7 @@ export default function App() {
 
     const loadTimedSegments = async () => {
       try {
-        const storedSegments = await AsyncStorage.getItem(TIMED_SEGMENTS_STORAGE_KEY);
+        const storedSegments = await getMigratedStorageItem(TIMED_SEGMENTS_STORAGE_KEY);
         if (!active) return;
         if (storedSegments) {
           const parsedSegments = JSON.parse(storedSegments);
@@ -1602,8 +575,83 @@ export default function App() {
     [t.timedSegmentStorageError],
   );
 
+  const handleLongPressTimedSegment = useCallback(
+    (segmentId, segmentName) => {
+      Vibration.vibrate(100);
+      Alert.alert(
+        t.deleteTimedSegmentTitle,
+        t.deleteTimedSegmentPrompt.replace('{name}', segmentName || ''),
+        [
+          { text: t.deleteTimedSegmentCancel, style: 'cancel' },
+          {
+            text: t.deleteTimedSegmentAction,
+            style: 'destructive',
+            onPress: async () => {
+              const updatedSegments = timedSegmentsRef.current.filter(
+                (segment) => segment.id !== segmentId,
+              );
+              if (updatedSegments.length === timedSegmentsRef.current.length) return;
+
+              const savePromise = timedSegmentSaveQueueRef.current.then(() =>
+                AsyncStorage.setItem(
+                  TIMED_SEGMENTS_STORAGE_KEY,
+                  JSON.stringify(updatedSegments),
+                ),
+              );
+              timedSegmentSaveQueueRef.current = savePromise.catch((error) => {
+                Alert.alert(
+                  t.deleteTimedSegmentTitle,
+                  `${t.deleteTimedSegmentError}\n${
+                    error instanceof Error ? error.message : String(error)
+                  }`,
+                );
+              });
+
+              try {
+                await savePromise;
+              } catch {
+                return;
+              }
+
+              timedSegmentsRef.current = updatedSegments;
+              setTimedSegments(updatedSegments);
+              setTimedSegmentDetail((current) =>
+                current?.id === segmentId ? null : current,
+              );
+              Vibration.vibrate(50);
+              Alert.alert(t.deleteTimedSegmentTitle, t.deleteTimedSegmentSuccess);
+            },
+          },
+        ],
+        { cancelable: true },
+      );
+    },
+    [t],
+  );
+
   useEffect(() => {
-    if (!linkingUrl || !timedSegmentsReady || handledSharedLinkRef.current === linkingUrl) return;
+    if (!linkingUrl || handledSharedLinkRef.current === linkingUrl) return;
+
+    const parsedUrl = Linking.parse(linkingUrl);
+    const linkPath = parsedUrl.path?.replace(/^\/+/, '');
+    if (parsedUrl.hostname === 'group' || linkPath === 'group') {
+      handledSharedLinkRef.current = linkingUrl;
+      const groupId = parseGroupInvitationId(linkingUrl);
+      if (!groupId) {
+        Alert.alert(t.groupRoutes, t.groupRoutesUnavailable);
+        return;
+      }
+
+      const navigationTimeout = setTimeout(() => {
+        setGroupCode(groupId);
+        setSubSeccio('compartir');
+        setMenuVisible(true);
+        Alert.alert(t.groupRoutes, t.groupRoutesUnavailable);
+      }, 0);
+      return () => clearTimeout(navigationTimeout);
+    }
+
+    if (!timedSegmentsReady) return;
     const shared = parseSharedTimedSegmentUrl(linkingUrl);
     if (!shared) return;
     handledSharedLinkRef.current = linkingUrl;
@@ -1653,6 +701,8 @@ export default function App() {
     linkingUrl,
     timedSegmentsReady,
     saveTimedSegments,
+    t.groupRoutes,
+    t.groupRoutesUnavailable,
     t.cancel,
     t.importTimedSegmentAction,
     t.importTimedSegmentDone,
@@ -1833,6 +883,7 @@ export default function App() {
           setTimedSegmentStatus('running');
           setTimedSegmentRunning(true);
           setTimedSegmentTimeMs(0);
+          Vibration.vibrate(300);
         }
         return;
       }
@@ -1852,6 +903,7 @@ export default function App() {
       setTimedSegmentTimeMs(elapsed);
       const completedSegment = recordTimedSegment(tracker.segmentId, elapsed);
       if (completedSegment) setTimedSegmentDetail(completedSegment);
+      Vibration.vibrate([0, 300, 100, 300]);
     },
     [recordTimedSegment],
   );
@@ -1927,9 +979,12 @@ export default function App() {
             console.log(`✅ Radar sync complete: ${info.count} radars cached`);
             setRadarsSyncEstat('synced');
           },
+          onLocalOnly: () => {
+            setRadarsSyncEstat('offline');
+          },
           onSyncError: (error) => {
-            console.error('⚠️ Radar sync error:', error.message);
-            setRadarsSyncEstat('error');
+            console.warn('⚠️ Radar sync en segon pla:', error.message);
+            setRadarsSyncEstat('offline');
           },
         });
       } catch (error) {
@@ -1970,6 +1025,7 @@ export default function App() {
           setCurrentCircuitLapMs(0);
           setCurrentCircuitSplits([]);
           setActiveSplitIndex(0);
+          Vibration.vibrate([0, 400]);
         }
         return;
       }
@@ -2016,6 +1072,7 @@ export default function App() {
         setCurrentCircuitLapMs(0);
         setCurrentCircuitSplits([]);
         setActiveSplitIndex(0);
+        Vibration.vibrate(200);
       }
     }
 
@@ -2105,6 +1162,7 @@ export default function App() {
           longitude: currentPosition.coords.longitude,
         };
         setLocation(nextLocation);
+        guidancePositionRef.current?.(nextLocation);
         setUserLocation(nextLocation);
         mapRef.current?.animateToRegion(
           { ...nextLocation, latitudeDelta: 0.05, longitudeDelta: 0.05 },
@@ -2122,7 +1180,18 @@ export default function App() {
               latitude: position.coords.latitude,
               longitude: position.coords.longitude,
             };
+            const recording = recordingRef.current;
+            if (recording?.active && validCoordinate(updatedLocation)) {
+              const previous = recording.coordinates[recording.coordinates.length - 1];
+              if (!previous || previous.latitude !== updatedLocation.latitude || previous.longitude !== updatedLocation.longitude) {
+                recording.coordinates.push(updatedLocation);
+              }
+            }
+            // Heading is only meaningful while moving; a stale one would force a wrong direction.
+            const { heading, speed } = position.coords;
+            headingRef.current = typeof speed === 'number' && speed > 1.5 && heading >= 0 ? heading : null;
             setLocation(updatedLocation);
+            guidancePositionRef.current?.(updatedLocation);
             setUserLocation(updatedLocation);
             const speedMs = position.coords.speed;
             setSpeedKmh(typeof speedMs === 'number' && speedMs > 0 ? Math.round(speedMs * 3.6) : 0);
@@ -2131,10 +1200,14 @@ export default function App() {
             handleTimedSegmentLocationUpdate(updatedLocation, position.coords.accuracy);
           },
           (reason) => {
-            if (active) Alert.alert(t.gpsError, reason);
+            if (active) {
+              setGpsReady(false);
+              Alert.alert(t.gpsError, reason);
+            }
           },
         );
         if (!active) locationSubscription.remove();
+        else setGpsReady(true);
       } catch (error) {
         if (active) {
           Alert.alert(t.gpsError, error instanceof Error ? error.message : String(error));
@@ -2144,6 +1217,7 @@ export default function App() {
 
     return () => {
       active = false;
+      setGpsReady(false);
       locationSubscription?.remove();
     };
   }, [
@@ -2222,6 +1296,90 @@ export default function App() {
       startedAt: 0,
     };
   };
+
+  const routeRequestRef = useRef(0);
+  // Resolves to null when a newer route request superseded this one.
+  const planRoute = async (waypoints) => {
+    const requestId = ++routeRequestRef.current;
+    const osrmRoute = await fetchOsrmRoute(waypoints, { avoidHighways, heading: headingRef.current });
+    if (requestId !== routeRequestRef.current) return null;
+    if (osrmRoute) {
+      setRouteInfo(osrmRoute);
+      return osrmRoute.coordinates;
+    }
+    setRouteInfo(null);
+    return waypoints
+      .slice(1)
+      .flatMap((point, index) =>
+        buildSimulatedRoadLeg(waypoints[index], point, modeCorbes).slice(index === 0 ? 0 : 1),
+      );
+  };
+
+  const navTexts = getNavigationTexts(languageCode);
+  // Guidance stays active only while the route it was started on is still the one on the map.
+  const navigationActive = navigationRoute !== null && navigationRoute === routeCoordinates;
+  // routeInfo only applies while it still describes the route drawn on the map.
+  const guidanceSteps =
+    routeInfo && routeInfo.coordinates === routeCoordinates && destination ? routeInfo.steps : [];
+  const nextStep = navigationActive ? guidanceSteps[nextStepIndex] : null;
+  const nextStepDistanceM = nextStep ? getDistanceKm(location, nextStep.location) * 1000 : 0;
+
+  const speakStep = (step, distanceM) => {
+    const instruction = describeStep(step, navTexts);
+    Speech.stop();
+    Speech.speak(
+      distanceM > 60 ? `${navTexts.inDistance} ${formatDistanceMeters(distanceM)}: ${instruction}` : instruction,
+      { language: languageCode },
+    );
+  };
+
+  const handleStartNavigation = () => {
+    if (guidanceSteps.length === 0) return;
+    lastRerouteAtRef.current = Date.now();
+    setNextStepIndex(0);
+    setNavigationRoute(routeCoordinates);
+    mapRef.current?.animateToRegion({ ...location, latitudeDelta: 0.006, longitudeDelta: 0.006 }, 700);
+    speakStep(guidanceSteps[0], getDistanceKm(location, guidanceSteps[0].location) * 1000);
+  };
+
+  const handleStopNavigation = () => {
+    Speech.stop();
+    setNavigationRoute(null);
+  };
+
+  useEffect(() => {
+    guidancePositionRef.current = (position) => {
+      if (!navigationActive) return;
+      const step = guidanceSteps[nextStepIndex];
+      if (!step) return;
+
+      if (getDistanceKm(position, step.location) * 1000 < 30) {
+        if (nextStepIndex >= guidanceSteps.length - 1) {
+          Speech.stop();
+          Speech.speak(navTexts.arrived, { language: languageCode });
+          setNavigationRoute(null);
+          return;
+        }
+        const following = guidanceSteps[nextStepIndex + 1];
+        setNextStepIndex(nextStepIndex + 1);
+        speakStep(following, getDistanceKm(position, following.location) * 1000);
+        return;
+      }
+
+      const offRouteKm = Math.min(...routeCoordinates.map((point) => getDistanceKm(position, point)));
+      if (offRouteKm > 0.15 && Date.now() - lastRerouteAtRef.current > 15000) {
+        lastRerouteAtRef.current = Date.now();
+        Speech.stop();
+        Speech.speak(navTexts.rerouting, { language: languageCode });
+        planRoute([position, destination]).then((route) => {
+          if (!route) return;
+          setRouteCoordinates(route);
+          setNavigationRoute(route);
+          setNextStepIndex(0);
+        });
+      }
+    };
+  });
 
   const promptToTimeRouteSegment = (path) => {
     timedSegmentTrackerRef.current.phase = 'idle';
@@ -2372,8 +1530,28 @@ export default function App() {
     setCircuitStatus('waiting');
   };
 
-  const handleLongPress = (event) => {
+  const handleLongPress = async (event) => {
     const coordinates = event.nativeEvent.coordinate;
+
+    if (mapMode === 'route' && showPublicSegments) {
+      const nearestSegment = timedSegmentsRef.current
+        .filter((segment) => segment.visibility === 'public')
+        .map((segment) => ({
+          segment,
+          distanceMeters:
+            getClosestPathProgress(coordinates, [
+              segment.startPoint,
+              segment.endPoint,
+            ])?.distanceMeters ?? Infinity,
+        }))
+        .filter(({ distanceMeters }) => distanceMeters <= 15)
+        .sort((a, b) => a.distanceMeters - b.distanceMeters)[0]?.segment;
+
+      if (nearestSegment) {
+        handleLongPressTimedSegment(nearestSegment.id, nearestSegment.name);
+        return;
+      }
+    }
 
     if (mapMode === 'segment') {
       if (timedSegmentStatus === 'select-start') {
@@ -2426,7 +1604,8 @@ export default function App() {
       return;
     }
 
-    const route = buildSimulatedRoadLeg(location, coordinates, modeCorbes);
+    const route = await planRoute([location, coordinates]);
+    if (!route) return;
     setDestination(coordinates);
     setRouteCoordinates(route);
     setPuntA(null);
@@ -2439,13 +1618,14 @@ export default function App() {
     promptToTimeRouteSegment(route);
   };
 
-  const handleSelectCircuit = (circuit) => {
+  const handleSelectCircuit = async (circuit) => {
     const coordinates = { latitude: circuit.latitude, longitude: circuit.longitude };
     setMenuVisible(false);
     searchInputRef.current?.blur();
     setSearchQuery('');
     setMapMode('route');
-    const route = buildSimulatedRoadLeg(location, coordinates, modeCorbes);
+    const route = await planRoute([location, coordinates]);
+    if (!route) return;
     setDestination(coordinates);
     setRouteCoordinates(route);
     setCustomCircuitMeta(null);
@@ -2462,7 +1642,7 @@ export default function App() {
     );
   };
 
-  const handleSearchSubmit = () => {
+  const handleSearchSubmit = async () => {
     const query = searchQuery.trim();
     if (!query) return;
 
@@ -2471,22 +1651,16 @@ export default function App() {
       return;
     }
 
-    const queryHash = Array.from(normalizedSearch).reduce(
-      (hash, character) => (hash * 31 + character.charCodeAt(0)) >>> 0,
-      7,
-    );
-    const bearing = ((queryHash % 360) * Math.PI) / 180;
-    const distanceKm = 5 + (queryHash % 56);
-    const latitudeRadians = (location.latitude * Math.PI) / 180;
-    const coordinates = {
-      latitude: location.latitude + (distanceKm * Math.cos(bearing)) / 111,
-      longitude:
-        location.longitude +
-        (distanceKm * Math.sin(bearing)) / (111 * Math.max(Math.abs(Math.cos(latitudeRadians)), 0.1)),
-    };
+    const place = await geocodePlace(query, { near: location, languageCode });
+    if (!place) {
+      Alert.alert(t.searchDestinations, t.placeNotFound);
+      return;
+    }
+    const coordinates = { latitude: place.latitude, longitude: place.longitude };
 
     setMapMode('route');
-    const route = buildSimulatedRoadLeg(location, coordinates, modeCorbes);
+    const route = await planRoute([location, coordinates]);
+    if (!route) return;
     setDestination(coordinates);
     setRouteCoordinates(route);
     setPuntA(null);
@@ -2505,15 +1679,35 @@ export default function App() {
     );
   };
 
-  const handleShareRoute = () => {
-    Alert.alert(t.groupRoutes, t.groupRoutesUnavailable);
+  const handleShareRoute = async () => {
+    const groupId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const inviteUrl = Linking.createURL('group', {
+      scheme: APP_LINK_SCHEME,
+      queryParams: { id: groupId },
+    });
+
+    try {
+      await Share.share({
+        message: t.groupInvitationMessage
+          .replace('{id}', groupId)
+          .replace('{url}', inviteUrl),
+      });
+    } catch (error) {
+      Alert.alert(
+        t.groupRoutes,
+        `${t.groupShareError}\n${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   };
 
   const handleJoinRouteGroup = () => {
-    if (!groupCode.trim()) {
+    const groupId = parseGroupInvitationId(groupCode);
+    if (!groupId) {
       Alert.alert(t.joinRouteGroup, t.groupCodeRequired);
       return;
     }
+
+    setGroupCode(groupId);
     Alert.alert(t.groupRoutes, t.groupRoutesUnavailable);
   };
 
@@ -2653,6 +1847,22 @@ export default function App() {
     };
   };
 
+  const handleShareCircuitLap = (lap, circuitName) => {
+    setPendingCircuitLapShare({
+      ...lap,
+      circuitName,
+    });
+    setCircuitDetailVisible(false);
+    setCircuitDetail(null);
+    if (circuitScreenVisible) handleExitCircuitScreen();
+    setMenuVisible(true);
+    setSubSeccio('mural');
+  };
+
+  const handleCircuitLapShareHandled = useCallback(() => {
+    setPendingCircuitLapShare(null);
+  }, []);
+
   const handleOpenCircuitHub = () => {
     setMenuVisible(false);
     setCircuitHubVisible(true);
@@ -2678,10 +1888,140 @@ export default function App() {
     if (hub === 'circuits') setCircuitHubVisible(true);
     if (hub === 'segments') setTimedSegmentHubVisible(true);
     if (hub === 'demo') handleCreateDemoCircuit();
+    if (hub === 'intercom') setIntercomVisible(true);
     if (hub && typeof hub === 'object' && hub.route) handleSelectCircuit(hub.route);
+    if (hub && typeof hub === 'object' && hub.communityRoute) displayCommunityRoute(hub.communityRoute);
+  };
+
+  const openIntercom = () => {
+    setIntercomStarted(true);
+    if (Platform.OS === 'ios') {
+      pendingMenuHubRef.current = 'intercom';
+      setMenuVisible(false);
+    } else {
+      setMenuVisible(false);
+      setIntercomVisible(true);
+    }
+  };
+
+  const displayCommunityRoute = (route) => {
+    if (!validCommunityRoute(route)) {
+      Alert.alert(getCommunityRouteTexts(languageCode).error);
+      return;
+    }
+    handleCancelAll();
+    setDestination(route.coordinates[route.coordinates.length - 1]);
+    setRouteCoordinates(route.coordinates);
+    mapRef.current?.fitToCoordinates(route.coordinates, {
+      edgePadding: { top: 100, right: 50, bottom: 120, left: 50 },
+      animated: true,
+    });
+  };
+
+  const handleLoadCommunityRoute = (route) => {
+    if (Platform.OS === 'ios') {
+      pendingMenuHubRef.current = { communityRoute: route };
+      setMenuVisible(false);
+    } else {
+      setMenuVisible(false);
+      displayCommunityRoute(route);
+    }
+  };
+
+  const startRouteRecording = () => {
+    if (!gpsReady || !validCoordinate(userLocation)) {
+      Alert.alert(recordingText.gps);
+      return;
+    }
+    if (recordingRef.current) return;
+    const now = Date.now();
+    recordingRef.current = {
+      id: `${now}-${Math.random().toString(36).slice(2, 10)}`,
+      startedAt: now,
+      coordinates: [{ ...userLocation }],
+      active: true,
+    };
+    setRecordedRoute(null);
+    setRecordingStatus('recording');
+    setMenuVisible(false);
+  };
+
+  const saveRecordedRoute = async () => {
+    const recording = recordingRef.current;
+    if (!recording || recordingSaveLock.current) return;
+    if (recording.coordinates.length < 2) {
+      Alert.alert(recordingText.short);
+      return;
+    }
+    recording.active = false;
+    recording.endedAt ??= Date.now();
+    recordingSaveLock.current = true;
+    setRecordingStatus('saving');
+    try {
+      const { route, errors } = await buildRecordedRoute({
+        ...recording,
+        name: `${recordingText.name} · ${new Date(recording.startedAt).toLocaleString(languageCode)}`,
+      }, Location.reverseGeocodeAsync);
+      const existing = await readRouteHistory();
+      const next = [route, ...existing.filter((item) => String(item.id) !== String(route.id))];
+      routeHistoryVersion.current += 1;
+      await AsyncStorage.setItem(ROUTES_HISTORY_STORAGE_KEY, JSON.stringify(next));
+      setSavedRoutes(next);
+      setRouteHistoryStatus('ready');
+      setRecordedRoute(route);
+      recordingRef.current = null;
+      setRecordingStatus('complete');
+      if (errors.length) {
+        errors.forEach((error) => console.warn('Route reverse geocoding failed:', error));
+        Alert.alert(recordingText.saved, recordingText.names);
+      }
+    } catch (error) {
+      console.error('Recorded route save failed:', error);
+      setRecordingStatus('error');
+      setRouteHistoryStatus('error');
+      Alert.alert(recordingText.failure, error instanceof Error ? error.message : String(error));
+    } finally {
+      recordingSaveLock.current = false;
+    }
+  };
+
+  const discardRouteRecording = () => {
+    Alert.alert(recordingText.discard, recordingText.discardConfirm, [
+      { text: recordingText.cancel, style: 'cancel' },
+      { text: recordingText.discardAction, style: 'destructive', onPress: () => {
+        recordingRef.current = null;
+        setRecordingStatus('idle');
+      } },
+    ]);
+  };
+
+  const publishSavedRoute = (route) => {
+    if (!validCommunityRoute(route) || publishingRouteLock.current) return;
+    Alert.alert(recordingText.publish, recordingText.confirm, [
+      { text: recordingText.cancel, style: 'cancel' },
+      { text: recordingText.publish, onPress: async () => {
+        if (publishingRouteLock.current) return;
+        publishingRouteLock.current = true;
+        setPublishingRoute(true);
+        try {
+          await publishOnlineRoute(route);
+          Alert.alert(recordingText.success);
+        } catch (error) {
+          console.error('Community route publication failed:', error);
+          Alert.alert(recordingText.failure, error instanceof Error ? error.message : String(error));
+        } finally {
+          publishingRouteLock.current = false;
+          setPublishingRoute(false);
+        }
+      } },
+    ]);
   };
 
   const handleSelectSavedRoute = (route) => {
+    if (validCommunityRoute(route)) {
+      handleLoadCommunityRoute(route);
+      return;
+    }
     if (Platform.OS === 'ios') {
       pendingMenuHubRef.current = { route };
       setMenuVisible(false);
@@ -2732,6 +2072,9 @@ export default function App() {
 
   const handleCancelAll = () => {
     Vibration.vibrate(100);
+    routeRequestRef.current += 1;
+    Speech.stop();
+    setNavigationRoute(null);
     circuitTrackerRef.current = {
       phase: 'idle',
       startPoint: null,
@@ -2815,7 +2158,7 @@ export default function App() {
     }, 5000);
   };
 
-  const handleFuelStop = () => {
+  const handleFuelStop = async () => {
     setStormAlertActive(false);
     if (!destination) return;
 
@@ -2829,10 +2172,9 @@ export default function App() {
       : preferredStop;
 
     setGasMarker(stop);
-    setRouteCoordinates([
-      ...buildSimulatedRoadLeg(location, stop, modeCorbes),
-      ...buildSimulatedRoadLeg(stop, destination, modeCorbes).slice(1),
-    ]);
+    const fuelRoute = await planRoute([location, stop, destination]);
+    if (!fuelRoute) return;
+    setRouteCoordinates(fuelRoute);
     setGasBannerFix(true);
     if (gasCriticalTimeoutRef.current) clearTimeout(gasCriticalTimeoutRef.current);
     setGasCriticalBanner(isCritical);
@@ -2843,6 +2185,30 @@ export default function App() {
         }, 3000)
       : null;
   };
+
+  const handleHazardAlert = () => {
+    setDangerMarkers((current) => [
+      ...current,
+      { latitude: location.latitude + 0.002, longitude: location.longitude + 0.002 },
+    ]);
+    playShortSafetyAlert(t.hazard);
+  };
+
+  const carActionsRef = useRef({});
+  useEffect(() => {
+    carActionsRef.current = {
+      emergency: handleEmergencyAlert,
+      fuel: () => (destination ? handleFuelStop() : Alert.alert(t.fuel, t.longRoute)),
+      hazard: handleHazardAlert,
+    };
+  });
+
+  useEffect(() => carService.start(() => carActionsRef.current), []);
+
+  useEffect(() => {
+    if (routeCoordinates.length > 1) carService.setRoute(routeCoordinates);
+    else carService.clearRoute();
+  }, [routeCoordinates]);
 
   const circuitHistoryContent = (
     <>
@@ -2889,6 +2255,14 @@ export default function App() {
                 </Text>
               </View>
               <Text style={styles.rankLapTime}>{formatTime(lap.timeMs)}</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`${t.shareLap}: ${lap.circuitName}`}
+                style={styles.lapShareButton}
+                onPress={() => handleShareCircuitLap(lap, lap.circuitName)}
+              >
+                <Ionicons name="share-outline" size={18} color="#ff8533" />
+              </TouchableOpacity>
             </View>
           ))
         )}
@@ -2899,6 +2273,7 @@ export default function App() {
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
+      <NavigationBar hidden />
       {circuitDetailVisible && circuitDetail ? (
         <View style={styles.circuitScreen}>
           <View style={styles.circuitScreenHeader}>
@@ -2939,6 +2314,14 @@ export default function App() {
                       <Text style={styles.rankVehicleName}>{lap.vehicle}</Text>
                     </View>
                     <Text style={styles.rankLapTime}>{formatTime(lap.timeMs)}</Text>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t.shareLap}: ${circuitDetail.name}`}
+                      style={styles.lapShareButton}
+                      onPress={() => handleShareCircuitLap(lap, circuitDetail.name)}
+                    >
+                      <Ionicons name="share-outline" size={18} color="#ff8533" />
+                    </TouchableOpacity>
                   </View>
                 ))
               )}
@@ -3080,6 +2463,14 @@ export default function App() {
                       <Text style={styles.rankVehicleName}>{lap.vehicle}</Text>
                     </View>
                     <Text style={styles.rankLapTime}>{formatTime(lap.timeMs)}</Text>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t.shareLap}: ${activeCircuit.name}`}
+                      style={styles.lapShareButton}
+                      onPress={() => handleShareCircuitLap(lap, activeCircuit.name)}
+                    >
+                      <Ionicons name="share-outline" size={18} color="#ff8533" />
+                    </TouchableOpacity>
                   </View>
                 ))
               )}
@@ -3126,7 +2517,7 @@ export default function App() {
             }}
             activeOpacity={0.7}
           >
-            <Ionicons name="settings-sharp" size={24} color="#FF6600" />
+            <Ionicons name="menu" size={24} color="#FF6600" />
           </TouchableOpacity>
       </View>
 
@@ -3229,9 +2620,43 @@ export default function App() {
         </TouchableOpacity>
       )}
 
+      {recordingStatus !== 'idle' && (
+        <View style={styles.routeRecordingPanel}>
+          <Text style={styles.routeRecordingText}>
+            {recordingStatus === 'recording' ? recordingText.active
+              : recordingStatus === 'saving' ? recordingText.saving
+              : recordingStatus === 'complete' ? recordingText.saved : recordingText.failure}
+          </Text>
+          {(recordingStatus === 'recording' || recordingStatus === 'error') && (
+            <>
+              <TouchableOpacity accessibilityRole="button" style={styles.routePublishButton} onPress={saveRecordedRoute}>
+                <Text style={styles.routePublishText}>{recordingStatus === 'error' ? recordingText.retry : recordingText.stop}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" style={styles.routeSecondaryButton} onPress={discardRouteRecording}>
+                <Text style={styles.routeRecordingText}>{recordingText.discard}</Text>
+              </TouchableOpacity>
+            </>
+          )}
+          {recordingStatus === 'complete' && recordedRoute && (
+            <>
+              <TouchableOpacity accessibilityRole="button" style={styles.routePublishButton}
+                disabled={publishingRoute} accessibilityState={{ disabled: publishingRoute }}
+                onPress={() => publishSavedRoute(recordedRoute)}>
+                <Text style={styles.routePublishText}>{recordingText.publish}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity accessibilityRole="button" style={styles.routeSecondaryButton}
+                disabled={publishingRoute} onPress={() => { setRecordedRoute(null); setRecordingStatus('idle'); }}>
+                <Text style={styles.routeRecordingText}>{recordingText.done}</Text>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+      )}
       <MapView
         ref={mapRef}
         style={styles.map}
+        customMapStyle={darkMapStyle}
+        userInterfaceStyle="dark"
         initialRegion={{
           ...location,
           latitudeDelta: 0.05,
@@ -3278,8 +2703,8 @@ export default function App() {
             <React.Fragment key={`public-segment-${segment.id}`}>
               <Polyline
                 coordinates={[segment.startPoint, segment.endPoint]}
-                strokeColor="rgba(255,133,51,0.8)"
-                strokeWidth={4}
+                strokeColor="#FF6600"
+                strokeWidth={6}
                 tappable
                 onPress={() => setTimedSegmentDetail(segment)}
               />
@@ -3340,7 +2765,11 @@ export default function App() {
       </MapView>
 
       {sectionRadarStatus && (
-        <View style={styles.bannerRadarTram} pointerEvents="none">
+        <View
+          style={styles.bannerRadarTram}
+          onStartShouldSetResponder={() => true}
+          onStartShouldSetResponderCapture={() => true}
+        >
           <View style={styles.radarTramBannerHeader}>
             <Text style={styles.txtAlerta}>⚠️ {t.sectionRadar} ({sectionRadarStatus.road})</Text>
             <Text style={styles.txtLimit}>LÍMIT {sectionRadarStatus.limit} km/h</Text>
@@ -3373,7 +2802,7 @@ export default function App() {
         </View>
       )}
 
-      <View pointerEvents="none" style={styles.speedBadge}>
+      <View pointerEvents="none" style={[styles.speedBadge, isLandscape && { bottom: 110 }]}>
         <Text style={styles.speedValue}>{speedKmh}</Text>
         <Text style={styles.speedUnit}>KM/H GPS</Text>
       </View>
@@ -3428,6 +2857,42 @@ export default function App() {
           </View>
         )}
 
+      {destination && mapMode === 'route' && guidanceSteps.length > 0 && (
+        <View style={styles.navBanner}>
+          {nextStep ? (
+            <>
+              <MaterialCommunityIcons name={getStepIcon(nextStep)} size={34} color="#FF6600" />
+              <View style={styles.navBannerBody}>
+                <Text style={styles.navDistance}>{formatDistanceMeters(nextStepDistanceM)}</Text>
+                <Text style={styles.navInstruction} numberOfLines={2}>
+                  {describeStep(nextStep, navTexts)}
+                </Text>
+              </View>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={navTexts.stop}
+                style={styles.navStopButton}
+                onPress={handleStopNavigation}
+              >
+                <Ionicons name="close-outline" size={22} color="#fff" />
+              </TouchableOpacity>
+            </>
+          ) : (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={navTexts.start}
+              style={styles.navStartButton}
+              onPress={handleStartNavigation}
+            >
+              <Ionicons name="navigate" size={22} color="#fff" />
+              <Text style={styles.navStartText}>
+                {navTexts.start} · {formatDuration(routeInfo.durationSeconds)} · {formatDistanceMeters(routeInfo.distanceMeters)}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+
       {gasCriticalBanner && (
         <View style={styles.gasCriticalBanner}>
           <Text style={styles.gasCriticalText}>{t.gasCriticalNotice}</Text>
@@ -3464,7 +2929,7 @@ export default function App() {
         </TouchableOpacity>
       )}
 
-      <View style={styles.bottomToolBar}>
+      <View style={[styles.bottomToolBar, isLandscape && { bottom: 20 }]}>
         <TouchableOpacity
           accessibilityLabel={t.emergency}
           style={[styles.toolBtnRect, { borderColor: '#cc0000' }]}
@@ -3488,25 +2953,23 @@ export default function App() {
         <TouchableOpacity
           accessibilityLabel={t.hazard}
           style={[styles.toolBtnRect, { borderColor: '#ffcc00' }]}
-          onPress={() => {
-            setDangerMarkers((current) => [
-              ...current,
-              { latitude: location.latitude + 0.002, longitude: location.longitude + 0.002 },
-            ]);
-            playShortSafetyAlert(t.hazard);
-          }}
+          onPress={handleHazardAlert}
         >
           <Ionicons name="warning-outline" size={23} color="#ffcc00" />
         </TouchableOpacity>
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel={micMuted ? t.unmuteMicrophone : t.muteMicrophone}
-          style={[styles.toolBtnRect, micMuted ? styles.micMutedBtn : styles.micEnabledBtn]}
-          onPress={() => setMicMuted((muted) => !muted)}
+          accessibilityLabel={!intercomControl.available ? t.openIntercom : intercomControl.muted ? t.unmuteMicrophone : t.muteMicrophone}
+          accessibilityState={{ selected: intercomControl.available && !intercomControl.muted }}
+          style={[styles.toolBtnRect, intercomControl.muted ? styles.micMutedBtn : styles.micEnabledBtn]}
+          onPress={() => {
+            if (intercomControl.available) intercomRef.current?.toggleMute();
+            else openIntercom();
+          }}
           onLongPress={() => setAudioSettingsVisible(true)}
           delayLongPress={350}
         >
-          <Ionicons name={micMuted ? 'mic-off' : 'mic'} size={22} color="#fff" />
+          <Ionicons name={intercomControl.muted ? 'mic-off' : 'mic'} size={22} color="#fff" />
         </TouchableOpacity>
       </View>
 
@@ -3803,6 +3266,9 @@ export default function App() {
                       key={segment.id}
                       accessibilityRole="button"
                       style={styles.savedCircuitButton}
+                      onLongPress={() =>
+                        handleLongPressTimedSegment(segment.id, segment.name)
+                      }
                       onPress={() => {
                         setTimedSegmentHubVisible(false);
                         setTimedSegmentDetail(segment);
@@ -3874,7 +3340,8 @@ export default function App() {
 
       <Modal
         animationType="slide"
-        transparent={true}
+        transparent={false}
+        presentationStyle="fullScreen"
         visible={menuVisible}
         onRequestClose={() => setMenuVisible(false)}
         onDismiss={handleMenuDismiss}
@@ -3886,36 +3353,75 @@ export default function App() {
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel={t.back}
-                  onPress={() => setSubSeccio(subSeccio === 'historialCircuits' ? 'circuits' : 'principal')}
+                  onPress={() =>
+                    setSubSeccio(
+                      subSeccio === 'historialCircuits' || subSeccio === 'rankingsCircuits'
+                        ? 'circuits'
+                        : 'principal',
+                    )
+                  }
                   style={{ paddingRight: 10 }}
                 >
                   <Ionicons name="arrow-back" size={24} color="#FF6600" />
                 </TouchableOpacity>
               )}
+              {subSeccio === 'principal' ? (
+                <View style={styles.menuBrandContainer}>
+                  <Image
+                    source={require('./assets/logo.png')}
+                    style={styles.menuBrandLogo}
+                    accessible={false}
+                  />
+                  <Text style={styles.menuBrandTitle}>{t.menu}</Text>
+                </View>
+              ) : (
               <Text style={styles.menuTitle}>
-                {subSeccio === 'principal'
-                  ? t.menu
-                  : subSeccio === 'perfil'
-                    ? t.myProfile
-                    : subSeccio === 'circuits'
-                      ? t.timerModes
-                      : subSeccio === 'historialCircuits'
-                        ? t.circuitTimeHistory
-                        : subSeccio === 'compartir'
-                          ? t.groupRoutes
-                          : subSeccio === 'mural'
-                            ? 'Mural Social 🏍️'
-                            : t.myRoutes}
+                {subSeccio === 'instruccions'
+                    ? t.appInstructions
+                    : subSeccio === 'perfil'
+                      ? t.myProfile
+                      : subSeccio === 'circuits'
+                        ? t.timerModes
+                        : subSeccio === 'historialCircuits'
+                          ? t.circuitTimeHistory
+                          : subSeccio === 'rankingsCircuits'
+                            ? t.circuitRankings
+                            : subSeccio === 'compartir'
+                              ? t.groupRoutes
+                              : subSeccio === 'communityRoutes'
+                                ? getCommunityRouteTexts(languageCode).title
+                              : subSeccio === 'mural'
+                                ? t.socialTabTitle
+                                : t.myRoutes}
               </Text>
+              )}
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel={t.close}
+                style={subSeccio === 'principal' ? styles.menuBrandClose : undefined}
                 onPress={() => setMenuVisible(false)}
               >
                 <Ionicons name="close" size={28} color="#FF6600" />
               </TouchableOpacity>
             </View>
 
+            {subSeccio === 'communityRoutes' ? (
+              <CommunityRoutesScreen language={languageCode} driverName={driverName.trim() || 'Rider'} savedRoutes={savedRoutes}
+                historyStatus={routeHistoryStatus} onLoadRoute={handleLoadCommunityRoute} />
+            ) : subSeccio === 'mural' ? (
+              <View style={[styles.menuOptionsList, { flex: 1 }]}>
+                <SocialCrew
+                  t={t}
+                  idioma={languageCode}
+                  driverName={driverName.trim() || 'Rider'}
+                  vehicleName={vehicles.find((vehicle) => vehicle.id === selectedVehicleId)?.name?.trim() || 'RoadCrew Rider'}
+                  officialCircuits={officialCircuitCountries.flatMap((country) => country.circuits)}
+                  savedCircuits={savedCircuits}
+                  pendingLapShare={pendingCircuitLapShare}
+                  onLapShareHandled={handleCircuitLapShareHandled}
+                />
+              </View>
+            ) : (
             <ScrollView
               style={styles.menuOptionsList}
               keyboardShouldPersistTaps="handled"
@@ -3924,22 +3430,45 @@ export default function App() {
                 <View>
                   <TouchableOpacity
                     accessibilityRole="button"
-                    style={styles.menuOptionItem}
-                    onPress={() => setSubSeccio('perfil')}
+                    style={styles.menuOptionAccent}
+                    onPress={() => setSubSeccio('mural')}
                   >
-                    <Ionicons name="person-outline" size={22} color="#FF6600" style={styles.optionIcon} />
-                    <Text style={styles.menuOptionText}>{t.myProfile}</Text>
+                    <Ionicons name="megaphone-outline" size={22} color="#FF6600" style={styles.menuOptionAccentIcon} />
+                    <Text style={styles.menuOptionAccentText}>{t.socialTabTitle}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     accessibilityRole="button"
                     style={styles.menuOptionAccent}
                     onPress={() => setSubSeccio('circuits')}
                   >
-                    <Text style={styles.menuOptionAccentText}>🏁 {t.timerModes}</Text>
+                    <FontAwesome5 name="flag-checkered" size={22} color="#FF6600" style={styles.menuOptionAccentIcon} />
+                    <Text style={styles.menuOptionAccentText}>{t.timerModes}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity accessibilityRole="button" style={[styles.communityRoutesMenuButton, styles.menuOptionMainAppearance]}
+                    onPress={openIntercom}>
+                    <Ionicons name="mic-outline" size={22} color="#FF6600" style={styles.optionIcon} />
+                    <Text style={styles.menuOptionText}>{languageCode === 'en' ? 'Group Intercom' : languageCode === 'fr' ? 'Intercom de groupe' : languageCode === 'de' ? 'Gruppenintercom' : 'Intercomunicador de Grup'}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     accessibilityRole="button"
-                    style={styles.menuOptionItem}
+                    style={[styles.communityRoutesMenuButton, styles.menuOptionMainAppearance]}
+                    onPress={() => {
+                      setRouteHistoryStatus('loading');
+                      setSubSeccio('communityRoutes');
+                    }}
+                  >
+                    <Ionicons name="map-outline" size={22} color="#FF6600" style={styles.optionIcon} />
+                    <Text style={styles.menuOptionText}>{getCommunityRouteTexts(languageCode).title}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity accessibilityRole="button" style={[styles.menuOptionItem, styles.menuOptionMainAppearance]}
+                    disabled={recordingStatus !== 'idle'} accessibilityState={{ disabled: recordingStatus !== 'idle' }}
+                    onPress={startRouteRecording}>
+                    <Ionicons name="radio-button-on-outline" size={22} color="#FF6600" style={styles.optionIcon} />
+                    <Text style={styles.menuOptionText}>{recordingText.start}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    style={[styles.menuOptionItem, styles.menuOptionMainAppearance]}
                     onPress={() => {
                       setRouteHistoryStatus('loading');
                       setSubSeccio('rutes');
@@ -3950,7 +3479,7 @@ export default function App() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     accessibilityRole="button"
-                    style={styles.menuOptionItem}
+                    style={[styles.menuOptionItem, styles.menuOptionMainAppearance]}
                     onPress={() => setSubSeccio('compartir')}
                   >
                     <Ionicons name="people-outline" size={22} color="#FF6600" style={styles.optionIcon} />
@@ -3958,13 +3487,13 @@ export default function App() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     accessibilityRole="button"
-                    style={styles.menuOptionItem}
-                    onPress={() => setSubSeccio('mural')}
+                    style={[styles.menuOptionItem, styles.menuOptionMainAppearance]}
+                    onPress={() => setSubSeccio('perfil')}
                   >
-                    <Ionicons name="megaphone-outline" size={22} color="#FF6600" style={styles.optionIcon} />
-                    <Text style={styles.menuOptionText}>Mural Social 🏍️</Text>
+                    <Ionicons name="person-outline" size={22} color="#FF6600" style={styles.optionIcon} />
+                    <Text style={styles.menuOptionText}>{t.myProfile}</Text>
                   </TouchableOpacity>
-                  <View style={styles.menuOptionItemSwitch}>
+                  <View style={[styles.menuOptionItemSwitch, styles.menuOptionMainAppearance]}>
                     <View style={styles.menuSwitchLabel}>
                       <MaterialCommunityIcons name="vector-curve" size={22} color="#FF6600" style={styles.optionIcon} />
                       <Text style={styles.menuOptionText}>{t.curves}</Text>
@@ -3977,7 +3506,7 @@ export default function App() {
                       onValueChange={setModeCorbes}
                     />
                   </View>
-                  <View style={styles.menuOptionItemSwitch}>
+                  <View style={[styles.menuOptionItemSwitch, styles.menuOptionMainAppearance]}>
                     <View style={styles.menuSwitchLabel}>
                       <MaterialCommunityIcons name="road-variant" size={22} color="#FF6600" style={styles.optionIcon} />
                       <Text style={styles.menuOptionText}>{t.avoidHighways}</Text>
@@ -3990,7 +3519,7 @@ export default function App() {
                       onValueChange={setAvoidHighways}
                     />
                   </View>
-                  <View style={styles.menuOptionItemSwitch}>
+                  <View style={[styles.menuOptionItemSwitch, styles.menuOptionMainAppearance]}>
                     <View style={styles.menuSwitchLabel}>
                       <Ionicons name="rainy-outline" size={22} color="#FF6600" style={styles.optionIcon} />
                       <Text style={styles.menuOptionText}>{t.rainAlerts}</Text>
@@ -4003,7 +3532,7 @@ export default function App() {
                       onValueChange={setAlertesPlujaActives}
                     />
                   </View>
-                  <View style={styles.menuOptionItemSwitch}>
+                  <View style={[styles.menuOptionItemSwitch, styles.menuOptionMainAppearance]}>
                     <View style={styles.menuSwitchLabel}>
                       <Ionicons name="flag-outline" size={22} color="#FF6600" style={styles.optionIcon} />
                       <Text style={styles.menuOptionText}>{t.showPublicCircuits}</Text>
@@ -4016,7 +3545,7 @@ export default function App() {
                       onValueChange={setShowPublicCircuits}
                     />
                   </View>
-                  <View style={styles.menuOptionItemSwitch}>
+                  <View style={[styles.menuOptionItemSwitch, styles.menuOptionMainAppearance]}>
                     <View style={styles.menuSwitchLabel}>
                       <Ionicons name="git-commit-outline" size={22} color="#FF6600" style={styles.optionIcon} />
                       <Text style={styles.menuOptionText}>{t.showPublicSegments}</Text>
@@ -4032,21 +3561,30 @@ export default function App() {
                   <Text style={styles.instructionsPrivacyText}>{t.avoidHighwaysUnavailable}</Text>
                   <Text style={styles.instructionsPrivacyText}>{t.rainAlertsUnavailable}</Text>
                   <Text style={styles.instructionsPrivacyText}>{t.publicMapLocalNotice}</Text>
-                  <View style={styles.instructionsCard}>
-                    <View style={styles.instructionsHeader}>
-                      <Ionicons name="information-circle-outline" size={20} color="#ff8533" />
-                      <Text style={styles.instructionsTitle}>{t.appInstructions}</Text>
-                    </View>
-                    <Text style={styles.instructionsSectionTitle}>{t.generalInstructionsTitle}</Text>
-                    <Text style={styles.instructionsText}>{t.generalInstructions}</Text>
-                    <Text style={styles.instructionsSectionTitle}>{t.circuitInstructionsTitle}</Text>
-                    <Text style={styles.instructionsText}>{t.circuitInstructions}</Text>
-                    <Text style={styles.instructionsSectionTitle}>{t.timedSegmentInstructionsTitle}</Text>
-                    <Text style={styles.instructionsText}>{t.timedSegmentInstructions}</Text>
-                    <Text style={styles.instructionsText}>{t.mapDisplayInstructions}</Text>
-                    <Text style={styles.instructionsPrivacyText}>{t.rankingPrivacyInstructions}</Text>
-                    <Text style={styles.instructionsPrivacyText}>{t.groupRoutesUnavailable}</Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    style={[styles.menuOptionItem, styles.menuOptionMainAppearance]}
+                    onPress={() => setSubSeccio('instruccions')}
+                  >
+                    <Ionicons name="information-circle-outline" size={22} color="#FF6600" style={styles.optionIcon} />
+                    <Text style={styles.menuOptionText}>{t.appInstructions}</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : subSeccio === 'instruccions' ? (
+                <View style={styles.instructionsCard}>
+                  <View style={styles.instructionsHeader}>
+                    <Ionicons name="information-circle-outline" size={20} color="#ff8533" />
+                    <Text style={styles.instructionsTitle}>{t.appInstructions}</Text>
                   </View>
+                  <Text style={styles.instructionsSectionTitle}>{t.generalInstructionsTitle}</Text>
+                  <Text style={styles.instructionsText}>{t.generalInstructions}</Text>
+                  <Text style={styles.instructionsSectionTitle}>{t.circuitInstructionsTitle}</Text>
+                  <Text style={styles.instructionsText}>{t.circuitInstructions}</Text>
+                  <Text style={styles.instructionsSectionTitle}>{t.timedSegmentInstructionsTitle}</Text>
+                  <Text style={styles.instructionsText}>{t.timedSegmentInstructions}</Text>
+                  <Text style={styles.instructionsText}>{t.mapDisplayInstructions}</Text>
+                  <Text style={styles.instructionsPrivacyText}>{t.rankingPrivacyInstructions}</Text>
+                  <Text style={styles.instructionsPrivacyText}>{t.groupRoutesUnavailable}</Text>
                 </View>
               ) : subSeccio === 'circuits' ? (
                 <View>
@@ -4087,6 +3625,14 @@ export default function App() {
                   <TouchableOpacity
                     accessibilityRole="button"
                     style={styles.menuOptionItem}
+                    onPress={() => setSubSeccio('rankingsCircuits')}
+                  >
+                    <Ionicons name="trophy-outline" size={22} color="#FF6600" style={styles.optionIcon} />
+                    <Text style={styles.menuOptionText}>{t.circuitRankings}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    style={styles.menuOptionItem}
                     onPress={() => handleOpenMenuHub('circuits')}
                   >
                     <Ionicons name="flag-outline" size={22} color="#FF6600" style={styles.optionIcon} />
@@ -4103,6 +3649,8 @@ export default function App() {
                 </View>
               ) : subSeccio === 'historialCircuits' ? (
                 <View>{circuitHistoryContent}</View>
+              ) : subSeccio === 'rankingsCircuits' ? (
+                <RanquingsCircuitsComponent t={t} />
               ) : subSeccio === 'rutes' ? (
                 <View style={{ paddingBottom: 20 }}>
                   <Text style={styles.formLabel}>{t.routeHistoryTitle}</Text>
@@ -4132,8 +3680,8 @@ export default function App() {
                     </>
                   ) : (
                     savedRoutes.map((route) => (
+                      <View key={String(route.id)}>
                       <TouchableOpacity
-                        key={String(route.id)}
                         accessibilityRole="button"
                         style={styles.menuOptionItem}
                         onPress={() => handleSelectSavedRoute(route)}
@@ -4148,6 +3696,14 @@ export default function App() {
                           ) : null}
                         </View>
                       </TouchableOpacity>
+                      {validCommunityRoute(route) && (
+                        <TouchableOpacity accessibilityRole="button" style={styles.routePublishButton}
+                          disabled={publishingRoute} accessibilityState={{ disabled: publishingRoute }}
+                          onPress={() => publishSavedRoute(route)}>
+                          <Text style={styles.routePublishText}>{recordingText.publish}</Text>
+                        </TouchableOpacity>
+                      )}
+                      </View>
                     ))
                   )}
                 </View>
@@ -4193,8 +3749,6 @@ export default function App() {
                     </Text>
                   </TouchableOpacity>
                 </View>
-              ) : subSeccio === 'mural' ? (
-                <ModulSocialRoadCrew />
               ) : (
                 <View style={{ paddingBottom: 20 }}>
                   {!profileReady && (
@@ -4291,972 +3845,33 @@ export default function App() {
                 </View>
               )}
             </ScrollView>
+            )}
 
             <View style={styles.menuFooter}>
-              <Text style={styles.footerText}>GPS Motard v2026.1</Text>
+              <Text style={styles.footerText}>RoadCrew v2026.1</Text>
             </View>
           </View>
         </View>
       </Modal>
         </>
       )}
+      {intercomStarted && (
+        <>
+          {!intercomVisible && !circuitScreenVisible && (
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Intercom" style={styles.intercomReopen}
+              onPress={() => setIntercomVisible(true)}>
+              <Ionicons name="mic-outline" size={24} color="#fff" />
+            </TouchableOpacity>
+          )}
+          <View style={[styles.intercomOverlay, !intercomVisible && styles.intercomHidden]}
+            accessibilityElementsHidden={!intercomVisible} importantForAccessibility={intercomVisible ? 'auto' : 'no-hide-descendants'}>
+            <IntercomScreen ref={intercomRef} language={languageCode} driverName={driverName.trim() || 'Rider'}
+              onControlChange={setIntercomControl}
+              onClose={() => setIntercomVisible(false)} />
+          </View>
+        </>
+      )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000' },
-  circuitScreen: {
-    flex: 1,
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 24,
-    backgroundColor: '#080a0c',
-  },
-  circuitTimingScroll: { flex: 1 },
-  circuitDetailContent: { flexGrow: 1, justifyContent: 'center', gap: 12, paddingBottom: 20 },
-  circuitScreenHeader: {
-    minHeight: 58,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 18,
-  },
-  circuitBackButton: {
-    width: 42,
-    height: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: '#22272b',
-    borderWidth: 1,
-    borderColor: '#3a4045',
-  },
-  circuitScreenTitleWrap: { flex: 1 },
-  circuitScreenTitle: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
-  circuitScreenSubtitle: { color: '#9da5ad', fontSize: 12, marginTop: 3 },
-  circuitTimingContent: { flex: 1, justifyContent: 'center', gap: 10 },
-  circuitStartNotice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    padding: 11,
-    borderRadius: 10,
-    backgroundColor: '#282017',
-    borderWidth: 1,
-    borderColor: '#6f492d',
-  },
-  circuitStartNoticeText: { flex: 1, color: '#f2c49b', fontSize: 12, lineHeight: 17 },
-  lapTimeCard: {
-    minHeight: 83,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: '#161a1e',
-    borderWidth: 1,
-    borderColor: '#2b3136',
-  },
-  currentLapCard: { borderColor: '#a44d1d', backgroundColor: '#211711' },
-  lapTimeLabel: { color: '#aab2b8', fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  bestLapTime: {
-    color: '#ffc36b',
-    fontSize: 34,
-    fontVariant: ['tabular-nums'],
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  lastLapTime: {
-    color: '#fff',
-    fontSize: 30,
-    fontVariant: ['tabular-nums'],
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  currentLapTime: {
-    color: '#ff8533',
-    fontSize: 34,
-    fontVariant: ['tabular-nums'],
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  circuitSplitsPanel: {
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: '#161a1e',
-    borderWidth: 1,
-    borderColor: '#2b3136',
-  },
-  simulateLapButton: {
-    minHeight: 46,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginBottom: 12,
-    borderRadius: 9,
-    backgroundColor: '#cb5a1d',
-  },
-  simulateLapButtonRunning: { backgroundColor: '#6f4a35', opacity: 0.8 },
-  circuitSplitsTitle: { color: '#fff', fontSize: 14, fontWeight: 'bold', marginBottom: 8 },
-  circuitSplitHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingBottom: 6,
-  },
-  circuitSplitHeaderSpacer: { flex: 1 },
-  circuitSplitHeaderCurrent: {
-    width: 100,
-    color: '#7d858b',
-    fontSize: 10,
-    textAlign: 'right',
-  },
-  circuitSplitHeaderBest: {
-    width: 88,
-    color: '#7d858b',
-    fontSize: 10,
-    textAlign: 'right',
-    marginLeft: 10,
-  },
-  circuitSplitRow: {
-    minHeight: 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: '#292f34',
-  },
-  circuitSplitLabel: { flex: 1, color: '#aab2b8', fontSize: 12 },
-  circuitSplitTime: {
-    width: 100,
-    fontSize: 15,
-    fontVariant: ['tabular-nums'],
-    fontWeight: 'bold',
-    textAlign: 'right',
-  },
-  circuitSplitBest: {
-    width: 88,
-    color: '#7d858b',
-    fontSize: 11,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'right',
-    marginLeft: 10,
-  },
-  map: { flex: 1 },
-  emergencyOverlay: { ...StyleSheet.absoluteFill, zIndex: 2 },
-  topControlsContainer: {
-    position: 'absolute',
-    left: 15,
-    right: 15,
-    flexDirection: 'row',
-    alignItems: 'center',
-    zIndex: 999,
-  },
-  searchWrapper: { flex: 1, marginRight: 10 },
-  searchInput: {
-    backgroundColor: '#1e1e1e',
-    color: '#ffffff',
-    height: 50,
-    borderRadius: 12,
-    paddingHorizontal: 15,
-    borderWidth: 1,
-    borderColor: '#333',
-    fontSize: 16,
-  },
-  searchResults: {
-    position: 'absolute',
-    top: 148,
-    left: 15,
-    right: 75,
-    paddingHorizontal: 12,
-    backgroundColor: 'rgba(20,20,20,0.97)',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#444',
-    zIndex: 7,
-  },
-  searchResultItem: {
-    minHeight: 44,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#333',
-  },
-  searchResultCountry: { color: '#ff8533', fontSize: 11 },
-  noSearchResults: { color: '#bbb', fontSize: 12, paddingVertical: 12 },
-  guideBar: {
-    position: 'absolute',
-    top: 95,
-    left: 15,
-    right: 72,
-    zIndex: 4,
-    backgroundColor: '#ff6600',
-    borderRadius: 8,
-    padding: 12,
-    alignItems: 'center',
-  },
-  guideText: { color: '#fff', fontWeight: 'bold', fontSize: 12, textAlign: 'center' },
-  settingsButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#1e1e1e',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#333',
-    elevation: 5,
-    zIndex: 1000,
-  },
-  micTopButton: {
-    position: 'absolute',
-    top: 95,
-    right: 15,
-    width: 45,
-    height: 45,
-    backgroundColor: 'rgba(20,20,20,0.92)',
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 6,
-    borderWidth: 1,
-    borderColor: '#444',
-  },
-  micEnabledBtn: { backgroundColor: '#00aa55', borderColor: '#fff' },
-  micMutedBtn: { backgroundColor: '#a94b4b', borderColor: '#e5aaaa' },
-  cancelDestinationButton: {
-    position: 'absolute',
-    left: '87.5%',
-    bottom: 160,
-    width: 52,
-    height: 52,
-    borderRadius: 12,
-    backgroundColor: 'rgba(20,20,20,0.92)',
-    borderWidth: 1,
-    borderColor: '#444',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 6,
-    transform: [{ translateX: -35 }],
-  },
-  bottomToolBar: {
-    position: 'absolute',
-    bottom: 55,
-    left: 12,
-    right: 12,
-    flexDirection: 'row',
-    zIndex: 5,
-  },
-  toolBtnRect: {
-    flex: 1,
-    marginHorizontal: 3,
-    height: 52,
-    backgroundColor: 'rgba(20,20,20,0.94)',
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.5,
-    elevation: 5,
-  },
-  sectionRadarPanel: {
-    position: 'absolute',
-    left: 20,
-    bottom: 240,
-    maxWidth: 260,
-    padding: 10,
-    borderRadius: 12,
-    backgroundColor: 'rgba(18,18,18,0.88)',
-    borderWidth: 1,
-    borderColor: '#FF6600',
-    zIndex: 5,
-  },
-  sectionRadarPanelAlert: { borderColor: '#ff3b30', backgroundColor: 'rgba(60,10,10,0.92)' },
-  sectionRadarTitle: { color: '#FF6600', fontSize: 12, fontWeight: 'bold', marginBottom: 2 },
-  sectionRadarText: { color: '#fff', fontSize: 13 },
-  sectionRadarWarning: { color: '#ff6b60', fontSize: 13, fontWeight: 'bold', marginTop: 4 },
-  speedBadge: {
-    position: 'absolute',
-    left: 20,
-    bottom: 160,
-    minWidth: 90,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(18,18,18,0.85)',
-    borderWidth: 1,
-    borderColor: '#FF6600',
-    zIndex: 5,
-  },
-  speedValue: { color: '#FFFFFF', fontSize: 32, fontWeight: 'bold', fontFamily: 'monospace' },
-  speedUnit: { color: '#FF6600', fontSize: 12, fontWeight: '600', marginTop: -2 },
-  telemetryPanel: {
-    position: 'absolute',
-    top: 75,
-    left: 15,
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: 'rgba(15,15,15,0.92)',
-    zIndex: 4,
-    minWidth: 150,
-  },
-  timedSegmentTimerPanel: {
-    position: 'absolute',
-    top: 154,
-    left: 15,
-    right: 15,
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: 'rgba(15,15,15,0.92)',
-    borderWidth: 1,
-    borderColor: '#555',
-    zIndex: 4,
-  },
-  telemetryLabel: { color: '#bbb', fontSize: 11, textAlign: 'center', marginBottom: 3 },
-  timerText: { color: '#fff', fontSize: 25, fontWeight: 'bold', textAlign: 'center' },
-  sectorText: { color: '#ddd', fontSize: 11, marginTop: 3 },
-  timerActions: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 6 },
-  timerButton: { backgroundColor: '#444', borderRadius: 6, paddingVertical: 6, paddingHorizontal: 10 },
-  stormBanner: {
-    position: 'absolute',
-    bottom: 222,
-    left: 15,
-    right: 15,
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: '#a34200',
-    zIndex: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  stormText: { color: '#fff', fontSize: 11, fontWeight: '600' },
-  stormButton: { backgroundColor: '#d95800', padding: 7, borderRadius: 6 },
-  dismissButton: { backgroundColor: '#444' },
-  gasBannerFix: {
-    position: 'absolute',
-    left: 18,
-    right: 18,
-    bottom: 116,
-    minHeight: 38,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 9,
-    backgroundColor: 'rgba(20,20,20,0.94)',
-    borderWidth: 1,
-    borderColor: '#80501f',
-    zIndex: 5,
-  },
-  gasBannerFixText: { color: '#ffd08a', fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  gasCriticalBanner: {
-    position: 'absolute',
-    top: '42%',
-    left: 20,
-    right: 20,
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: 'rgba(145,32,20,0.97)',
-    borderWidth: 1,
-    borderColor: '#ff7b55',
-    zIndex: 9,
-  },
-  gasCriticalText: { color: '#fff', fontSize: 16, fontWeight: 'bold', textAlign: 'center' },
-  resolvedBanner: {
-    position: 'absolute',
-    bottom: 168,
-    left: 30,
-    right: 30,
-    backgroundColor: '#168a3b',
-    height: 45,
-    borderRadius: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 5,
-  },
-  resolvedText: { color: '#fff', fontWeight: 'bold' },
-  audioModalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  audioSettingsCard: {
-    width: '100%',
-    maxWidth: 340,
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#444',
-    backgroundColor: '#191919',
-  },
-  circuitSaveCard: {
-    width: '100%',
-    maxWidth: 380,
-    padding: 18,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#444',
-    backgroundColor: '#191919',
-  },
-  circuitDistanceText: { color: '#aaa', fontSize: 13, marginTop: 8, marginBottom: 14 },
-  circuitSaveActions: { flexDirection: 'row', gap: 10, marginTop: 8 },
-  visibilityLabel: { color: '#eee', fontSize: 13, fontWeight: '600', marginBottom: 8 },
-  visibilitySelector: { flexDirection: 'row', gap: 8, marginBottom: 8 },
-  visibilityOption: {
-    flex: 1,
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderRadius: 8,
-    backgroundColor: '#303030',
-    borderWidth: 1,
-    borderColor: '#454545',
-  },
-  visibilityOptionSelected: { backgroundColor: '#454545', borderColor: '#aaa' },
-  visibilityPublicSelected: { backgroundColor: '#135c42', borderColor: '#36be89' },
-  publicLocalNotice: { color: '#f0c27b', fontSize: 11, lineHeight: 16, marginBottom: 8 },
-  circuitCancelButton: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-    backgroundColor: '#333',
-  },
-  circuitConfirmButton: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-    backgroundColor: '#e86721',
-  },
-  circuitConfirmButtonDisabled: { opacity: 0.45 },
-  audioSettingsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  audioSettingsTitle: { color: '#ff8533', fontSize: 16, fontWeight: 'bold' },
-  audioCloseButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: '#333',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  audioSettingLabel: { color: '#eee', fontSize: 13, fontWeight: '600', marginTop: 10 },
-  volumeControl: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 20,
-    marginTop: 8,
-  },
-  volumeButton: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 9,
-    backgroundColor: '#333',
-  },
-  volumeValue: { minWidth: 48, color: '#fff', fontSize: 18, fontWeight: 'bold', textAlign: 'center' },
-  channelOptions: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  channelButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-    backgroundColor: '#333',
-  },
-  channelButtonSelected: { backgroundColor: '#168a3b' },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
-    justifyContent: 'flex-end',
-  },
-  menuContainer: {
-    backgroundColor: '#121212',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 20,
-    paddingHorizontal: 20,
-    maxHeight: '85%',
-    borderWidth: 1,
-    borderColor: '#262626',
-  },
-  modalContainer: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.78)',
-    justifyContent: 'center',
-    padding: 12,
-  },
-  menuCard: {
-    backgroundColor: '#141414',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#333',
-    flex: 1,
-    marginTop: 35,
-    marginBottom: 15,
-  },
-  menuHeader: {
-    flexDirection: 'row',
-    justifyContent: 'flex-start',
-    alignItems: 'center',
-    paddingBottom: 20,
-    borderBottomWidth: 1,
-    borderColor: '#262626',
-  },
-  menuTitle: {
-    color: '#ffffff',
-    fontSize: 20,
-    fontWeight: 'bold',
-    letterSpacing: 1.5,
-    flex: 1,
-  },
-  menuContentContainer: { flexGrow: 1, paddingBottom: 8 },
-  menuOptionsList: { marginVertical: 15 },
-  menuOptionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1c1c1c',
-    paddingVertical: 16,
-    paddingHorizontal: 15,
-    borderRadius: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#2d2d2d',
-  },
-  menuOptionAccent: {
-    backgroundColor: '#1E1E1E',
-    paddingVertical: 16,
-    borderRadius: 8,
-    marginBottom: 12,
-    borderLeftWidth: 4,
-    borderLeftColor: '#FF6600',
-  },
-  menuOptionAccentText: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: 'bold',
-    paddingLeft: 12,
-  },
-  optionIcon: { marginRight: 15 },
-  menuOptionItemSwitch: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#1c1c1c',
-    paddingVertical: 12,
-    paddingHorizontal: 15,
-    borderRadius: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#2d2d2d',
-  },
-  menuSwitchLabel: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  bannerTempesta: {
-    position: 'absolute',
-    top: 160,
-    left: 15,
-    right: 15,
-    backgroundColor: '#121212',
-    borderRadius: 16,
-    padding: 15,
-    borderWidth: 2,
-    borderColor: '#FF6600',
-    zIndex: 998,
-    elevation: 6,
-  },
-  bannerHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  bannerTitle: {
-    color: '#FF6600',
-    fontWeight: 'bold',
-    fontSize: 14,
-    marginLeft: 8,
-    letterSpacing: 1,
-  },
-  bannerSubtitle: { color: '#ffffff', fontSize: 14, marginBottom: 12, lineHeight: 20 },
-  bannerActions: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  bannerButton: {
-    flex: 1,
-    backgroundColor: '#1c1c1c',
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#333',
-  },
-  bannerButtonHighlight: {
-    borderColor: '#FF6600',
-    backgroundColor: 'rgba(255, 102, 0, 0.1)',
-  },
-  bannerButtonText: { color: '#ffffff', fontSize: 12, fontWeight: 'bold' },
-  menuOptionText: { color: '#ffffff', fontSize: 16, fontWeight: '500', flexShrink: 1 },
-  formLabel: {
-    color: '#FF6600',
-    fontSize: 14,
-    fontWeight: 'bold',
-    marginBottom: 8,
-    textTransform: 'uppercase',
-  },
-  formInput: {
-    backgroundColor: '#1c1c1c',
-    color: '#ffffff',
-    height: 48,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: '#333',
-    marginBottom: 10,
-    fontSize: 15,
-  },
-  vehicleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  vehicleTypeButton: {
-    width: 48,
-    height: 48,
-    backgroundColor: '#1c1c1c',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 10,
-    marginRight: 10,
-    borderWidth: 1,
-    borderColor: '#333',
-  },
-  vehicleSelectBtn: {
-    width: 48,
-    height: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 4,
-  },
-  menuFooter: {
-    alignItems: 'center',
-    paddingVertical: 15,
-    borderTopWidth: 1,
-    borderColor: '#262626',
-  },
-  footerText: { color: '#666666', fontSize: 12 },
-  instructionsCard: {
-    marginTop: 16,
-    marginBottom: 8,
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: '#1c1c1c',
-    borderWidth: 1,
-    borderColor: '#383838',
-  },
-  instructionsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    marginBottom: 10,
-  },
-  instructionsTitle: { color: '#ff8533', fontSize: 15, fontWeight: 'bold' },
-  instructionsSectionTitle: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: 'bold',
-    marginTop: 8,
-    marginBottom: 3,
-  },
-  instructionsText: { color: '#c4c8cb', fontSize: 11, lineHeight: 16 },
-  instructionsPrivacyText: {
-    color: '#91989e',
-    fontSize: 10,
-    lineHeight: 15,
-    marginTop: 10,
-  },
-  menuSection: { backgroundColor: '#1c1c1c', padding: 10, borderRadius: 8, marginBottom: 10 },
-  sectionLabel: { color: '#fff', fontSize: 13, fontWeight: 'bold', marginBottom: 6 },
-  shareAccordionButton: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: '#242424',
-    borderWidth: 1,
-    borderColor: '#383838',
-  },
-  shareAccordionText: { flex: 1, color: '#eee', fontSize: 13, fontWeight: '600' },
-  profileAccordionButton: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: '#242424',
-    borderWidth: 1,
-    borderColor: '#383838',
-  },
-  profileAccordionTitle: { color: '#fff', fontSize: 13, fontWeight: 'bold' },
-  profileContent: { marginTop: 12 },
-  profileLoadingText: { color: '#ffb478', fontSize: 12, marginBottom: 10 },
-  vehicleSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
-  vehicleCount: { color: '#aaa', fontSize: 12, marginBottom: 6 },
-  emptyVehiclesText: { color: '#aaa', fontSize: 12, paddingVertical: 8 },
-  vehicleCard: {
-    marginTop: 8,
-    padding: 9,
-    borderRadius: 8,
-    backgroundColor: '#242424',
-    borderWidth: 1,
-    borderColor: '#383838',
-  },
-  vehicleCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 5,
-  },
-  vehicleCardTitle: { color: '#eee', fontSize: 12, fontWeight: '600' },
-  selectVehicleButton: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-    paddingHorizontal: 8,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: '#4a4a4a',
-  },
-  selectedVehicleButton: { borderColor: '#ff8533', backgroundColor: 'rgba(255,133,51,0.12)' },
-  selectVehicleText: { color: '#eee', fontSize: 12, fontWeight: '600' },
-  addVehicleButton: {
-    minHeight: 42,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    marginTop: 9,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#555',
-    backgroundColor: '#202020',
-  },
-  addVehicleText: { color: '#ff8533', fontSize: 13, fontWeight: '600' },
-  whatsAppButton: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 9,
-    paddingHorizontal: 12,
-    borderRadius: 9,
-    backgroundColor: '#168a3b',
-  },
-  whatsAppButtonText: { color: '#fff', fontSize: 13, fontWeight: 'bold', textAlign: 'center' },
-  qrCard: {
-    width: 216,
-    height: 236,
-    alignSelf: 'center',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginTop: 12,
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#111',
-  },
-  qrGraphic: {
-    width: 156,
-    height: 156,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#161616',
-    backgroundColor: '#fff',
-  },
-  qrCaption: { color: '#161616', fontSize: 12, fontWeight: '600', textAlign: 'center' },
-  menuInput: {
-    backgroundColor: '#2d2d2d',
-    color: '#fff',
-    padding: 9,
-    borderRadius: 6,
-    fontSize: 13,
-    marginBottom: 8,
-  },
-  rowJustify: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#292929',
-  },
-  rowText: { color: '#eee', fontSize: 12, flexShrink: 1 },
-  tabRow: { flexDirection: 'row', backgroundColor: '#222', padding: 3, borderRadius: 8, marginBottom: 8 },
-  tabBtn: { flex: 1, paddingVertical: 7, alignItems: 'center', borderRadius: 6 },
-  tabText: { color: '#fff', fontSize: 11, marginTop: 2 },
-  tabActive: { backgroundColor: '#ff6600' },
-  menuMasterButtons: { gap: 10, marginTop: 4 },
-  menuMasterButton: {
-    minHeight: 58,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: '#eee',
-    backgroundColor: '#202020',
-  },
-  menuMasterButtonAccent: { borderColor: '#ff6600' },
-  menuMasterButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-  demoCircuitButton: {
-    minHeight: 58,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#5588aa',
-    backgroundColor: '#18232b',
-  },
-  demoCircuitHint: {
-    color: '#aab8c2',
-    fontSize: 10,
-    textAlign: 'center',
-    marginTop: 3,
-  },
-  circuitHistorySection: {
-    marginTop: 14,
-    padding: 10,
-    borderRadius: 8,
-    backgroundColor: '#1c1c1c',
-  },
-  circuitHistoryContent: { marginTop: 10 },
-  circuitHistoryTitle: { color: '#fff', fontSize: 14, fontWeight: 'bold', marginBottom: 8 },
-  savedCircuitButton: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    paddingHorizontal: 10,
-    marginTop: 7,
-    borderRadius: 8,
-    backgroundColor: '#242424',
-    borderWidth: 1,
-    borderColor: '#383838',
-  },
-  savedCircuitDetails: { flex: 1 },
-  savedCircuitName: { color: '#fff', fontSize: 13, fontWeight: '600' },
-  savedCircuitMeta: { color: '#aaa', fontSize: 11, marginTop: 3 },
-  rankPrivacyNotice: { color: '#898f95', fontSize: 10, marginBottom: 5 },
-  localPositionText: {
-    color: '#39d98a',
-    fontSize: 13,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginVertical: 8,
-  },
-  localTimeLabel: { color: '#39d98a', fontSize: 10, marginTop: 2 },
-  rankRow: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#292f34',
-  },
-  rankPosition: { width: 24, color: '#ffb478', fontSize: 13, fontWeight: 'bold' },
-  rankDriverDetails: { flex: 1 },
-  rankDriverName: { color: '#fff', fontSize: 12, fontWeight: '600' },
-  rankVehicleName: { color: '#939ba2', fontSize: 10, marginTop: 2 },
-  rankLapTime: { color: '#eee', fontSize: 13, fontVariant: ['tabular-nums'], fontWeight: 'bold' },
-  actionText: { color: '#fff', fontSize: 12, fontWeight: 'bold', textAlign: 'center' },
-  bannerRadarTram: {
-    position: 'absolute',
-    top: 170,
-    left: 20,
-    right: 20,
-    backgroundColor: '#121212',
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#FF6600',
-    zIndex: 999,
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    overflow: 'hidden',
-  },
-  radarTramBannerHeader: {
-    backgroundColor: '#1E1E1E',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#2D2D2D',
-  },
-  txtAlerta: {
-    color: '#FF6600',
-    fontWeight: 'bold',
-    fontSize: 12,
-    flex: 1,
-  },
-  txtLimit: {
-    color: '#FFFFFF',
-    backgroundColor: '#FF3333',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-    fontSize: 11,
-    fontWeight: 'bold',
-    marginLeft: 8,
-  },
-  radarTramBannerBody: {
-    flexDirection: 'row',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    gap: 12,
-  },
-  columnaDada: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  txtEtiqueta: {
-    color: '#888888',
-    fontSize: 10,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  txtValor: {
-    color: '#FFFFFF',
-    fontSize: 22,
-    fontWeight: 'bold',
-  },
-});

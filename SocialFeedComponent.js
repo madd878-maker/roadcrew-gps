@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, FlatList, Dimensions, Modal, TextInput, Alert } from 'react-native';
+import { View, Text, Image, TouchableOpacity, StyleSheet, FlatList, Modal, TextInput, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { seleccionarMediaRuta, seleccionarCamaraDirecta } from './mediaPickerUtils';
-
-const { width } = Dimensions.get('window');
 
 // Sample social wall data for RoadCrew
 const MURAL_SOCIAL_MOSTRA = [
@@ -77,7 +75,7 @@ export default function SocialFeedComponent() {
       if (mediaUri) {
         setMediaSeleccionada(mediaUri);
       }
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'No s\'ha pogut seleccionar la imatge/vídeo');
     }
   };
@@ -88,7 +86,7 @@ export default function SocialFeedComponent() {
       if (mediaUri) {
         setMediaSeleccionada(mediaUri);
       }
-    } catch (error) {
+    } catch {
       Alert.alert('Error', 'No s\'ha pogut capturar la imatge/vídeo');
     }
   };
