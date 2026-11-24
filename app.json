@@ -128,7 +128,8 @@
         "expo-build-properties",
         {
           "android": {
-            "extraProguardRules": "-dontwarn org.webrtc.**\n-keep class org.webrtc.** { *; }"
+            "enableMinifyInReleaseBuilds": false,
+            "extraProguardRules": "-dontwarn org.webrtc.**\n-keep class org.webrtc.** { *; }\n-keep class androidx.work.** { *; }\n-keep class * extends androidx.work.Worker\n-keep class * extends androidx.work.ListenableWorker\n-keep class * extends androidx.room.RoomDatabase\n-keep @androidx.room.Entity class * { *; }\n-dontwarn androidx.room.**"
           }
         }
       ]
