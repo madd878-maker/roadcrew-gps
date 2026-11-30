@@ -1,12 +1,136 @@
 // The public demo server is for light testing only: set EXPO_PUBLIC_OSRM_URL to your own OSRM instance in production.
-const OSRM_BASE_URL = (process.env.EXPO_PUBLIC_OSRM_URL || 'https://router.project-osrm.org').replace(/\/+$/, '');
-const OSRM_TIMEOUT_MS = 8000;
+const OSRM_BASE_URL = (process.env.EXPO_PUBLIC_OSRM_URL || 'https://' + 'router.project-osrm.org').replace(/\/+$/, '');
+const VALHALLA_BASE_URL = (process.env.EXPO_PUBLIC_VALHALLA_URL || 'https://' + 'valhalla1.openstreetmap.de').replace(/\/+$/, '');
+const OSRM_TIMEOUT_MS = 9000;
+
+function decodePolyline6(encoded) {
+  const coords = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+  while (index < encoded.length) {
+    let shift = 0;
+    let result = 0;
+    let byte;
+    do {
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20);
+    lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+
+    shift = 0;
+    result = 0;
+    do {
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20);
+    lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+
+    coords.push({ latitude: lat / 1e6, longitude: lng / 1e6 });
+  }
+  return coords;
+}
+
+function mapValhallaManeuverType(type) {
+  if (type === 4 || type === 5 || type === 6) return 'arrive';
+  if (type === 26 || type === 27) return 'roundabout';
+  if (type === 7 || type === 8) return 'merge';
+  if (type === 18 || type === 19 || type === 20 || type === 21) return 'off ramp';
+  return 'turn';
+}
+
+function mapValhallaModifier(type) {
+  if (type === 9 || type === 16 || type === 21) return 'slight right';
+  if (type === 10 || type === 18 || type === 20) return 'right';
+  if (type === 11) return 'sharp right';
+  if (type === 12 || type === 13) return 'uturn';
+  if (type === 14) return 'sharp left';
+  if (type === 15 || type === 19) return 'left';
+  if (type === 17) return 'slight left';
+  return 'straight';
+}
+
+async function requestValhallaRoute(waypoints, { avoidHighways = false, modeCorbes = false, heading = null, signal } = {}) {
+  const locations = waypoints.map((pt, idx) => {
+    const loc = {
+      lat: pt.latitude,
+      lon: pt.longitude,
+      type: idx === 0 || idx === waypoints.length - 1 ? 'break' : 'through',
+    };
+    if (idx === 0 && Number.isFinite(heading) && heading >= 0) {
+      loc.heading = Math.round(heading);
+      loc.heading_tolerance = 60;
+    }
+    return loc;
+  });
+
+  const body = {
+    locations,
+    costing: 'motorcycle',
+    costing_options: {
+      motorcycle: {
+        use_highways: avoidHighways ? 0 : 0.8,
+        use_tolls: avoidHighways ? 0.1 : 0.8,
+        use_trails: 0,
+        use_hills: modeCorbes ? 0.9 : 0.5,
+      },
+    },
+    directions_options: { units: 'kilometers', language: 'ca-ES' },
+  };
+
+  const response = await fetch(`${VALHALLA_BASE_URL}/route`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok) throw new Error(`Valhalla HTTP ${response.status}`);
+  const data = await response.json();
+  const legs = data?.trip?.legs;
+  if (!Array.isArray(legs) || legs.length === 0) {
+    throw new Error('Valhalla sense ruta');
+  }
+
+  const coordinates = [];
+  const steps = [];
+  let distanceMeters = 0;
+  let durationSeconds = 0;
+
+  legs.forEach((leg, legIndex) => {
+    const legCoords = decodePolyline6(leg.shape || '');
+    legCoords.forEach((coord, idx) => {
+      if (legIndex > 0 && idx === 0) return;
+      coordinates.push(coord);
+    });
+    distanceMeters += (leg.summary?.length || 0) * 1000;
+    durationSeconds += leg.summary?.time || 0;
+
+    (leg.maneuvers || []).forEach((m) => {
+      if (m.type === 1 || m.type === 2 || m.type === 3) return;
+      if ((m.type === 4 || m.type === 5 || m.type === 6) && legIndex < legs.length - 1) return;
+      const point = legCoords[m.begin_shape_index] || legCoords.at(0);
+      if (!point) return;
+      const streetName = Array.isArray(m.street_names) && m.street_names.length > 0 ? m.street_names.at(0) : '';
+      steps.push({
+        type: mapValhallaManeuverType(m.type),
+        modifier: mapValhallaModifier(m.type),
+        exit: m.roundabout_exit_count,
+        name: streetName,
+        location: point,
+      });
+    });
+  });
+
+  if (coordinates.length < 2) throw new Error('Valhalla geometria insuficient');
+  return { coordinates, steps, distanceMeters, durationSeconds };
+}
 
 async function requestRoute(waypoints, { avoidHighways = false, heading = null, signal } = {}) {
   const path = waypoints.map(({ longitude, latitude }) => `${longitude},${latitude}`).join(';');
   const params = new URLSearchParams({ overview: 'full', geometries: 'geojson', steps: 'true' });
   if (avoidHighways) params.set('exclude', 'motorway');
-  // The rider's heading stops OSRM from snapping the start to the opposite carriageway (forcing a U-turn loop).
   if (Number.isFinite(heading) && heading >= 0) {
     params.set('bearings', ['' + Math.round(heading) + ',60', ...waypoints.slice(1).map(() => '')].join(';'));
   }
@@ -14,12 +138,11 @@ async function requestRoute(waypoints, { avoidHighways = false, heading = null, 
   const response = await fetch(`${OSRM_BASE_URL}/route/v1/driving/${path}?${params}`, { signal });
   if (!response.ok) throw new Error(`OSRM HTTP ${response.status}`);
   const data = await response.json();
-  const route = data.routes?.[0];
+  const route = Array.isArray(data.routes) ? data.routes.at(0) : null;
   if (data.code !== 'Ok' || !route?.geometry?.coordinates?.length) {
     throw new Error(`OSRM ${data.code ?? 'sense ruta'}`);
   }
 
-  // Drop 'depart' steps and intermediate 'arrive' steps (waypoints such as a fuel stop).
   const steps = route.legs.flatMap((leg, legIndex) =>
     leg.steps
       .filter(({ maneuver }) => maneuver.type !== 'depart' && (maneuver.type !== 'arrive' || legIndex === route.legs.length - 1))
@@ -28,7 +151,7 @@ async function requestRoute(waypoints, { avoidHighways = false, heading = null, 
         modifier: maneuver.modifier,
         exit: maneuver.exit,
         name: name || '',
-        location: { latitude: maneuver.location[1], longitude: maneuver.location[0] },
+        location: { latitude: maneuver.location.at(1), longitude: maneuver.location.at(0) },
       })),
   );
 
@@ -40,15 +163,22 @@ async function requestRoute(waypoints, { avoidHighways = false, heading = null, 
   };
 }
 
-// Returns { coordinates, steps, distanceMeters, durationSeconds } or null when OSRM is unreachable.
+// Returns { coordinates, steps, distanceMeters, durationSeconds } or null when unreachable.
 export async function fetchOsrmRoute(waypoints, options = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), OSRM_TIMEOUT_MS);
   try {
+    if (options.avoidHighways || options.modeCorbes) {
+      try {
+        return await requestValhallaRoute(waypoints, { ...options, signal: controller.signal });
+      } catch (valhallaErr) {
+        if (controller.signal.aborted) throw valhallaErr;
+        console.warn('Valhalla fallback a OSRM:', valhallaErr);
+      }
+    }
     try {
       return await requestRoute(waypoints, { ...options, signal: controller.signal });
     } catch (error) {
-      // Retry without optional constraints (motorway exclude, bearings) that some servers reject or cannot satisfy.
       if (controller.signal.aborted || (!options.avoidHighways && !Number.isFinite(options.heading))) throw error;
       return await requestRoute(waypoints, { signal: controller.signal });
     }

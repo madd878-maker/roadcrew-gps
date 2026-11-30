@@ -8,8 +8,8 @@
     ],
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "icon": "./assets/adaptive-icon.png",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
@@ -22,7 +22,8 @@
           "en"
         ]
       },
-      "bitcode": false
+      "bitcode": false,
+      "bundleIdentifier": "com.roadcrew.app"
     },
     "android": {
       "package": "com.roadcrew.app",
@@ -34,25 +35,33 @@
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.READ_CONTACTS",
-        "android.permission.WRITE_CONTACTS",
         "android.permission.ACCESS_NETWORK_STATE",
         "android.permission.CAMERA",
         "android.permission.INTERNET",
         "android.permission.SYSTEM_ALERT_WINDOW",
-        "android.permission.WAKE_LOCK"
+        "android.permission.WAKE_LOCK",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
       ],
       "blockedPermissions": [
         "android.permission.WRITE_CONTACTS"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#242424",
+        "foregroundImage": "./assets/adaptive-icon.png"
       },
       "config": {
         "googleMaps": {
           "apiKey": "AIzaSyCw5GjJ0ZCBlONvYuh2UfHdDY0BVDJFNYk"
+        }
+      },
+      "splash": {
+        "image": "./assets/logo.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#242424",
+        "dark": {
+          "image": "./assets/logo.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#242424"
         }
       }
     },
@@ -60,10 +69,14 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./withAndroidAuto",
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow RoadCrew to use your location to center the map and show your position."
+          "locationWhenInUsePermission": "Allow RoadCrew to use your location to center the map and show your position.",
+          "locationAlwaysAndWhenInUsePermission": "Allow RoadCrew to track your route and share live rider position during rides.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ],
       [
@@ -123,7 +136,6 @@
         }
       ],
       "expo-status-bar",
-      "expo-build-properties",
       [
         "expo-build-properties",
         {
@@ -142,6 +154,12 @@
         "projectId": "c90d30b0-418e-4577-b219-48e35065f652"
       }
     },
-    "owner": "selrac982s-team"
+    "owner": "selrac982s-team",
+    "backgroundColor": "#242424",
+    "splash": {
+      "image": "./assets/logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#242424"
+    }
   }
 }

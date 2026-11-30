@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { matchesRoute, summarizeRoute, validRoute } from './communityRoutes';
-import { createComment, deleteComment, publishOnlineRoute, rateOnlineRoute, subscribeCollection } from './firestoreSocial';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { clearAllCommunityRoutes, createComment, deleteComment, deleteOnlineRoute, publishOnlineRoute, rateOnlineRoute, subscribeCollection } from './firestoreSocial';
 import { ensureFirebaseUser } from './firebaseAuth';
 
 const onlineTexts = {
@@ -25,7 +26,7 @@ const translations = {
     circular: 'Circular', duration: 'Durada no disponible', load: 'Carregar al mapa',
     confirmation: 'Aquesta ruta només es guardarà en aquest dispositiu; encara no es compartirà amb altres usuaris.',
     cancel: 'Cancel·lar', confirm: 'Afegir', distance: 'Distància',
-    opinions: 'Opinar / Comentaris', comments: 'Comentaris', none: 'Cap comentari encara.',
+    opinions: 'Valorar / Comentar', comments: 'Comentaris', none: 'Cap comentari encara.',
     unrated: 'Sense valoracions (0 vots)', rating: 'No pots votar les rutes pròpies. Les valoracions comunitàries necessiten comptes connectats.',
     star: 'Estrelles', best: 'Millor valorades (pendent)', send: 'Desar comentari', delete: 'Esborrar',
     commentPlaceholder: 'Comenta l’estat de la ruta', commentNotice: 'Comentaris locals, visibles només en aquest dispositiu.',
@@ -43,7 +44,7 @@ const translations = {
     circular: 'Circular', duration: 'Duración no disponible', load: 'Cargar en el mapa',
     confirmation: 'Esta ruta solo se guardará en este dispositivo; todavía no se compartirá con otros usuarios.',
     cancel: 'Cancelar', confirm: 'Añadir', distance: 'Distancia',
-    opinions: 'Opinar / Comentarios', comments: 'Comentarios', none: 'Todavía no hay comentarios.',
+    opinions: 'Valorar / Comentar', comments: 'Comentarios', none: 'Todavía no hay comentarios.',
     unrated: 'Sin valoraciones (0 votos)', rating: 'No puedes votar tus propias rutas. Las valoraciones comunitarias necesitan cuentas conectadas.',
     star: 'Estrellas', best: 'Mejor valoradas (pendiente)', send: 'Guardar comentario', delete: 'Eliminar',
     commentPlaceholder: 'Comenta el estado de la ruta', commentNotice: 'Comentarios locales, visibles solo en este dispositivo.',
@@ -61,7 +62,7 @@ const translations = {
     circular: 'Circular', duration: 'Duration unavailable', load: 'Load on map',
     confirmation: 'This route will only be stored on this device; it will not yet be shared with other users.',
     cancel: 'Cancel', confirm: 'Add', distance: 'Distance',
-    opinions: 'Review / Comments', comments: 'Comments', none: 'No comments yet.',
+    opinions: 'Rate / Comment', comments: 'Comments', none: 'No comments yet.',
     unrated: 'Not rated (0 votes)', rating: 'You cannot rate your own routes. Community ratings require connected accounts.',
     star: 'Stars', best: 'Top rated (unavailable)', send: 'Save comment', delete: 'Delete',
     commentPlaceholder: 'Comment on road conditions', commentNotice: 'Local comments are visible only on this device.',
@@ -97,7 +98,7 @@ const translations = {
     circular: 'Rundroute', duration: 'Dauer nicht verfügbar', load: 'Auf Karte laden',
     confirmation: 'Diese Route wird nur auf diesem Gerät gespeichert und noch nicht mit anderen geteilt.',
     cancel: 'Abbrechen', confirm: 'Hinzufügen', distance: 'Entfernung',
-    opinions: 'Bewerten / Kommentare', comments: 'Kommentare', none: 'Noch keine Kommentare.',
+    opinions: 'Bewerten / Kommentieren', comments: 'Kommentare', none: 'Noch keine Kommentare.',
     unrated: 'Keine Bewertung (0 Stimmen)', rating: 'Eigene Routen können nicht bewertet werden. Community-Bewertungen erfordern verbundene Konten.',
     star: 'Sterne', best: 'Bestbewertet (nicht verfügbar)', send: 'Kommentar speichern', delete: 'Löschen',
     commentPlaceholder: 'Straßenzustand kommentieren', commentNotice: 'Lokale Kommentare sind nur auf diesem Gerät sichtbar.',
@@ -122,6 +123,7 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
   const [ratings, setRatings] = useState({});
   const [userId, setUserId] = useState(null);
   const [sortBest, setSortBest] = useState(false);
+  const [confirmModal, setConfirmModal] = useState(null);
   const [openRouteId, setOpenRouteId] = useState(null);
   const [draft, setDraft] = useState('');
   const [commentSaving, setCommentSaving] = useState(false);
@@ -134,6 +136,11 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
         const user = await ensureFirebaseUser();
         if (!active) return;
         setUserId(user.uid);
+        const alreadyCleared = await AsyncStorage.getItem('@roadcrew/community-samples-cleared-v1');
+        if (!alreadyCleared) {
+          await clearAllCommunityRoutes().catch(() => {});
+          await AsyncStorage.setItem('@roadcrew/community-samples-cleared-v1', '1').catch(() => {});
+        }
         const stop = await subscribeCollection(['community_routes'], (items) => {
           if (!active) return;
           const valid = items.filter(validRoute);
@@ -173,20 +180,23 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
   }, [routeIds, retry]);
 
   const addRoute = (route) => {
-    Alert.alert(text.add, text.confirmation, [
-      { text: text.cancel, style: 'cancel' },
-      { text: text.confirm, onPress: async () => {
+    setConfirmModal({
+      title: text.add,
+      message: text.confirmation,
+      confirmText: text.confirm,
+      danger: false,
+      onConfirm: async () => {
+        setConfirmModal(null);
         setSaving(true);
         try {
           await publishOnlineRoute(route);
         } catch (error) {
-          console.warn('Community route save failed:', error);
           Alert.alert(text.error);
         } finally {
           setSaving(false);
         }
-      } },
-    ]);
+      },
+    });
   };
 
   const score = (id) => {
@@ -204,7 +214,15 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
           value={query} onChangeText={setQuery} style={styles.searchInput} />
       </View>
       <ScrollView keyboardShouldPersistTaps="handled">
-        <Text style={styles.notice}>{text.notice}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 14, padding: 12, marginTop: 10, marginBottom: 4 }}>
+          <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#00E676', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="map-outline" size={18} color="#00E676" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>{text.title}</Text>
+            <Text style={{ color: '#8A94A6', fontSize: 12, marginTop: 2 }}>{text.notice}</Text>
+          </View>
+        </View>
         <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: sortBest }} style={styles.button} onPress={() => setSortBest((value) => !value)}>
           <Text style={styles.buttonText}>{sortBest ? text.original : text.best}</Text>
         </TouchableOpacity>
@@ -228,18 +246,50 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
               const isOpen = openRouteId === routeId;
               return (
                 <View key={String(route.id)} style={styles.card}>
-                  <Text style={styles.title}>{route.name}</Text>
-                  {summary.circular && <Text style={styles.badge}>{text.circular}</Text>}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <Text style={[styles.title, { flex: 1 }]}>{route.name}</Text>
+                    {ownRoute && (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`${text.delete}: ${route.name}`}
+                        style={{ padding: 6, borderRadius: 10, backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#FF5252' }}
+                        onPress={() => {
+                          setConfirmModal({
+                            title: text.delete,
+                            message: `${text.delete}: "${route.name}"?`,
+                            confirmText: text.delete,
+                            danger: true,
+                            onConfirm: async () => {
+                              setConfirmModal(null);
+                              try {
+                                await deleteOnlineRoute(route.id);
+                              } catch (err) {
+                                Alert.alert(text.error);
+                              }
+                            },
+                          });
+                        }}
+                      >
+                        <Ionicons name="trash-outline" size={18} color="#FF5252" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                  {(route.isCircular ?? summary.circular) && <Text style={styles.badge}>{text.circular}</Text>}
+                  {!!route.routeType && <Text style={[styles.badge, { color: '#00E676' }]}>🏍️ {route.routeType}</Text>}
                   <Text style={styles.body}>{summary.itinerary}</Text>
+                  {!!route.description && <Text style={[styles.body, { color: '#B0BEC5', fontStyle: 'italic' }]}>{route.description}</Text>}
                   <Text style={styles.body}>{text.distance}: {summary.distanceKm.toFixed(1)} km · {summary.durationMinutes === null ? text.duration : `${Math.round(summary.durationMinutes)} min`}</Text>
                   <Text style={styles.badge}>☆ {ratings[routeId] ? (result.average === null ? text.unrated : `${result.average.toFixed(1)} (${result.count})`) : '...'} · {text.comments}: {comments[routeId] ? routeComments.length : '...'}</Text>
-                  <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: isOpen }}
-                    disabled={commentSaving} style={styles.button} onPress={() => {
-                      setOpenRouteId(isOpen ? null : routeId);
-                      setDraft('');
-                    }}>
-                    <Text style={styles.buttonText}>{isOpen ? text.close : text.opinions}</Text>
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: isOpen }}
+                      disabled={commentSaving} style={[styles.button, { flex: 1, marginTop: 0 }]} onPress={() => {
+                        setOpenRouteId(isOpen ? null : routeId);
+                        setDraft('');
+                      }}>
+                      <Text style={styles.buttonText}>{isOpen ? text.close : text.opinions}</Text>
+                    </TouchableOpacity>
+
+                  </View>
                   {isOpen && (
                     <View>
                       {ownRoute && <Text style={styles.notice}>{text.rating}</Text>}
@@ -254,19 +304,12 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
                               catch (error) { console.warn('Route rating failed:', error); Alert.alert(text.error); }
                               finally { setCommentSaving(false); }
                             }}>
-                            <Ionicons name={value <= myRating ? 'star' : 'star-outline'} size={25} color="#FF6600" />
+                            <Ionicons name={value <= myRating ? 'star' : 'star-outline'} size={25} color="#00E676" />
                           </TouchableOpacity>
                         ))}
                       </View>
                       <Text style={styles.notice}>{text.commentNotice}</Text>
-                      <View style={styles.ratingRow}>
-                        {text.chips.map((chip) => (
-                          <TouchableOpacity key={chip} accessibilityRole="button" style={styles.chip}
-                            onPress={() => setDraft((current) => (current ? `${current.trimEnd()} · ${chip}` : chip).slice(0, 1000))}>
-                            <Text style={styles.chipText}>{chip}</Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
+
                       <TextInput value={draft} onChangeText={setDraft} maxLength={1000}
                         multiline accessibilityLabel={text.commentPlaceholder} placeholder={text.commentPlaceholder}
                         placeholderTextColor="#8E8E93" style={styles.commentInput} />
@@ -339,28 +382,47 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
             );
           })}
       </ScrollView>
+      <Modal visible={Boolean(confirmModal)} transparent animationType="fade" onRequestClose={() => setConfirmModal(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', padding: 24 }}>
+          <View style={{ backgroundColor: '#151921', borderRadius: 16, padding: 20, borderWidth: 1.5, borderColor: '#00E676' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+              <Ionicons name={confirmModal?.danger ? 'alert-circle-outline' : 'navigate-circle-outline'} size={24} color="#00E676" />
+              <Text style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '800', flex: 1 }}>{confirmModal?.title}</Text>
+            </View>
+            <Text style={{ color: '#E0E6ED', fontSize: 14, lineHeight: 20, marginBottom: 18 }}>{confirmModal?.message}</Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity style={{ flex: 1, minHeight: 46, borderRadius: 12, backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', alignItems: 'center', justifyContent: 'center' }} onPress={() => setConfirmModal(null)}>
+                <Text style={{ color: '#8A94A6', fontWeight: '700', fontSize: 14 }}>{text.cancel}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={{ flex: 1, minHeight: 46, borderRadius: 12, backgroundColor: '#0B0D10', borderWidth: 1.5, borderColor: '#00E676', alignItems: 'center', justifyContent: 'center' }} onPress={() => confirmModal?.onConfirm?.()}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>{confirmModal?.confirmText}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingTop: 16 },
-  search: { height: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: '#333', backgroundColor: '#1A1A1A' },
-  searchInput: { flex: 1, color: '#FFF', paddingHorizontal: 10, fontSize: 16 },
-  notice: { color: '#AAA', fontSize: 13, lineHeight: 19, marginVertical: 12 },
-  body: { color: '#DDD', fontSize: 15, lineHeight: 21, marginVertical: 4 },
-  heading: { color: '#FF6600', fontSize: 16, fontWeight: '700', marginTop: 20 },
-  card: { padding: 14, marginBottom: 10, borderRadius: 12, borderWidth: 1, borderColor: '#333', backgroundColor: '#1A1A1A' },
-  title: { color: '#FFF', fontSize: 16, fontWeight: '700' },
-  badge: { color: '#FF6600', fontSize: 12, fontWeight: '700', marginTop: 4 },
-  button: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, marginTop: 10, borderRadius: 8, backgroundColor: '#FF6600' },
-  buttonText: { color: '#FFF', fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  disabled: { opacity: 0.5 },
-  ratingRow: { flexDirection: 'row', flexWrap: 'wrap' },
-  starButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, marginRight: 6, marginBottom: 6, borderWidth: 1, borderColor: '#FF6600', borderRadius: 12 },
-  chipText: { color: '#FF6600', fontWeight: '700' },
-  commentInput: { minHeight: 48, color: '#FFF', borderWidth: 1, borderColor: '#333', borderRadius: 8, padding: 12, marginTop: 6 },
-  comment: { borderTopWidth: 1, borderColor: '#333', marginTop: 12, paddingTop: 8 },
-  deleteButton: { alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
+  container: { flex: 1, paddingTop: 12, backgroundColor: '#0B0D10' },
+  search: { height: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: '#252C3A', backgroundColor: '#151921' },
+  searchInput: { flex: 1, color: '#FFFFFF', paddingHorizontal: 10, fontSize: 15 },
+  notice: { color: '#8A94A6', fontSize: 13, lineHeight: 19, marginVertical: 10 },
+  body: { color: '#E0E6ED', fontSize: 14, lineHeight: 20, marginVertical: 4 },
+  heading: { color: '#8A94A6', fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 18, marginBottom: 8 },
+  card: { padding: 14, marginBottom: 12, borderRadius: 14, borderWidth: 1, borderColor: '#252C3A', backgroundColor: '#151921' },
+  title: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  badge: { color: '#00E676', fontSize: 12, fontWeight: '700', marginTop: 4 },
+  button: { minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, marginTop: 10, borderRadius: 12, backgroundColor: '#0B0D10', borderWidth: 1.5, borderColor: '#00E676' },
+  buttonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  disabled: { opacity: 0.45, borderColor: '#252C3A' },
+  ratingRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 },
+  starButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 12, marginRight: 6, marginBottom: 6, borderWidth: 1, borderColor: '#00E676', backgroundColor: '#0B0D10', borderRadius: 12 },
+  chipText: { color: '#00E676', fontWeight: '700', fontSize: 13 },
+  commentInput: { minHeight: 46, color: '#FFFFFF', backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 12, padding: 12, marginTop: 6 },
+  comment: { borderTopWidth: 1, borderColor: '#252C3A', marginTop: 12, paddingTop: 8 },
+  deleteButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
 });

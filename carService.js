@@ -1,8 +1,5 @@
 import { Platform } from 'react-native';
 
-// Common interface for in-car displays. iOS uses CarPlay (expo-carplay).
-// Android Auto has no Expo module yet: androidAutoAdapter is the extension point
-// where a native Car App Library bridge must be connected.
 const noopAdapter = {
   isSupported: false,
   start: () => () => {},
@@ -18,7 +15,6 @@ const MAP_BUTTONS = [
 ];
 
 function createCarPlayAdapter() {
-  // Loaded lazily so Android and web bundles never touch the iOS-only native module.
   const carPlay = require('@bradford-tech/expo-carplay');
   let connected = false;
 
@@ -65,7 +61,81 @@ function createCarPlayAdapter() {
   };
 }
 
-const androidAutoAdapter = { ...noopAdapter };
+function createAndroidAutoAdapter() {
+  try {
+    const AutoPlay = require('@iternio/react-native-auto-play');
+    const { MapTemplate, HybridAutoPlay } = AutoPlay;
+    let mapTemplate = null;
+
+    return {
+      isSupported: true,
+      start: (getActions) => {
+        if (!MapTemplate || !HybridAutoPlay) return () => {};
+
+        const setupAuto = () => {
+          try {
+            mapTemplate = new MapTemplate({
+              mapButtons: [
+                {
+                  id: 'emergency',
+                  type: 'custom',
+                  image: { name: 'ic_emergency', type: 'glyph' },
+                  onPress: () => getActions().emergency?.(),
+                },
+                {
+                  id: 'fuel',
+                  type: 'custom',
+                  image: { name: 'ic_fuel', type: 'glyph' },
+                  onPress: () => getActions().fuel?.(),
+                },
+                {
+                  id: 'hazard',
+                  type: 'custom',
+                  image: { name: 'ic_hazard', type: 'glyph' },
+                  onPress: () => getActions().hazard?.(),
+                },
+              ],
+            });
+            HybridAutoPlay.setRootTemplate(mapTemplate);
+          } catch (error) {
+            console.warn('Android Auto: error iniciant plantilla de mapa.', error);
+          }
+        };
+
+        const sub = HybridAutoPlay.addListener?.('didConnect', setupAuto);
+        if (HybridAutoPlay.isConnected?.()) setupAuto();
+
+        return () => {
+          sub?.remove?.();
+          mapTemplate = null;
+        };
+      },
+      setRoute: (coordinates) => {
+        if (!mapTemplate || coordinates.length < 2) return;
+        try {
+          mapTemplate.updateRoutes?.([{ coordinates }]);
+        } catch (error) {
+          console.warn('Android Auto: error dibuixant ruta.', error);
+        }
+      },
+      clearRoute: () => {
+        if (!mapTemplate) return;
+        try {
+          mapTemplate.updateRoutes?.([]);
+        } catch (error) {
+          console.warn('Android Auto: error esborrant ruta.', error);
+        }
+      },
+    };
+  } catch (error) {
+    console.warn('Android Auto: mòdul natiu no disponible.', error);
+    return noopAdapter;
+  }
+}
 
 export const carService =
-  Platform.OS === 'ios' ? createCarPlayAdapter() : Platform.OS === 'android' ? androidAutoAdapter : noopAdapter;
+  Platform.OS === 'ios'
+    ? createCarPlayAdapter()
+    : Platform.OS === 'android'
+      ? createAndroidAutoAdapter()
+      : noopAdapter;

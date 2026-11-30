@@ -25,16 +25,27 @@ export default function SplashScreen({ children }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#505050',
+    backgroundColor: '#242424',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logo: { width: 160, height: 160, marginBottom: 24, resizeMode: 'contain' },
-  title: { color: '#FF6600', fontSize: 32, fontWeight: '900', letterSpacing: 4 },
+  logo: {
+    width: '100%',
+    height: '76%',
+    resizeMode: 'contain',
+    transform: [{ scale: 1.25 }],
+    marginBottom: 16,
+  },
+  title: {
+    color: '#00E676',
+    fontSize: 34,
+    fontWeight: '900',
+    letterSpacing: 4,
+  },
   subtitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#777777',
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#B0B0B0',
     letterSpacing: 2,
     marginTop: 6,
     textTransform: 'uppercase',

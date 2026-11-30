@@ -1,0 +1,565 @@
+import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { deleteObject, getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
+import { ensureFirebaseUser } from './firebaseAuth';
+import { initializeFirebase } from './firebaseConfig';
+import { validRoute } from './communityRoutes';
+import { enviarPushRemota } from './pushNotifications';
+
+function database() {
+  return getFirestore(initializeFirebase());
+}
+
+function readWallMedia(uri) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('GET', uri, true);
+    request.responseType = 'blob';
+    request.onload = () => {
+      const blob = request.response;
+      const localSuccess = request.status === 0 && !/^https?:/i.test(uri);
+      if ((!localSuccess && (request.status < 200 || request.status >= 300)) || !blob) {
+        blob?.close?.();
+        reject(new Error(`Failed to read wall media (status ${request.status}). Select the file again and retry.`));
+        return;
+      }
+      resolve(blob);
+    };
+    request.onerror = () => reject(new Error('Failed to read wall media. Select the file again and retry.'));
+    request.onabort = () => reject(new Error('Reading wall media was cancelled.'));
+    request.send();
+  });
+}
+
+export async function subscribeCollection(path, onData, onError) {
+  await ensureFirebaseUser();
+  return onSnapshot(collection(database(), ...path), (snapshot) => {
+    onData(snapshot.docs.map((item) => ({ ...item.data(), id: item.id })));
+  }, onError);
+}
+
+export async function createWallPost({ text, authorName, vehicleName, circuitLap, circuitOficial, multimedia, multimediaList, sharedRoute, participants }) {
+  const user = await ensureFirebaseUser();
+  const message = text.trim();
+  const mediaItems = Array.isArray(multimediaList) && multimediaList.length > 0 ? multimediaList : (multimedia ? [multimedia] : []);
+  if (!message && !circuitLap && mediaItems.length === 0) throw new Error('Empty post');
+  if (multimedia && (!multimedia.uri || !['image', 'video'].includes(multimedia.type))) {
+    throw new Error('Invalid wall media');
+  }
+  const db = database();
+  let uploadedRef;
+  try {
+    const remoteMediaList = [];
+    for (const item of mediaItems) {
+      const blob = await readWallMedia(item.uri);
+      try {
+        const uniqueId = doc(collection(db, 'wall_posts')).id;
+        const mediaRef = ref(getStorage(initializeFirebase()), `wall_media/${user.uid}/${Date.now()}-${uniqueId}`);
+        const contentType = item.mimeType || blob.type;
+        await uploadBytes(mediaRef, blob, contentType ? { contentType } : undefined);
+        uploadedRef = mediaRef;
+      } finally {
+        blob.close?.();
+      }
+      remoteMediaList.push({ type: item.type || 'image', uri: await getDownloadURL(uploadedRef) });
+    }
+    const remoteMedia = remoteMediaList.at(0) || null;
+    return await addDoc(collection(db, 'wall_posts'), {
+      authorId: user.uid, authorName, vehicleName, text: message,
+      circuitLap: circuitLap ? Object.fromEntries(Object.entries(circuitLap).filter(([, value]) => value !== undefined)) : null,
+      circuitOficial: circuitOficial || null, multimedia: remoteMedia,
+      multimediaList: remoteMediaList.length > 0 ? remoteMediaList : null,
+      sharedRoute: sharedRoute || null,
+      participants: Array.isArray(participants) && participants.length > 0 ? participants : null,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    if (uploadedRef) {
+      try {
+        await deleteObject(uploadedRef);
+      } catch (cleanupError) {
+        console.warn('Wall media cleanup failed:', cleanupError);
+      }
+    }
+    throw error;
+  }
+}
+
+export async function createComment(parent, parentId, text, authorName) {
+  const user = await ensureFirebaseUser();
+  const value = text.trim();
+  if (!value || value.length > (parent === 'wall_posts' ? 500 : 1000)) throw new Error('Invalid comment');
+  return addDoc(collection(database(), parent, parentId, 'comments'), {
+    authorId: user.uid, authorName, text: value, createdAt: serverTimestamp(),
+  });
+}
+
+export async function deleteComment(parent, parentId, commentId, authorId) {
+  const user = await ensureFirebaseUser();
+  if (user.uid !== authorId) throw new Error('Not the comment author');
+  return deleteDoc(doc(database(), parent, parentId, 'comments', commentId));
+}
+
+export async function deleteWallPost(postId, authorId) {
+  const user = await ensureFirebaseUser();
+  if (user.uid !== authorId) throw new Error('Not the post author');
+  const db = database();
+  const comments = await getDocs(collection(db, 'wall_posts', postId, 'comments'));
+  for (let offset = 0; offset < comments.docs.length; offset += 400) {
+    const batch = writeBatch(db);
+    comments.docs.slice(offset, offset + 400).forEach((comment) => batch.delete(comment.ref));
+    await batch.commit();
+  }
+  return deleteDoc(doc(db, 'wall_posts', postId));
+}
+
+export async function setWallLike(postId, liked) {
+  const user = await ensureFirebaseUser();
+  return updateDoc(doc(database(), 'wall_posts', postId), {
+    likedBy: liked ? arrayUnion(user.uid) : arrayRemove(user.uid),
+  });
+}
+
+export async function publishOnlineRoute(route) {
+  const user = await ensureFirebaseUser();
+  if (!validRoute(route)) throw new Error('Route has no valid saved geometry');
+  const data = {
+    authorId: user.uid, sourceId: String(route.id), name: route.name,
+    coordinates: route.coordinates.map(({ latitude, longitude }) => ({ latitude, longitude })),
+    createdAt: serverTimestamp(),
+  };
+  for (const key of ['description', 'zone', 'distanceKm', 'durationMinutes', 'places', 'isCircular', 'routeType', 'participants', 'photoUrl']) {
+    if (route[key] !== undefined && route[key] !== null) data[key] = route[key];
+  }
+  return addDoc(collection(database(), 'community_routes'), data);
+}
+
+export async function rateOnlineRoute(routeId, value) {
+  const user = await ensureFirebaseUser();
+  if (!Number.isInteger(value) || value < 1 || value > 5) throw new Error('Invalid rating');
+  const parent = await getDoc(doc(database(), 'community_routes', routeId));
+  if (!parent.exists()) throw new Error('Route not found');
+  if (parent.data().authorId === user.uid) throw new Error('Cannot rate your own route');
+  return setDoc(doc(database(), 'community_routes', routeId, 'ratings', user.uid), {
+    authorId: user.uid, value, updatedAt: serverTimestamp(),
+  });
+}
+export function normalizePhoneDigits(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  return digits.length >= 9 ? digits.slice(-9) : digits;
+}
+
+export async function syncUserProfile({ name, vehicle, phone }) {
+  const user = await ensureFirebaseUser();
+  const cleanName = (name || 'Rider').trim();
+  const cleanVehicle = (vehicle || 'RoadCrew Rider').trim();
+  const friendCode = user.uid.slice(0, 6).toUpperCase();
+  const payload = {
+    uid: user.uid,
+    name: cleanName,
+    nameLower: cleanName.toLowerCase(),
+    vehicle: cleanVehicle,
+    friendCode,
+    updatedAt: serverTimestamp(),
+  };
+  if (phone !== undefined) {
+    payload.phoneDigits = normalizePhoneDigits(phone);
+  }
+  const userRef = doc(database(), 'users', user.uid);
+  await setDoc(userRef, payload, { merge: true });
+  return { uid: user.uid, name: cleanName, vehicle: cleanVehicle, friendCode, phoneDigits: payload.phoneDigits };
+}
+
+export async function addOnlineFriend(friendUser, myProfile = {}) {
+  const user = await ensureFirebaseUser();
+  if (!friendUser?.uid || friendUser.uid === user.uid) {
+    throw new Error('No et pots afegir a tu mateix.');
+  }
+  const myCode = user.uid.slice(0, 6).toUpperCase();
+  const friendCode = friendUser.friendCode || friendUser.uid.slice(0, 6).toUpperCase();
+  await Promise.all([
+    setDoc(doc(database(), 'users', user.uid, 'friends', friendUser.uid), {
+      uid: friendUser.uid,
+      name: friendUser.name || 'Rider',
+      vehicle: friendUser.vehicle || '',
+      friendCode,
+      addedAt: serverTimestamp(),
+    }),
+    setDoc(doc(database(), 'users', friendUser.uid, 'friends', user.uid), {
+      uid: user.uid,
+      name: myProfile.name || 'Rider',
+      vehicle: myProfile.vehicle || '',
+      friendCode: myCode,
+      addedAt: serverTimestamp(),
+    }),
+  ]);
+  void enviarPushRemota([friendUser.uid], {
+    title: "🏍️ Nou amic a RoadCrew",
+    body: `${myProfile.name || "Un pilot"} t'ha afegit com a amic.`,
+    data: { type: "friend" },
+  });
+}
+
+export async function removeOnlineFriend(friendUid) {
+  const user = await ensureFirebaseUser();
+  await Promise.all([
+    deleteDoc(doc(database(), 'users', user.uid, 'friends', friendUid)),
+    deleteDoc(doc(database(), 'users', friendUid, 'friends', user.uid)),
+  ]);
+}
+
+export async function createOnlineMeetup(meetup, organizerName) {
+  const user = await ensureFirebaseUser();
+  return addDoc(collection(database(), 'meetups'), {
+    ...meetup,
+    organizerId: user.uid,
+    organizerName: organizerName || 'Rider',
+    attendees: [{ uid: user.uid, name: organizerName || 'Rider' }],
+    pendingRequests: [],
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function joinOnlineMeetup(meetup, userName) {
+  const user = await ensureFirebaseUser();
+  const meetupRef = doc(database(), 'meetups', meetup.id);
+  const participant = { uid: user.uid, name: userName || 'Rider' };
+  if (meetup.requereixAprovacio) {
+    await updateDoc(meetupRef, {
+      pendingRequests: arrayUnion(participant),
+    });
+    if (meetup.organizerId) {
+      void enviarPushRemota([meetup.organizerId], {
+        title: `🏁 Sol·licitud a ${meetup.zona}`,
+        body: `${participant.name} vol unir-se a la teva sortida.`,
+        data: { type: "meetup", meetupId: meetup.id },
+      });
+    }
+    return;
+  }
+  await updateDoc(meetupRef, {
+    attendees: arrayUnion(participant),
+  });
+  await ensureOnlineChat({
+    chatId: `meetup_${meetup.id}`,
+    name: `${meetup.tipusVehicle === 'cotxe' ? '🏎️' : '🏍️'} ${meetup.zona}`,
+    isGroup: true,
+    memberIds: [meetup.organizerId, user.uid].filter(Boolean),
+  }).catch(() => {});
+}
+
+export async function approveMeetupRequest(meetup, applicant) {
+  await ensureFirebaseUser();
+  const meetupRef = doc(database(), 'meetups', meetup.id);
+  const updatedPending = (meetup.pendingRequests || []).filter((p) => p.uid !== applicant.uid);
+  const alreadyIn = (meetup.attendees || []).some((a) => a.uid === applicant.uid);
+  const updatedAttendees = alreadyIn ? (meetup.attendees || []) : [...(meetup.attendees || []), applicant];
+  await updateDoc(meetupRef, { pendingRequests: updatedPending, attendees: updatedAttendees });
+  await ensureOnlineChat({
+    chatId: `meetup_${meetup.id}`,
+    name: `${meetup.tipusVehicle === 'cotxe' ? '🏎️' : '🏍️'} ${meetup.zona}`,
+    isGroup: true,
+    memberIds: [meetup.organizerId, applicant.uid].filter(Boolean),
+  }).catch(() => {});
+}
+
+export async function rejectMeetupRequest(meetup, applicantUid) {
+  await ensureFirebaseUser();
+  const meetupRef = doc(database(), 'meetups', meetup.id);
+  const updatedPending = (meetup.pendingRequests || []).filter((p) => p.uid !== applicantUid);
+  await updateDoc(meetupRef, { pendingRequests: updatedPending });
+}
+
+export async function leaveOnlineMeetup(meetup) {
+  const user = await ensureFirebaseUser();
+  const meetupRef = doc(database(), 'meetups', meetup.id);
+  const updatedAttendees = (meetup.attendees || []).filter((a) => a.uid !== user.uid);
+  const updatedPending = (meetup.pendingRequests || []).filter((p) => p.uid !== user.uid);
+  await updateDoc(meetupRef, { attendees: updatedAttendees, pendingRequests: updatedPending });
+}
+
+export async function deleteOnlineMeetup(meetupId) {
+  await ensureFirebaseUser();
+  await deleteDoc(doc(database(), 'meetups', meetupId));
+}
+
+export async function uploadChatAttachment(chatId, uri, kind = 'media', mimeType = '') {
+  const user = await ensureFirebaseUser();
+  const blob = await readWallMedia(uri);
+  try {
+    const ext = (mimeType.split('/')[1] || (kind === 'audio' ? 'm4a' : kind === 'video' ? 'mp4' : 'jpg')).replace(/[^a-z0-9]/gi, '') || 'bin';
+    const path = `chats/${chatId}/${Date.now()}-${user.uid.slice(0, 6)}.${ext}`;
+    const storageRef = ref(getStorage(initializeFirebase()), path);
+    await uploadBytes(storageRef, blob, mimeType ? { contentType: mimeType } : undefined);
+    return await getDownloadURL(storageRef);
+  } finally {
+    blob.close?.();
+  }
+}
+
+export async function ensureOnlineChat({ chatId, name, isGroup = false, memberIds = [] }) {
+  const user = await ensureFirebaseUser();
+  const uniqueMembers = Array.from(new Set([user.uid, ...memberIds.filter(Boolean)]));
+  const targetRef = chatId
+    ? doc(database(), 'chats', chatId)
+    : doc(collection(database(), 'chats'));
+  const snap = await getDoc(targetRef).catch(() => null);
+  if (!snap || !snap.exists()) {
+    await setDoc(targetRef, {
+      name: name || 'Xat RoadCrew',
+      isGroup,
+      memberIds: uniqueMembers,
+      joinedOrder: uniqueMembers,
+      ...(isGroup ? { adminId: user.uid, createdBy: user.uid } : {}),
+      lastMessage: '',
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+  } else {
+    await updateDoc(targetRef, {
+      memberIds: arrayUnion(...uniqueMembers),
+      joinedOrder: arrayUnion(...uniqueMembers),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  return targetRef.id;
+}
+
+export async function sendOnlineChatMessage(chatId, text, senderName, extra = {}) {
+  const user = await ensureFirebaseUser();
+  const cleanText = (text || '').trim();
+  if (!cleanText && !extra.circuitLap && !extra.forwardedPost && !extra.sharedRoute && !extra.media && !extra.audio && !extra.document) return;
+  const db = database();
+  await addDoc(collection(db, 'chats', chatId, 'messages'), {
+    senderId: user.uid,
+    usuari: senderName || 'Rider',
+    text: cleanText,
+    ...extra,
+    createdAt: serverTimestamp(),
+  });
+  const fallbackLabel = extra.audio ? '🎤 Nota de veu'
+    : extra.media?.type === 'video' ? '🎥 Vídeo'
+    : extra.media ? '📷 Foto'
+    : extra.document ? `📄 ${extra.document.name || 'Document'}`
+    : extra.sharedRoute ? '🗺️ Ruta compartida'
+    : extra.circuitLap ? '⏱️ Temps de circuit'
+    : '📎 Publicació';
+  const chatRef = doc(db, 'chats', chatId);
+  await updateDoc(chatRef, {
+    lastMessage: cleanText || fallbackLabel,
+    updatedAt: serverTimestamp(),
+  });
+  const chatSnap = await getDoc(chatRef).catch(() => null);
+  const members = chatSnap?.exists?.() ? (chatSnap.data()?.memberIds || []) : [];
+  const chatTitle = chatSnap?.exists?.() ? chatSnap.data()?.name : null;
+  void enviarPushRemota(members, {
+    title: chatTitle ? `💬 ${chatTitle}` : `💬 ${senderName || "RoadCrew"}`,
+    body: `${senderName || "Pilot"}: ${cleanText || fallbackLabel}`,
+    data: { type: "chat", chatId },
+  });
+}
+
+export async function addGroupMembers(chatId, newUids = []) {
+  await ensureFirebaseUser();
+  const clean = newUids.filter(Boolean);
+  if (!clean.length) return;
+  await updateDoc(doc(database(), 'chats', chatId), {
+    memberIds: arrayUnion(...clean),
+    joinedOrder: arrayUnion(...clean),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function removeGroupMember(chatId, targetUid) {
+  const user = await ensureFirebaseUser();
+  const chatRef = doc(database(), 'chats', chatId);
+  const snap = await getDoc(chatRef);
+  if (!snap.exists()) return;
+  const data = snap.data();
+  if (data.adminId && data.adminId !== user.uid) throw new Error("Només l'administrador pot expulsar membres.");
+  await updateDoc(chatRef, {
+    memberIds: arrayRemove(targetUid),
+    joinedOrder: arrayRemove(targetUid),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function promoteGroupAdmin(chatId, newAdminUid) {
+  const user = await ensureFirebaseUser();
+  const chatRef = doc(database(), 'chats', chatId);
+  const snap = await getDoc(chatRef);
+  if (!snap.exists()) return;
+  const data = snap.data();
+  if (data.adminId && data.adminId !== user.uid) throw new Error("Només l'administrador pot nomenar un nou administrador.");
+  await updateDoc(chatRef, { adminId: newAdminUid, updatedAt: serverTimestamp() });
+}
+
+export async function leaveOnlineChat(chatId) {
+  const user = await ensureFirebaseUser();
+  const chatRef = doc(database(), 'chats', chatId);
+  const snap = await getDoc(chatRef);
+  if (!snap.exists()) return;
+  const data = snap.data();
+  const remainingMembers = (data.memberIds || []).filter((id) => id !== user.uid);
+  const remainingOrder = (data.joinedOrder || data.memberIds || []).filter((id) => id !== user.uid);
+  if (data.isGroup && remainingMembers.length === 0) {
+    await deleteOnlineChat(chatId);
+    return;
+  }
+  const updates = {
+    memberIds: arrayRemove(user.uid),
+    joinedOrder: arrayRemove(user.uid),
+    updatedAt: serverTimestamp(),
+  };
+  if (data.isGroup && data.adminId === user.uid) {
+    updates.adminId = remainingOrder[0] || remainingMembers[0] || null;
+  }
+  await updateDoc(chatRef, updates);
+}
+
+export async function deleteOnlineChat(chatId) {
+  await ensureFirebaseUser();
+  const db = database();
+  const msgsSnap = await getDocs(collection(db, 'chats', chatId, 'messages'));
+  const batch = writeBatch(db);
+  msgsSnap.forEach((m) => batch.delete(m.ref));
+  batch.delete(doc(db, 'chats', chatId));
+  await batch.commit();
+}
+export const updateLiveRiderLocation = async ({ latitude, longitude, name }) => {
+  const user = await ensureFirebaseUser();
+  if (!user?.uid) return;
+  await setDoc(
+    doc(database(), 'live_riders', user.uid),
+    {
+      uid: user.uid,
+      name: name || 'Pilot',
+      latitude,
+      longitude,
+      updatedAt: Date.now(),
+    },
+    { merge: true },
+  );
+};
+
+export const subscribeLiveRiders = (onData) => {
+  let active = true;
+  let unsub = () => {};
+  ensureFirebaseUser()
+    .then(() => {
+      if (!active) return;
+      unsub = onSnapshot(
+        collection(database(), 'live_riders'),
+        (snapshot) => {
+          const now = Date.now();
+          const activeRiders = snapshot.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .filter(
+              (r) =>
+                typeof r.latitude === 'number' &&
+                typeof r.longitude === 'number' &&
+                now - (r.updatedAt || 0) < 120000,
+            );
+          onData(activeRiders);
+        },
+        () => onData([]),
+      );
+    })
+    .catch(() => onData([]));
+
+  return () => {
+    active = false;
+    unsub();
+  };
+};
+export const ensureAuthenticatedUid = async () => {
+  const user = await ensureFirebaseUser();
+  return user?.uid ?? null;
+};
+
+export async function setRouteEmergencyAlert({ groupId, driverName, latitude, longitude }) {
+  const user = await ensureFirebaseUser();
+  const db = database();
+  const docId = `${groupId || 'global'}_${user.uid}`;
+  await setDoc(doc(db, 'route_emergencies', docId), {
+    id: docId,
+    groupId: groupId || 'global',
+    uid: user.uid,
+    driverName: driverName || 'Rider',
+    latitude,
+    longitude,
+    active: true,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function clearRouteEmergencyAlert(groupId) {
+  const user = await ensureFirebaseUser();
+  const db = database();
+  const docId = `${groupId || 'global'}_${user.uid}`;
+  await setDoc(doc(db, 'route_emergencies', docId), {
+    active: false,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function setRouteFuelStop({ groupId, station, requestedBy }) {
+  const user = await ensureFirebaseUser();
+  const db = database();
+  await setDoc(doc(db, 'route_fuel_stops', groupId), {
+    groupId,
+    uid: user.uid,
+    station,
+    requestedBy: requestedBy || 'Rider',
+    active: true,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function clearRouteFuelStop(groupId) {
+  await ensureFirebaseUser();
+  const db = database();
+  await setDoc(doc(db, 'route_fuel_stops', groupId), {
+    active: false,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function publishRouteHazard({ groupId, driverName, latitude, longitude, label }) {
+  const user = await ensureFirebaseUser();
+  const db = database();
+  const hazardId = `${groupId || 'global'}_${user.uid}_${Date.now()}`;
+  await setDoc(doc(db, 'route_hazards', hazardId), {
+    id: hazardId,
+    groupId: groupId || 'global',
+    uid: user.uid,
+    driverName: driverName || 'Rider',
+    label: label || 'Perill a la via',
+    latitude,
+    longitude,
+    active: true,
+    createdAt: serverTimestamp(),
+  });
+  return hazardId;
+}
+
+export async function removeRouteHazard(hazardId) {
+  if (!hazardId) return;
+  const db = database();
+  await setDoc(doc(db, 'route_hazards', hazardId), {
+    active: false,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function deleteOnlineRoute(routeId) {
+  if (!routeId) return;
+  await ensureFirebaseUser();
+  const db = database();
+  await deleteDoc(doc(db, 'community_routes', String(routeId)));
+}
+
+export async function clearAllCommunityRoutes() {
+  await ensureFirebaseUser();
+  const db = database();
+  const snap = await getDocs(collection(db, 'community_routes'));
+  await Promise.all(snap.docs.map((item) => deleteDoc(doc(db, 'community_routes', item.id))));
+}

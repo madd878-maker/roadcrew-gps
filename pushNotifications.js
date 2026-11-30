@@ -1,42 +1,64 @@
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
+import { doc, getDoc, getFirestore, setDoc } from 'firebase/firestore';
+import { ensureFirebaseUser } from './firebaseAuth';
+import { initializeFirebase } from './firebaseConfig';
 
 const ANDROID_NOTIFICATION_CHANNEL_ID = 'roadcrew_alerts';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+  }),
+});
 
 function getProjectId() {
   return Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
 }
 
+export async function dispararNotificacioLocal({ title, body, data = {} }) {
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: title || 'RoadCrew',
+        body: body || '',
+        sound: 'default',
+        data,
+        ...(Platform.OS === 'android' ? { channelId: ANDROID_NOTIFICATION_CHANNEL_ID } : {}),
+      },
+      trigger: null,
+    });
+  } catch {}
+}
+
 export async function inicialitzarNotificacions() {
   try {
-    if (!getProjectId()) {
-      console.warn('Falta el projectId d’EAS. Les notificacions push estan desactivades.');
-      return;
+    const token = await registrarNotificacionsPushAsync();
+    if (token) {
+      const user = await ensureFirebaseUser();
+      const db = getFirestore(initializeFirebase());
+      await setDoc(doc(db, 'users', user.uid), { expoPushToken: token }, { merge: true });
     }
-
-    await registrarNotificacionsPushAsync();
+    return token;
   } catch (error) {
-    console.error('Error registrant notificacions push de RoadCrew:', error);
+    console.warn('Avís notificacions push de RoadCrew:', error);
+    return null;
   }
 }
 
 export async function registrarNotificacionsPushAsync() {
-  const projectId = getProjectId();
-
-  if (!projectId) {
-    throw new Error(
-      'Falta el projectId d’EAS. Configura expo.extra.eas.projectId abans de registrar notificacions push.'
-    );
-  }
-
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(ANDROID_NOTIFICATION_CHANNEL_ID, {
       name: 'Alertes RoadCrew',
       importance: AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#FF6600',
+      lightColor: '#00E676',
       sound: 'default',
     });
   }
@@ -49,19 +71,42 @@ export async function registrarNotificacionsPushAsync() {
     estatFinal = status;
   }
 
-  if (estatFinal !== 'granted') {
-    Alert.alert(
-      'Avís de la Crew',
-      'Si desactives les notificacions, no rebràs els avisos en temps real dels xats ni de les quedades de ruta.'
-    );
-    return null;
-  }
+  if (estatFinal !== 'granted') return null;
+
+  const projectId = getProjectId();
+  if (!projectId) return null;
 
   try {
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
     return token;
-  } catch (error) {
-    console.error('No s’ha pogut obtenir el token push de RoadCrew:', error);
-    throw error;
+  } catch {
+    return null;
   }
+}
+
+export async function enviarPushRemota(targetUids = [], { title, body, data = {} }) {
+  try {
+    const me = await ensureFirebaseUser();
+    const cleanUids = Array.from(new Set((targetUids || []).filter((uid) => uid && uid !== me.uid)));
+    if (!cleanUids.length) return;
+    const db = getFirestore(initializeFirebase());
+    const snaps = await Promise.all(cleanUids.map((uid) => getDoc(doc(db, 'users', uid)).catch(() => null)));
+    const tokens = snaps
+      .map((s) => (s && s.exists() ? s.data()?.expoPushToken : null))
+      .filter((t) => typeof t === 'string' && t.startsWith('ExponentPushToken'));
+    if (!tokens.length) return;
+    const messages = tokens.map((to) => ({
+      to,
+      sound: 'default',
+      title: title || 'RoadCrew',
+      body: body || '',
+      data,
+      channelId: ANDROID_NOTIFICATION_CHANNEL_ID,
+    }));
+    await fetch('https://exp.host', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(messages),
+    }).catch(() => {});
+  } catch {}
 }

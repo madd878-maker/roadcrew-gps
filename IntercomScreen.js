@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Animated, AppState, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Animated, AppState, Platform, ScrollView, Share, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { connectIntercom } from './intercomService';
 import { createIntercomAudio, intercomNativeAvailable } from './intercomAudio';
 
@@ -57,6 +58,24 @@ export default function IntercomScreen({ ref, language, driverName, onClose, onC
   const [errorText, setErrorText] = useState('');
   const [route, setRoute] = useState(null);
   const [routeBusy, setRouteBusy] = useState(false);
+  const [showAudioSettings, setShowAudioSettings] = useState(false);
+  const [crewVolume, setCrewVolume] = useState(80);
+  const [windFilter, setWindFilter] = useState(true);
+  const [autoReconnect, setAutoReconnect] = useState(true);
+  const [voxSensitivity, setVoxSensitivity] = useState('medium'); // 'low' | 'medium' | 'high'
+
+  const shareRoomInvite = async (roomCodeToShare) => {
+    const isEs = language === 'es';
+    const msg = isEs
+      ? `🎙️ Únete a mi sala de voz en RoadCrew\n🔑 Código de sala: *${roomCodeToShare}*`
+      : `🎙️ Uneix-te a la meva sala de veu a RoadCrew\n🔑 Codi de sala: *${roomCodeToShare}*`;
+    try { await Share.share({ message: msg }); } catch {}
+  };
+
+  const joinPresetChannel = async (channelCode) => {
+    setCode(channelCode);
+    await join(false, channelCode);
+  };
   const roomRef = useRef(null);
   const audioRef = useRef(null);
   const mounted = useRef(true);
@@ -140,7 +159,7 @@ export default function IntercomScreen({ ref, language, driverName, onClose, onC
     };
   }, [applyControl, cleanup, report]);
 
-  const join = async (create) => {
+  const join = async (create, overrideCode) => {
     if (joinLock.current) return;
     joinLock.current = true;
     setBusy(true);
@@ -155,7 +174,7 @@ export default function IntercomScreen({ ref, language, driverName, onClose, onC
         if (mounted.current) setRoute(value);
       }, reportRoute);
       session = await connectIntercom({
-        code, create, name: driverName, live,
+        code: overrideCode || code, create, name: driverName, live,
         onParticipants: (value) => {
           pendingMembers = value;
           if (mounted.current) setParticipants(value);
@@ -246,96 +265,146 @@ export default function IntercomScreen({ ref, language, driverName, onClose, onC
     }
   };
   const routeAvailable = Boolean(room && live && Platform.OS === 'android' && !busy);
+  const isEs = language === 'es';
+  const presetRooms = [
+    { code: 'CREW', name: 'Canal General Crew', desc: isEs ? 'Sala abierta para pilotos activos' : 'Sala oberta per a pilots actius' },
+    { code: 'RUTA', name: isEs ? 'Sala Ruta en Curso' : 'Sala Ruta en Curs', desc: isEs ? 'Coordinación en carretera' : 'Coordinació a la carretera' },
+    { code: 'TRAM', name: isEs ? 'Sala Curvas & Tramos' : 'Sala Corbes & Trams', desc: isEs ? 'Avisos de asfalto y ritmo' : 'Avisos d’asfalt i ritme' },
+  ];
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.header}>
-        <Text style={styles.title}>{compact.title}</Text>
-        <Text style={[styles.badge, route?.bluetoothAvailable && styles.badgeReady]}>
-          {!routeAvailable || !route ? compact.unknownBt : route.bluetoothAvailable ? compact.btReady : compact.noBt}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+          <Ionicons name="radio" size={22} color="#00E676" />
+          <Text style={styles.title}>{compact.title}</Text>
+        </View>
+        <TouchableOpacity style={[styles.iconBtn, showAudioSettings && styles.iconBtnActive]} onPress={() => setShowAudioSettings((v) => !v)}>
+          <Ionicons name="settings-outline" size={20} color={showAudioSettings ? '#0B0D10' : '#00E676'} />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.iconBtn} onPress={() => { changePressed(false); onClose(); }}>
+          <Ionicons name="close" size={22} color="#FFFFFF" />
+        </TouchableOpacity>
       </View>
-      <View style={styles.row}>
-        {[['open', compact.handsFree], ['ptt', compact.ptt]].map(([value, label]) => (
-          <TouchableOpacity key={value} style={[styles.mode, mode === value && styles.speaking]}
-            accessibilityRole="button" accessibilityState={{ selected: mode === value, disabled: !room || !live || busy }}
-            disabled={!room || !live || busy} onPress={() => changeMode(value)}><Text style={styles.buttonText}>{label}</Text></TouchableOpacity>
-        ))}
+      <View style={styles.statusCard}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: room ? '#00E676' : '#FF5252' }} />
+          <Text style={styles.pilotText}>
+            {room
+              ? `${isEs ? 'Conectado · Sala' : 'Connectat · Sala'} ${room} (${Object.keys(participants).length})`
+              : (isEs ? 'Desconectado' : 'Desconnectat')}
+          </Text>
+        </View>
+        <View style={styles.row}>
+          {[['BLUETOOTH', compact.headset], ['SPEAKER_PHONE', compact.speaker]].map(([value, label]) => (
+            <TouchableOpacity key={value} style={[styles.mode, route?.selected === value && styles.modeActive]} disabled={!routeAvailable || routeBusy} onPress={() => changeRoute(value)}>
+              <Text style={[styles.buttonText, route?.selected === value && { color: '#00E676' }]}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
-      <View style={styles.row}>
-        {[['BLUETOOTH', compact.headset], ['SPEAKER_PHONE', compact.speaker]].map(([value, label]) => (
-          <TouchableOpacity key={value} style={[styles.mode, route?.selected === value && styles.speaking]}
-            accessibilityRole="button" accessibilityState={{ selected: route?.selected === value, disabled: !routeAvailable || routeBusy }}
-            disabled={!routeAvailable || routeBusy} onPress={() => changeRoute(value)}><Text style={styles.buttonText}>{label}</Text></TouchableOpacity>
+      {showAudioSettings && (
+        <View style={styles.statusCard}>
+          <Text style={styles.sectionLabel}>{isEs ? 'AJUSTES DE AUDIO Y CASCO' : 'AJUSTOS D’ÀUDIO I CASC'}</Text>
+          <TouchableOpacity style={[styles.mode, { flexDirection: 'row', gap: 8, marginBottom: 10, borderColor: '#00E676' }]} disabled={!routeAvailable || routeBusy} onPress={() => changeRoute('BLUETOOTH')}><MaterialCommunityIcons name="bluetooth-connect" size={18} color="#00E676" /><Text style={[styles.buttonText, { color: '#00E676' }]}>{isEs ? 'Resincronizar casco Bluetooth' : 'Resincronitzar casc Bluetooth'}</Text></TouchableOpacity>
+          <View style={styles.settingRow}>
+            <Text style={styles.pilotText}>{isEs ? 'Volumen de grupo' : 'Volum de grup'}: {crewVolume}%</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity style={styles.stepBtn} onPress={() => setCrewVolume((v) => Math.max(10, v - 10))}><Text style={styles.buttonText}>-10</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.stepBtn} onPress={() => setCrewVolume((v) => Math.min(100, v + 10))}><Text style={styles.buttonText}>+10</Text></TouchableOpacity>
+            </View>
+          </View>
+          <View style={styles.settingRow}>
+            <Text style={[styles.pilotText, { flex: 1 }]}>{isEs ? 'Filtro de viento en moto' : 'Filtre de vent en moto'}</Text>
+            <Switch value={windFilter} onValueChange={setWindFilter} trackColor={{ false: '#252C3A', true: '#00C853' }} />
+          </View>
+          <View style={styles.settingRow}>
+            <Text style={[styles.pilotText, { flex: 1 }]}>{isEs ? 'Reconexión automática' : 'Reconnexió automàtica'}</Text>
+            <Switch value={autoReconnect} onValueChange={setAutoReconnect} trackColor={{ false: '#252C3A', true: '#00C853' }} />
+          </View>
+          <View style={[styles.row, { marginTop: 8 }]}>
+            {[['low', isEs ? 'VOX Baja' : 'VOX Baixa'], ['medium', isEs ? 'VOX Media' : 'VOX Mitjana'], ['high', 'VOX Alta']].map(([lvl, lbl]) => (
+              <TouchableOpacity key={lvl} style={[styles.mode, voxSensitivity === lvl && styles.modeActive]} onPress={() => setVoxSensitivity(lvl)}>
+                <Text style={[styles.buttonText, voxSensitivity === lvl && { color: '#00E676' }]}>{lbl}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
+      {!live && <Text style={styles.previewBanner}>{text.preview}</Text>}
+      {!!errorText && <Text style={styles.error}>{text.error}: {errorText}</Text>}
+      {!room ? (<>
+        <View style={styles.statusCard}>
+          <Text style={styles.sectionLabel}>{isEs ? 'SALA PRIVADA POR CÓDIGO' : 'SALA PRIVADA PER CODI'}</Text>
+          <TouchableOpacity style={styles.primaryButton} disabled={busy} onPress={() => join(true)}>
+            <Ionicons name="add-circle-outline" size={20} color="#00E676" /><Text style={styles.primaryButtonText}>{busy ? text.connecting : text.create}</Text>
+          </TouchableOpacity>
+          <View style={[styles.row, { marginTop: 10 }]}>
+            <TextInput value={code} onChangeText={(v) => setCode(v.toUpperCase())} maxLength={4} autoCapitalize="characters" placeholder={text.code} placeholderTextColor="#64748B" style={[styles.input, { flex: 1 }]} />
+            <TouchableOpacity style={[styles.primaryButton, { paddingHorizontal: 18 }]} disabled={busy || code.length < 4} onPress={() => join(false)}><Text style={styles.primaryButtonText}>{text.join}</Text></TouchableOpacity>
+          </View>
+        </View>
+        <Text style={styles.sectionLabel}>{isEs ? 'SALAS DE VOZ DE GRUPO' : 'SALES DE VEU DE GRUP'}</Text>
+        {presetRooms.map((preset) => (
+          <TouchableOpacity key={preset.code} style={styles.presetCard} disabled={busy} onPress={() => joinPresetChannel(preset.code)}>
+            <View style={styles.presetBadge}><Text style={styles.presetBadgeText}>{preset.code}</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.pilotText}>{preset.name}</Text><Text style={styles.subText}>{preset.desc}</Text></View>
+            <Ionicons name="enter-outline" size={22} color="#00E676" />
+          </TouchableOpacity>
         ))}
-        <TouchableOpacity style={styles.resync} accessibilityRole="button" accessibilityLabel={compact.sync}
-          accessibilityState={{ disabled: !routeAvailable || routeBusy }} disabled={!routeAvailable || routeBusy}
-          onPress={() => changeRoute('BLUETOOTH')}><Text style={styles.buttonText}>🔄</Text></TouchableOpacity>
-      </View>
-      {!routeAvailable && <Text style={styles.notice}>{compact.unavailable}</Text>}
-      <Text style={styles.notice}>{text.privacy}</Text>
-      {!live && <Text style={styles.notice}>{text.preview}</Text>}
-      {!!errorText && <Text accessibilityRole="alert" style={styles.error}>{text.error}: {errorText}</Text>}
-      {!room ? <>
-        <TextInput value={code} onChangeText={(value) => setCode(value.toUpperCase())} maxLength={4}
-          autoCapitalize="characters" placeholder={text.code} placeholderTextColor="#999" accessibilityLabel={text.code} style={styles.input} />
-        <TouchableOpacity style={styles.button} disabled={busy} onPress={() => join(true)} accessibilityRole="button">
-          <Text style={styles.buttonText}>{busy ? text.connecting : text.create}</Text>
+      </>) : (<>
+        <View style={styles.roomActiveCard}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View><Text style={styles.sectionLabel}>{isEs ? 'SALA CONECTADA' : 'SALA CONNECTADA'}</Text><Text style={styles.roomCodeBig}>{room}</Text></View>
+            <TouchableOpacity style={styles.smallPillBtn} onPress={() => shareRoomInvite(room)}><Ionicons name="share-social-outline" size={16} color="#00E676" /><Text style={styles.smallPillText}>{isEs ? 'Invitar' : 'Convidar'}</Text></TouchableOpacity>
+          </View>
+          <View style={[styles.row, { marginTop: 12 }]}>
+            {[['open', compact.handsFree], ['ptt', compact.ptt]].map(([value, label]) => (
+              <TouchableOpacity key={value} style={[styles.mode, mode === value && styles.modeActive]} disabled={!live || busy} onPress={() => changeMode(value)}><Text style={[styles.buttonText, mode === value && { color: '#00E676' }]}>{label}</Text></TouchableOpacity>
+            ))}
+          </View>
+        </View>
+        <Text style={styles.sectionLabel}>{text.participants} ({Object.keys(participants).length}/8)</Text>
+        {Object.entries(participants).map(([id, person]) => (<PilotRow key={id} person={person} text={text} compact={compact} />))}
+        <TouchableOpacity style={[styles.primaryButton, muted && { backgroundColor: '#252C3A' }]} disabled={!live} onPress={toggleMute}>
+          <Ionicons name={muted ? 'mic-off' : 'mic'} size={20} color={muted ? '#FFFFFF' : '#0B0D10'} />
+          <Text style={[styles.primaryButtonText, muted && { color: '#FFFFFF' }]}>{muted ? text.unmute : text.mute}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.button} disabled={busy} onPress={() => join(false)} accessibilityRole="button">
-          <Text style={styles.buttonText}>{text.join}</Text>
-        </TouchableOpacity>
-      </> : <>
-        <Text style={styles.title}>{room}</Text>
-        <Text style={styles.notice}>{text.participants} ({Object.keys(participants).length}/8)</Text>
-        {Object.entries(participants).map(([id, person]) => (
-          <PilotRow key={id} person={person} text={text} compact={compact} />
-        ))}
-        <Text style={styles.notice}>{text.indicator}</Text>
-        <TouchableOpacity style={[styles.button, styles.mute]} disabled={!live} accessibilityRole="button"
-          accessibilityState={{ disabled: !live, selected: muted }} onPress={toggleMute}>
-          <Text style={styles.buttonText}>{muted ? text.unmute : text.mute}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.button, styles.talk, pressed && styles.speaking]}
-          disabled={!live || muted || mode !== 'ptt'} accessibilityRole="button"
-          accessibilityState={{ disabled: !live || muted || mode !== 'ptt', pressed }}
-          onPressIn={() => changePressed(true)} onPressOut={() => changePressed(false)}>
-          <Text style={styles.buttonText}>{text.talk}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.secondary} disabled={busy} onPress={leave} accessibilityRole="button">
-          <Text style={styles.buttonText}>{text.leave}</Text>
-        </TouchableOpacity>
-      </>}
-      <TouchableOpacity style={styles.secondary} disabled={busy} onPress={() => { changePressed(false); onClose(); }} accessibilityRole="button">
-        <Text style={styles.buttonText}>{text.close}</Text>
-      </TouchableOpacity>
+        {mode === 'ptt' && (<TouchableOpacity style={[styles.talkBtn, pressed && styles.talkBtnActive]} disabled={!live || muted} onPressIn={() => changePressed(true)} onPressOut={() => changePressed(false)}><Ionicons name="mic" size={28} color={pressed ? '#0B0D10' : '#00E676'} /><Text style={[styles.primaryButtonText, { color: pressed ? '#0B0D10' : '#FFFFFF', fontSize: 16 }]}>{text.talk}</Text></TouchableOpacity>)}
+        <TouchableOpacity style={styles.leaveButton} disabled={busy} onPress={leave}><Ionicons name="exit-outline" size={20} color="#FF5252" /><Text style={styles.leaveButtonText}>{text.leave}</Text></TouchableOpacity>
+      </>)}
     </ScrollView>
   );
 }
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#171717' },
-  content: { padding: 18, gap: 10, paddingBottom: 40 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  title: { color: '#fff', fontSize: 18, fontWeight: 'bold', flexShrink: 1 },
-  badge: { color: '#ffb86b', backgroundColor: '#35291f', borderRadius: 8, padding: 8, fontSize: 11, fontWeight: 'bold', flexShrink: 1 },
-  badgeReady: { color: '#84db9e', backgroundColor: '#1e3526' },
-  notice: { color: '#bbb', lineHeight: 20 },
-  error: { color: '#ff9999' },
-  input: { height: 48, borderColor: '#555', borderWidth: 1, borderRadius: 8, color: '#fff', paddingHorizontal: 12 },
-  button: { minHeight: 48, backgroundColor: '#FF6600', justifyContent: 'center', alignItems: 'center', borderRadius: 8, padding: 8 },
-  buttonText: { color: '#fff', fontWeight: 'bold', textAlign: 'center' },
-  secondary: { minHeight: 48, backgroundColor: '#333', borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
-  person: { minHeight: 48, padding: 12, borderWidth: 1, borderColor: '#444', borderRadius: 8, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
-  personPulse: { ...StyleSheet.absoluteFillObject, backgroundColor: '#FF6600' },
-  pilotText: { color: '#fff', fontWeight: 'bold', flexShrink: 1 },
-  statusDot: { width: 10, height: 10, borderRadius: 5, marginRight: 10 },
-  statusOpen: { backgroundColor: '#38c96b' },
-  statusClosed: { backgroundColor: '#FF6600' },
-  statusUnknown: { backgroundColor: '#888' },
-  speaking: { borderWidth: 2, borderColor: '#FF6600' },
-  row: { flexDirection: 'row', gap: 8 },
-  mode: { flex: 1, height: 48, backgroundColor: '#333', justifyContent: 'center', borderRadius: 8, padding: 6 },
-  resync: { width: 48, height: 48, backgroundColor: '#333', justifyContent: 'center', alignItems: 'center', borderRadius: 8 },
-  mute: { height: 56 },
-  talk: { height: 76, backgroundColor: '#8b3800' },
+  container: { flex: 1, backgroundColor: '#0B0D10' }, content: { padding: 16, gap: 12, paddingBottom: 48 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }, title: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', flexShrink: 1 },
+  iconBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#151921', borderWidth: 1, borderColor: '#252C3A', alignItems: 'center', justifyContent: 'center' },
+  iconBtnActive: { backgroundColor: '#00E676', borderColor: '#00E676' },
+  statusCard: { backgroundColor: '#151921', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#252C3A' },
+  roomActiveCard: { backgroundColor: '#151921', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#00E676' },
+  sectionLabel: { color: '#8A94A6', fontSize: 11, fontWeight: '800', letterSpacing: 0.8, marginBottom: 6 },
+  roomCodeBig: { color: '#00E676', fontSize: 28, fontWeight: '900', letterSpacing: 4 }, subText: { color: '#8A94A6', fontSize: 12 },
+  previewBanner: { color: '#FFB300', backgroundColor: '#261E10', borderColor: '#FFB300', borderWidth: 1, borderRadius: 10, padding: 10, fontSize: 12 },
+  error: { color: '#FF5252', fontSize: 13 },
+  input: { height: 48, backgroundColor: '#0B0D10', borderColor: '#252C3A', borderWidth: 1, borderRadius: 10, color: '#FFFFFF', paddingHorizontal: 14, fontWeight: '700', letterSpacing: 2 },
+  primaryButton: { minHeight: 48, backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#00E676', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', borderRadius: 12, paddingHorizontal: 14, gap: 8 },
+  primaryButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+  smallPillBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#0B0D10', borderColor: '#00E676', borderWidth: 1, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 6 },
+  smallPillText: { color: '#00E676', fontSize: 12, fontWeight: '700' },
+  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#252C3A', gap: 10 },
+  stepBtn: { backgroundColor: '#0B0D10', borderColor: '#252C3A', borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  presetCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#151921', borderColor: '#252C3A', borderWidth: 1, borderRadius: 12, padding: 12, gap: 12 },
+  presetBadge: { backgroundColor: '#0B0D10', borderColor: '#00E676', borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
+  presetBadgeText: { color: '#00E676', fontWeight: '900', fontSize: 13, letterSpacing: 1 },
+  person: { minHeight: 48, padding: 12, backgroundColor: '#151921', borderWidth: 1, borderColor: '#252C3A', borderRadius: 10, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
+  personPulse: { ...StyleSheet.absoluteFillObject, backgroundColor: '#00E676' },
+  pilotText: { color: '#FFFFFF', fontWeight: '700', flexShrink: 1 }, statusDot: { width: 10, height: 10, borderRadius: 5, marginRight: 10 },
+  statusOpen: { backgroundColor: '#00E676' }, statusClosed: { backgroundColor: '#FFB300' }, statusUnknown: { backgroundColor: '#8A94A6' },
+  speaking: { borderWidth: 2, borderColor: '#00E676' }, row: { flexDirection: 'row', gap: 8 },
+  mode: { flex: 1, minHeight: 44, backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', justifyContent: 'center', alignItems: 'center', borderRadius: 10, padding: 6 },
+  modeActive: { borderColor: '#00E676', backgroundColor: '#10241B' }, buttonText: { color: '#FFFFFF', fontWeight: '700', textAlign: 'center', fontSize: 13 },
+  talkBtn: { height: 82, backgroundColor: '#151921', borderColor: '#00E676', borderWidth: 2, borderRadius: 16, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', gap: 10 },
+  talkBtnActive: { backgroundColor: '#00E676' },
+  leaveButton: { minHeight: 48, backgroundColor: '#151921', borderColor: '#FF5252', borderWidth: 1, borderRadius: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
+  leaveButtonText: { color: '#FF5252', fontWeight: '800', fontSize: 14 },
 });

@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == userId;
+
+      match /friends/{friendId} {
+        allow read: if signedIn();
+        allow write: if signedIn() && (request.auth.uid == userId || request.auth.uid == friendId);
+      }
+    }
+
+    match /wall_posts/{postId} {
+      allow read, create, update: if signedIn();
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+
+      match /comments/{commentId} {
+        allow read, create: if signedIn();
+        allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+      }
+    }
+
+    match /chats/{chatId} {
+      allow read: if signedIn() && (resource == null || request.auth.uid in resource.data.memberIds);
+      allow create: if signedIn() && request.auth.uid in request.resource.data.memberIds;
+      allow update: if signedIn() && (
+        request.auth.uid in resource.data.memberIds ||
+        request.auth.uid in request.resource.data.memberIds
+      );
+      allow delete: if signedIn() && (
+        !resource.data.isGroup ||
+        resource.data.adminId == request.auth.uid
+      );
+
+      match /messages/{msgId} {
+        allow read, create: if signedIn();
+      }
+    }
+
+    match /meetups/{meetupId} {
+      allow read, create, update: if signedIn();
+      allow delete: if signedIn() && resource.data.organizerId == request.auth.uid;
+    }
+
+    match /community_routes/{routeId} {
+      allow read, create, update: if signedIn();
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+    }
+
+    match /live_riders/{userId} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /{document=**} {
+      allow read, write: if signedIn();
+    }
+  }
+}

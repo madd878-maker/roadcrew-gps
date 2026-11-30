@@ -23,11 +23,12 @@ export async function createIntercomAudio(onError, onAudioRouteChange = () => {}
     }
     const devices = JSON.parse(status.availableAudioDeviceList);
     if (!Array.isArray(devices)) throw new Error('Invalid audio device list');
-    const route = { bluetoothAvailable: devices.includes('BLUETOOTH'), selected: status.selectedAudioDevice };
+    const hasHandsFree = devices.includes('BLUETOOTH') || devices.includes('WIRED_HEADSET');
+    const route = { bluetoothAvailable: hasHandsFree, selected: status.selectedAudioDevice === 'WIRED_HEADSET' ? 'BLUETOOTH' : status.selectedAudioDevice, devices };
     onAudioRouteChange(route);
     return route;
   };
-  const stream = await rtc.mediaDevices.getUserMedia({ audio: true, video: false });
+  const stream = await rtc.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
   const tracks = stream.getAudioTracks();
   if (!tracks.length) {
     stream.getTracks().forEach((track) => track.stop());
@@ -116,7 +117,9 @@ export async function createIntercomAudio(onError, onAudioRouteChange = () => {}
     async selectAudioRoute(route) {
       if (Platform.OS !== 'android') throw new Error('Audio route selection is not available on this platform');
       if (route !== 'BLUETOOTH' && route !== 'SPEAKER_PHONE') throw new Error('Invalid audio route');
-      return updateRoute(await callManager.chooseAudioRoute(route));
+      const current = updateRoute(await callManager.chooseAudioRoute(''));
+      const target = route === 'BLUETOOTH' && current?.devices?.includes('WIRED_HEADSET') && !current?.devices?.includes('BLUETOOTH') ? 'WIRED_HEADSET' : route;
+      return updateRoute(await callManager.chooseAudioRoute(target));
     },
     async audioLevel() {
       for (const peer of peers.values()) {
