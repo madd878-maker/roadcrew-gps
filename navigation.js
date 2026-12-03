@@ -2,11 +2,11 @@ const TEXTS = {
   ca: {
     start: 'Inicia la navegació',
     stop: 'Atura la navegació',
-    inDistance: 'D’aquí a',
+    inDistance: 'A',
     arrived: 'Has arribat al destí',
     rerouting: 'Recalculant la ruta',
-    roundabout: (exit) => (exit ? `A la rotonda, pren la sortida ${exit}` : 'Entra a la rotonda'),
-    arrive: 'Arribaràs al destí',
+    roundabout: (exit) => (exit ? `Rotonda, sortida ${exit}` : 'Rotonda'),
+    arrive: 'Destí a prop',
     merge: 'Incorpora’t',
     modifiers: {
       left: 'Gira a l’esquerra',
@@ -22,11 +22,11 @@ const TEXTS = {
   es: {
     start: 'Iniciar navegación',
     stop: 'Detener navegación',
-    inDistance: 'Dentro de',
+    inDistance: 'A',
     arrived: 'Has llegado al destino',
     rerouting: 'Recalculando la ruta',
-    roundabout: (exit) => (exit ? `En la rotonda, toma la salida ${exit}` : 'Entra en la rotonda'),
-    arrive: 'Llegarás al destino',
+    roundabout: (exit) => (exit ? `Rotonda, salida ${exit}` : 'Rotonda'),
+    arrive: 'Destino cerca',
     merge: 'Incorpórate',
     modifiers: {
       left: 'Gira a la izquierda',
@@ -120,6 +120,13 @@ export function getStepIcon(step) {
   if (step.type === 'arrive') return 'flag-checkered';
   if (step.type === 'roundabout' || step.type === 'rotary') return 'rotate-right';
   return MODIFIER_ICONS[step.modifier] ?? 'arrow-up';
+}
+
+export function describeStepVoice(step, texts) {
+  if (step.type === 'arrive') return texts.arrive;
+  if (step.type === 'roundabout' || step.type === 'rotary') return texts.roundabout(step.exit);
+  if (step.type === 'merge') return texts.merge;
+  return texts.modifiers[step.modifier] ?? texts.modifiers.straight;
 }
 
 export function describeStep(step, texts) {

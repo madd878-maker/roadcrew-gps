@@ -3,6 +3,8 @@ import {
   Alert,
   FlatList,
   Image,
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
   Linking,
   Platform,
@@ -16,6 +18,7 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   Vibration,
+  Dimensions,
   View,
 } from 'react-native';
 import { AudioModule, RecordingPresets, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder } from 'expo-audio';
@@ -26,12 +29,20 @@ import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import {
   addGroupMembers,
   addOnlineFriend,
+  blockOnlineUser,
+  respondFriendRequest,
+  setProfilePrivacy,
+  toggleCloseFriend,
+  unblockOnlineUser,
   approveMeetupRequest,
   createComment,
   createOnlineMeetup,
   deleteOnlineMeetup,
   createWallPost,
+  clearOnlineChatMessages,
   deleteOnlineChat,
+  purgeExpiredChatMessages,
+  purgeExpiredWallPosts,
   deleteWallPost,
   ensureOnlineChat,
   joinOnlineMeetup,
@@ -42,6 +53,7 @@ import {
   removeGroupMember,
   rejectMeetupRequest,
   removeOnlineFriend,
+  markOnlineChatRead,
   sendOnlineChatMessage,
   setWallLike,
   subscribeCollection,
@@ -413,19 +425,97 @@ function WallVideo({ uri, errorMessage, preview }) {
   );
 }
 
-function WallMedia({ media, labels, preview = false }) {
+function normalizeChatUrl(raw) {
+  const u = String(raw || "").trim();
+  if (!u) return "";
+  return /^https?:\/\//i.test(u) ? u : `https://${u}`;
+}
+function renderChatTextWithLinks(text) {
+  const parts = String(text || "").split(/(https?:\/\/[^\s]+|www\.[^\s]+|(?:maps\.app\.goo\.gl|goo\.gl\/maps|wikiloc\.com|youtube\.com|youtu\.be)\/[^\s]+)/gi);
+  return parts.map((part, idx) => {
+    if (/^(https?:\/\/|www\.|maps\.app\.goo\.gl\/|goo\.gl\/maps\/|wikiloc\.com\/|youtube\.com\/|youtu\.be\/)/i.test(part)) {
+      return (
+        <Text
+          key={idx}
+          style={{ color: "#00E676", textDecorationLine: "underline", fontWeight: "700" }}
+          onPress={() => Linking.openURL(normalizeChatUrl(part)).catch(() => {})}
+        >
+          {part}
+        </Text>
+      );
+    }
+    return part;
+  });
+}
+function WallMedia({ media, labels, preview = false, mediaList = null, initialIndex = 0 }) {
   const [playing, setPlaying] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(initialIndex);
+  const { width: winW } = useWindowDimensions();
+  const src = media.uri || media.url;
+  const gallery = useMemo(() => {
+    const raw = Array.isArray(mediaList) && mediaList.length > 0 ? mediaList : [media];
+    return raw.filter((m) => m && m.type === "image" && (m.uri || m.url));
+  }, [media, mediaList]);
   if (media.type === 'image') {
+    const currentItem = gallery[activeIdx] || media;
+    const currentSrc = currentItem?.uri || currentItem?.url || src;
     return (
-      <Image
-        source={{ uri: media.uri }}
-        style={[styles.wallMedia, preview ? styles.wallPreviewSize : styles.wallPostMedia]}
-        resizeMode="cover"
-        onError={() => Alert.alert(labels.mediaError)}
-      />
+      <>
+        <TouchableOpacity activeOpacity={0.9} onPress={() => { if (src) { const start = Math.max(0, gallery.findIndex((g) => (g.uri || g.url) === src)); setActiveIdx(start); setViewerOpen(true); } }}>
+          <Image
+            source={{ uri: src }}
+            style={[styles.wallMedia, preview ? styles.wallPreviewSize : styles.wallPostMedia]}
+            resizeMode="cover"
+            onError={() => Alert.alert(labels.mediaError)}
+          />
+        </TouchableOpacity>
+        <Modal visible={viewerOpen} transparent animationType="fade" onRequestClose={() => setViewerOpen(false)}>
+          <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.96)", justifyContent: "center", alignItems: "center" }}>
+            <View style={{ position: "absolute", top: 44, right: 16, left: 16, zIndex: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <TouchableOpacity
+                style={{ backgroundColor: "#151921", borderWidth: 1, borderColor: "#00E676", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 6 }}
+                onPress={() => Share.share({ message: currentSrc, url: currentSrc }).catch(() => {})}
+              >
+                <Ionicons name="download-outline" size={20} color="#00E676" />
+                <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 13 }}>Guardar / Compartir</Text>
+              </TouchableOpacity>
+              {gallery.length > 1 && (
+                <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14 }}>
+                  {activeIdx + 1} / {gallery.length}
+                </Text>
+              )}
+              <TouchableOpacity
+                style={{ backgroundColor: "#151921", borderWidth: 1, borderColor: "#252C3A", borderRadius: 22, width: 42, height: 42, alignItems: "center", justifyContent: "center" }}
+                onPress={() => setViewerOpen(false)}
+              >
+                <Ionicons name="close" size={24} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+            <FlatList
+              data={gallery}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              initialScrollIndex={activeIdx}
+              getItemLayout={(_, index) => ({ length: winW, offset: winW * index, index })}
+              keyExtractor={(_, i) => `zoom-${i}`}
+              onMomentumScrollEnd={(e) => {
+                const idx = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, winW));
+                if (idx >= 0 && idx < gallery.length) setActiveIdx(idx);
+              }}
+              renderItem={({ item }) => (
+                <View style={{ width: winW, justifyContent: "center", alignItems: "center" }}>
+                  <Image source={{ uri: item.uri || item.url }} style={{ width: winW, height: "80%" }} resizeMode="contain" />
+                </View>
+              )}
+            />
+          </View>
+        </Modal>
+      </>
     );
   }
-  if (playing) return <WallVideo uri={media.uri} errorMessage={labels.mediaError} preview={preview} />;
+  if (playing) return <WallVideo uri={media.uri || media.url} errorMessage={labels.mediaError} preview={preview} />;
   return (
     <TouchableOpacity
       style={[styles.wallVideoButton, preview ? styles.wallPreviewSize : styles.wallPostMedia]}
@@ -482,6 +572,10 @@ function RiderAvatar({ uri, size = 38, isGroup = false }) {
 
 export default function ModulSocialRoadCrew({
   idioma = 'ca',
+  initialTab = 'mur',
+  onOpenAgenda,
+  pendingOpenChatId,
+  onPendingChatOpened,
   driverName = 'Rider',
   avatarUrl = '',
   vehicleName = 'RoadCrew Rider',
@@ -502,7 +596,7 @@ export default function ModulSocialRoadCrew({
   const { width: winW, height: winH } = useWindowDimensions();
   const isLandscape = winW > winH;
   const [currentUser, setCurrentUser] = useState(null);
-  const [pestanyaActiva, setPestanyaActiva] = useState('mur');
+  const [pestanyaActiva, setPestanyaActiva] = useState(initialTab || 'mur');
 
   // --- ESTAT MUR ---
   const [postsDelMur, setPostsDelMur] = useState([]);
@@ -522,6 +616,8 @@ export default function ModulSocialRoadCrew({
   const [mostrarTempsCircuit, setMostrarTempsCircuit] = useState(false);
   const [circuitLapAdjuntat, setCircuitLapAdjuntat] = useState(null);
   const [postMenuId, setPostMenuId] = useState(null);
+  const [carouselIdxByPost, setCarouselIdxByPost] = useState({});
+  const [wallFeedWidth, setWallFeedWidth] = useState(0);
   const [postToForward, setPostToForward] = useState(null);
   const [pendingLapChatShare, setPendingLapChatShare] = useState(null);
 
@@ -529,10 +625,16 @@ export default function ModulSocialRoadCrew({
   const [allUsers, setAllUsers] = useState([]);
   const [myFriends, setMyFriends] = useState([]);
   const [friendSearch, setFriendSearch] = useState('');
+  const [myProfilePrivate, setMyProfilePrivate] = useState(false);
+  const [friendRequests, setFriendRequests] = useState([]);
+  const [closeFriendIds, setCloseFriendIds] = useState(new Set());
+  const [blockedUsers, setBlockedUsers] = useState([]);
+  const [selectedPilotCard, setSelectedPilotCard] = useState(null);
 
   // --- ESTAT QUEDADES ---
   const [quedades, setQuedades] = useState([]);
   const [rideSearch, setRideSearch] = useState('');
+  const [rideVehicleFilter, setRideVehicleFilter] = useState('all');
   const [rideModalVisible, setRideModalVisible] = useState(false);
   const meetupDelPair = useState(null);
   const meetupDeleteTarget = meetupDelPair.at(0);
@@ -548,22 +650,34 @@ export default function ModulSocialRoadCrew({
   const [requereixAprovacio, setRequereixAprovacio] = useState(false);
   const [rideSaving, setRideSaving] = useState(false);
   const [meetupRouteData, setMeetupRouteData] = useState(null);
+  const [meetupPosterMedia, setMeetupPosterMedia] = useState(null);
 
   // --- ESTAT XATS ---
   const [chats, setChats] = useState([]);
   const [activeChat, setActiveChat] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
+  const chatListRef = useRef(null);
   const [nouMissatge, setNouMissatge] = useState('');
   const [groupModalVisible, setGroupModalVisible] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState([]);
 
   useEffect(() => {
+    if (!pendingOpenChatId || chats.length === 0) return;
+    const found = chats.find((c) => String(c.id) === String(pendingOpenChatId));
+    if (found) {
+      setPestanyaActiva('xats');
+      setActiveChat(found);
+      onPendingChatOpened?.();
+    }
+  }, [pendingOpenChatId, chats, onPendingChatOpened]);
+
+  useEffect(() => {
     if (!pendingRouteShare) return;
     if (pendingRouteShare.mode === 'chat') setPestanyaActiva('xats');
     else if (pendingRouteShare.mode === 'meetup') {
       setPestanyaActiva('rutes'); setZona(pendingRouteShare.summaryTitle || '');
-      setLlocSortida(pendingRouteShare.startLabel || ''); setMeetupRouteData(pendingRouteShare.routeData || null); setRideModalVisible(true); onRouteShareHandled?.();
+      setLlocSortida(pendingRouteShare.startLabel || ''); setMeetupRouteData(pendingRouteShare.routeData || null); setMeetupPosterMedia(pendingRouteShare.snapshotMedia || null); setRideModalVisible(true); onRouteShareHandled?.();
     }
   }, [pendingRouteShare, onRouteShareHandled]);
   // 1. Sincronitzar perfil de l'usuari actual a Firestore
@@ -585,8 +699,11 @@ export default function ModulSocialRoadCrew({
       ['wall_posts'],
       (items) => {
         if (!active) return;
-        setPostsDelMur(items.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)));
+        const cutoff = Date.now() - 30 * 86400000;
+        const fresh = items.filter((p) => { const ms = p.createdAt?.toMillis?.() ?? 0; return ms === 0 || ms >= cutoff; });
+        setPostsDelMur(fresh.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)));
         setWallStatus('ready');
+        void purgeExpiredWallPosts(30);
       },
       () => { if (active) setWallStatus('error'); },
     ).then((stop) => { if (active) unsub = stop; else stop(); });
@@ -615,7 +732,10 @@ export default function ModulSocialRoadCrew({
     let unsubUsers;
     let unsubFriends;
     subscribeCollection(['users'], (items) => {
-      if (active) setAllUsers(items.filter((u) => u.uid !== currentUser.uid));
+      if (!active) return;
+      const me = items.find((u) => u.uid === currentUser.uid);
+      if (me && typeof me.isPrivate === 'boolean') setMyProfilePrivate(me.isPrivate);
+      setAllUsers(items.filter((u) => u.uid !== currentUser.uid));
     }).then((stop) => { if (active) unsubUsers = stop; else stop(); });
     let prevFriendCount = null;
     subscribeCollection(['users', currentUser.uid, 'friends'], (items) => {
@@ -630,6 +750,9 @@ export default function ModulSocialRoadCrew({
       prevFriendCount = items.length;
       setMyFriends(items);
     }).then((stop) => { if (active) unsubFriends = stop; else stop(); });
+    subscribeCollection(['users', currentUser.uid, 'friend_requests'], (items) => { if (active) setFriendRequests(items); }).catch(() => {});
+    subscribeCollection(['users', currentUser.uid, 'close_friends'], (items) => { if (active) setCloseFriendIds(new Set(items.filter((x) => x.active).map((x) => x.uid))); }).catch(() => {});
+    subscribeCollection(['users', currentUser.uid, 'blocked_users'], (items) => { if (active) setBlockedUsers(items); }).catch(() => {});
     return () => { active = false; unsubUsers?.(); unsubFriends?.(); };
   }, [currentUser?.uid]);
 
@@ -674,6 +797,11 @@ export default function ModulSocialRoadCrew({
     return () => { active = false; unsub?.(); };
   }, [currentUser?.uid]);
 
+  const fmtTime = (ts) => { const ms = ts?.toMillis?.() ?? 0; return ms ? new Date(ms).toLocaleTimeString(idioma === "es" ? "es-ES" : "ca-ES", { hour: "2-digit", minute: "2-digit" }) : ""; };
+  const fmtDay = (ts) => { const ms = ts?.toMillis?.() ?? 0; if (!ms) return ""; const d = new Date(ms), now = new Date(), td = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), dy = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); return dy === td ? (idioma === "es" ? "Hoy" : "Avui") : dy === td - 86400000 ? (idioma === "es" ? "Ayer" : "Ahir") : d.toLocaleDateString(idioma === "es" ? "es-ES" : "ca-ES"); };
+  const isUnread = (c) => Boolean(c && currentUser?.uid && c.lastSenderId && c.lastSenderId !== currentUser.uid && (c.updatedAt?.toMillis?.() ?? 0) > (c.readBy?.[currentUser.uid]?.toMillis?.() ?? 0));
+  const unreadCount = chats.filter(isUnread).length;
+  useEffect(() => { if (activeChat?.id && currentUser?.uid) void markOnlineChatRead(activeChat.id); }, [activeChat?.id, chatMessages.length, currentUser?.uid]);
   const activeChatIdRef = React.useRef(null);
   useEffect(() => { activeChatIdRef.current = activeChat?.id || null; }, [activeChat?.id]);
 
@@ -685,8 +813,12 @@ export default function ModulSocialRoadCrew({
     }
     let active = true;
     let unsub;
+    void purgeExpiredChatMessages(activeChat.id, 30);
     subscribeCollection(['chats', activeChat.id, 'messages'], (items) => {
-      if (active) setChatMessages(items.sort((a, b) => (a.createdAt?.toMillis?.() ?? 0) - (b.createdAt?.toMillis?.() ?? 0)));
+      if (!active) return;
+      const cutoff = Date.now() - 30 * 86400000;
+      const fresh = items.filter((msg) => { const ms = msg.createdAt?.toMillis?.() ?? 0; return ms === 0 || ms >= cutoff; });
+      setChatMessages(fresh.sort((a, b) => (a.createdAt?.toMillis?.() ?? 0) - (b.createdAt?.toMillis?.() ?? 0)));
     }).then((stop) => { if (active) unsub = stop; else stop(); });
     return () => { active = false; unsub?.(); };
   }, [activeChat?.id]);
@@ -701,14 +833,14 @@ export default function ModulSocialRoadCrew({
           return;
         }
       }
-      const options = { mediaTypes: ['images', 'videos'], quality: 0.8 };
+      const options = { mediaTypes: ['images', 'videos'], quality: 0.8, allowsMultipleSelection: source !== 'camera', selectionLimit: 10 };
       const result = source === 'camera'
         ? await ImagePicker.launchCameraAsync(options)
         : await ImagePicker.launchImageLibraryAsync(options);
       if (result.canceled) return;
-      const asset = result.assets?.[0];
-      if (asset?.uri && ['image', 'video'].includes(asset.type)) {
-        setMultimediaAdjuntat({ uri: asset.uri, type: asset.type, mimeType: asset.mimeType });
+      const validAssets = (result.assets || []).filter((a) => a?.uri && ['image', 'video'].includes(a.type)).map((a) => ({ uri: a.uri, type: a.type, mimeType: a.mimeType }));
+      if (validAssets.length > 0) {
+        setMultimediaAdjuntat(validAssets.length === 1 ? validAssets[0] : validAssets);
       }
     } catch {
       Alert.alert(t.createTitle, t.mediaError);
@@ -731,7 +863,9 @@ export default function ModulSocialRoadCrew({
         vehicleName: nomVehicle,
         circuitOficial: circuitAdjuntat?.name,
         circuitLap: circuitLapAdjuntat,
-        multimedia: multimediaAdjuntat,
+        multimedia: Array.isArray(multimediaAdjuntat) ? multimediaAdjuntat[0] : multimediaAdjuntat,
+        multimediaList: Array.isArray(multimediaAdjuntat) ? multimediaAdjuntat : (multimediaAdjuntat ? [multimediaAdjuntat] : []),
+        visibility: postVisibility,
       });
       Vibration.vibrate(50);
       setNouPostText('');
@@ -777,7 +911,8 @@ export default function ModulSocialRoadCrew({
   };
 
   // --- ACCIONS AMICS & CONTACTES ---
-  const [wallFilter, setWallFilter] = useState('friends');
+  const [wallFilter, setWallFilter] = useState('all');
+  const [postVisibility, setPostVisibility] = useState('public');
   const [contactMatches, setContactMatches] = useState([]);
   const [inviteContacts, setInviteContacts] = useState([]);
   const [contactsScanned, setContactsScanned] = useState(false);
@@ -786,6 +921,7 @@ export default function ModulSocialRoadCrew({
   const [friendFeedback, setFriendFeedback] = useState('');
 
   const friendIds = useMemo(() => new Set(myFriends.map((f) => f.uid)), [myFriends]);
+  const blockedIds = useMemo(() => new Set(blockedUsers.map((b) => b.uid)), [blockedUsers]);
   const filteredUsers = useMemo(() => {
     const q = friendSearch.trim().toLowerCase();
     if (!q) return allUsers;
@@ -875,7 +1011,8 @@ export default function ModulSocialRoadCrew({
       if (friendIds.has(pilot.uid)) {
         await removeOnlineFriend(pilot.uid);
       } else {
-        await addOnlineFriend(pilot, { name: nomConductor, vehicle: nomVehicle });
+        const res = await addOnlineFriend(pilot, { name: nomConductor, vehicle: nomVehicle });
+        if (res?.requested) setFriendFeedback(idioma === 'es' ? `⏳ Solicitud enviada a ${pilot.name}` : `⏳ Sol·licitud enviada a ${pilot.name}`);
       }
     } catch (e) {
       setFriendFeedback(e?.message || 'Error actualitzant amic');
@@ -909,6 +1046,7 @@ export default function ModulSocialRoadCrew({
     if (!zona.trim() || !llocSortida.trim() || !hora.trim() || rideSaving) return;
     setRideSaving(true);
     try {
+      if (!/^\d{2}\/\d{2}\/\d{4}$/.test(dataSortida.trim()) || !/^\d{2}:\d{2}$/.test(hora.trim())) { Alert.alert(t.organizeRide, idioma === "es" ? "Introduce una fecha válida (DD/MM/AAAA) y hora (HH:MM)." : "Introdueix una data vàlida (DD/MM/AAAA) i hora (HH:MM)."); return; }
       const cleanZona = zona.trim();
       const docRef = await createOnlineMeetup(
         {
@@ -941,7 +1079,9 @@ export default function ModulSocialRoadCrew({
         vehicleName: nomVehicle,
         ...(docRef?.id ? { meetupId: docRef.id } : {}),
         ...(meetupRouteData ? { sharedRoute: meetupRouteData } : {}),
+        ...(meetupPosterMedia ? { multimedia: meetupPosterMedia, multimediaList: [meetupPosterMedia] } : {}),
       }).catch(() => {});
+      setMeetupPosterMedia(null);
       setZona('');
       setLlocSortida('');
       setDataSortida('');
@@ -1082,17 +1222,19 @@ export default function ModulSocialRoadCrew({
     if (!activeChat?.id || chatUploading) return;
     setChatAttachMenuOpen(false);
     try {
-      const options = { mediaTypes: ["images", "videos"], quality: 0.75 };
+      const options = { mediaTypes: ["images", "videos"], quality: 0.75, allowsMultipleSelection: source !== "camera", selectionLimit: 10 };
       const res = source === "camera"
         ? await ImagePicker.launchCameraAsync(options)
         : await ImagePicker.launchImageLibraryAsync(options);
-      if (res.canceled || !res.assets?.[0]?.uri) return;
-      const asset = res.assets[0];
+      const assets = (res.assets || []).filter((a) => a?.uri);
+      if (res.canceled || assets.length === 0) return;
       setChatUploading(true);
-      const url = await uploadChatAttachment(activeChat.id, asset.uri, asset.type || "image", asset.mimeType || "");
-      await sendOnlineChatMessage(activeChat.id, "", nomConductor, {
-        media: { url, type: asset.type === "video" ? "video" : "image" },
-      });
+      for (const asset of assets) {
+        const url = await uploadChatAttachment(activeChat.id, asset.uri, asset.type || "image", asset.mimeType || "");
+        await sendOnlineChatMessage(activeChat.id, "", nomConductor, {
+          media: { url, uri: url, type: asset.type === "video" ? "video" : "image" },
+        });
+      }
     } catch (e) {
       Alert.alert(t.xats, e?.message || "Error enviant arxiu");
     } finally {
@@ -1103,7 +1245,7 @@ export default function ModulSocialRoadCrew({
   const enviarDocumentXat = async () => {
     if (!activeChat?.id || !docTitleInput.trim()) return;
     const title = docTitleInput.trim();
-    const url = docUrlInput.trim();
+    const rawUrl = docUrlInput.trim() || (/^(https?:\/\/|www\.|[a-z0-9-]+\.[a-z]{2,})/i.test(title) ? title : ""); const url = normalizeChatUrl(rawUrl);
     setDocTitleInput("");
     setDocUrlInput("");
     setChatDocModalOpen(false);
@@ -1133,7 +1275,13 @@ export default function ModulSocialRoadCrew({
   };
 
   const visiblePosts = postsDelMur
-    .filter((post) => wallFilter === 'all' || post.authorId === currentUser?.uid || friendIds.has(post.authorId))
+    .filter((post) => {
+      if (blockedIds.has(post.authorId)) return false;
+      const isMine = post.authorId === currentUser?.uid;
+      const isFriend = friendIds.has(post.authorId);
+      if (post.visibility === 'friends' && !isMine && !isFriend) return false;
+      return wallFilter === 'all' || isMine || isFriend;
+    })
     .map((post) => ({
     ...post,
     usuari: post.authorName,
@@ -1159,31 +1307,33 @@ export default function ModulSocialRoadCrew({
   const filteredRides = quedades.filter((q) => {
     const exp = parseMeetupExpirationMs(q);
     if (exp && Date.now() > exp) return false;
+    if (rideVehicleFilter !== "all" && (q.tipusVehicle || "moto") !== rideVehicleFilter) return false;
     const s = rideSearch.trim().toLowerCase();
-    return !s || q.zona?.toLowerCase().includes(s) || q.llocSortida?.toLowerCase().includes(s);
+    if (!s) return true;
+    return [q.zona, q.llocSortida, q.descripcio, q.dataSortida, q.organizerName].some((f) => String(f || "").toLowerCase().includes(s));
   });
 
   return (
     <View style={styles.contenidorSocial}>
-      {pestanyaActiva !== 'mur' && !(pestanyaActiva === 'xats' && activeChat) && (
+      {initialTab !== 'amics' && pestanyaActiva !== 'mur' && !(pestanyaActiva === 'xats' && activeChat) && (
       <View style={[styles.tabsWrapper, isLandscape && { paddingVertical: 4, marginBottom: 4 }]}>
         {[
           { key: 'mur', label: t.mur, icon: 'newspaper-outline', activeIcon: 'newspaper' },
           { key: 'xats', label: t.xats, icon: 'chatbubbles-outline', activeIcon: 'chatbubbles' },
           { key: 'rutes', label: t.quedades, icon: 'flag-outline', activeIcon: 'flag' },
-          { key: 'amics', label: t.amics, icon: 'people-outline', activeIcon: 'people' },
+          { key: 'agenda', label: 'Agenda', icon: 'calendar-outline', activeIcon: 'calendar' },
         ].map((tab) => {
           const isActive = pestanyaActiva === tab.key;
           return (
             <TouchableOpacity
               key={tab.key}
-              style={[styles.tabItem, isLandscape && { flexDirection: 'row', gap: 6, paddingVertical: 6 }, isActive && styles.tabItemActive]}
+              style={[styles.tabItem, isLandscape && { height: 48, flexDirection: 'row', gap: 8, paddingVertical: 6 }, isActive && styles.tabItemActive]}
               onPress={() => {
-                setPestanyaActiva(tab.key);
+                if (tab.key === 'agenda') { onOpenAgenda?.(); return; } setPestanyaActiva(tab.key);
                 if (tab.key === 'xats') setActiveChat(null);
               }}
             >
-              <Ionicons name={isActive ? tab.activeIcon : tab.icon} size={16} color={isActive ? '#00E676' : '#8E8E93'} />
+              <View><Ionicons name={isActive ? tab.activeIcon : tab.icon} size={isLandscape ? 20 : 23} color={isActive ? '#00E676' : '#B0BEC5'} />{tab.key === "xats" && unreadCount > 0 && <View style={{ position: "absolute", top: -4, right: -8, backgroundColor: "#00E676", borderRadius: 8, minWidth: 16, height: 16, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 }}><Text style={{ color: "#0B0D10", fontSize: 10, fontWeight: "900" }}>{unreadCount}</Text></View>}</View>
               <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, isActive && styles.tabTextActive]}>
                 {tab.label}
               </Text>
@@ -1198,25 +1348,25 @@ export default function ModulSocialRoadCrew({
           <View style={{ flex: 1 }}>
             <FlatList
               ListHeaderComponent={
-                <View style={{ paddingBottom: 6, marginHorizontal: -12, paddingHorizontal: 12 }}>
-                  <View style={[styles.tabsWrapper, isLandscape && { paddingVertical: 4, marginBottom: 6 }]}>
+                <View style={{ paddingBottom: 6 }}>
+                  <View style={[styles.tabsWrapper, { marginHorizontal: 0 }, isLandscape && { paddingVertical: 4, marginBottom: 6 }]}>
                     {[
                       { key: 'mur', label: t.mur, icon: 'newspaper-outline', activeIcon: 'newspaper' },
                       { key: 'xats', label: t.xats, icon: 'chatbubbles-outline', activeIcon: 'chatbubbles' },
                       { key: 'rutes', label: t.quedades, icon: 'flag-outline', activeIcon: 'flag' },
-                      { key: 'amics', label: t.amics, icon: 'people-outline', activeIcon: 'people' },
+                      { key: 'agenda', label: 'Agenda', icon: 'calendar-outline', activeIcon: 'calendar' },
                     ].map((tab) => {
                       const isActive = pestanyaActiva === tab.key;
                       return (
                         <TouchableOpacity
                           key={tab.key}
-                          style={[styles.tabItem, isLandscape && { flexDirection: 'row', gap: 6, paddingVertical: 6 }, isActive && styles.tabItemActive]}
+                          style={[styles.tabItem, isLandscape && { height: 48, flexDirection: 'row', gap: 8, paddingVertical: 6 }, isActive && styles.tabItemActive]}
                           onPress={() => {
-                            setPestanyaActiva(tab.key);
+                            if (tab.key === 'agenda') { onOpenAgenda?.(); return; } setPestanyaActiva(tab.key);
                             if (tab.key === 'xats') setActiveChat(null);
                           }}
                         >
-                          <Ionicons name={isActive ? tab.activeIcon : tab.icon} size={16} color={isActive ? '#00E676' : '#8E8E93'} />
+                          <Ionicons name={isActive ? tab.activeIcon : tab.icon} size={isLandscape ? 20 : 23} color={isActive ? '#00E676' : '#B0BEC5'} />
                           <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, isActive && styles.tabTextActive]}>
                             {tab.label}
                           </Text>
@@ -1258,28 +1408,62 @@ export default function ModulSocialRoadCrew({
               ListEmptyComponent={<Text style={styles.emptyText}>{wallStatus === 'loading' ? t.loading : t.noComments}</Text>}
               renderItem={({ item: post }) => (
                 <View style={styles.card}>
-                  <View style={[styles.cardHeader, { gap: 10 }]}>
-                    <RiderAvatar uri={post.authorId === currentUser?.uid ? (avatarUrl || post.authorPhotoURL) : (allUsers.find((u) => u.uid === post.authorId)?.photoURL || post.authorPhotoURL)} size={40} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.cardAuthor}>{post.usuari}</Text>
-                      <Text style={styles.cardSub}>{post.moto} · {post.data}</Text>
-                    </View>
+                  <View style={[styles.cardHeader, { gap: 10, paddingHorizontal: 12, marginBottom: 8 }]}>
+                    <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }} disabled={!post.authorId || post.authorId === currentUser?.uid} onPress={() => setSelectedPilotCard(allUsers.find((u) => u.uid === post.authorId) || { uid: post.authorId, name: post.usuari, vehicle: post.moto, photoURL: post.authorPhotoURL })}>
+                      <View style={{ padding: 2, borderRadius: 24, borderWidth: 1.5, borderColor: friendIds.has(post.authorId) ? '#00E676' : '#FF6600' }}>
+                        <RiderAvatar uri={post.authorId === currentUser?.uid ? (avatarUrl || post.authorPhotoURL) : (allUsers.find((u) => u.uid === post.authorId)?.photoURL || post.authorPhotoURL)} size={38} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.cardAuthor}>{post.usuari}{friendIds.has(post.authorId) ? ' · 👥' : ''}</Text>
+                        <Text style={styles.cardSub}>{post.moto} · {post.data}{post.visibility === 'friends' ? ' · ⭐' : ''}</Text>
+                      </View>
+                    </TouchableOpacity>
                     <TouchableOpacity style={{ padding: 6 }} onPress={() => setPostMenuId(post.id)}>
-                      <Ionicons name="ellipsis-vertical" size={18} color="#00E676" />
+                      <Ionicons name="ellipsis-horizontal" size={20} color="#CBD5E1" />
                     </TouchableOpacity>
                   </View>
 
-                  {!!post.text && <Text style={styles.cardBody}>{post.text}</Text>}
-                  {Array.isArray(post.multimediaList) && post.multimediaList.length > 1 ? (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 6 }} contentContainerStyle={{ gap: 8 }}>
-                      {post.multimediaList.map((mItem, idx) => (
-                        <View key={`wm-${post.id}-${idx}`} style={{ width: 250 }}>
-                          <WallMedia media={mItem} labels={t} />
-                        </View>
-                      ))}
-                    </ScrollView>
+                  {post.multimedia && post.sharedRoute ? (
+                    <TouchableOpacity activeOpacity={0.92} style={{ width: '100%', backgroundColor: '#151921' }} onPress={() => onLoadSharedRoute?.(post.sharedRoute)}>
+                      <Image source={{ uri: post.multimedia.uri || post.multimedia.url }} style={{ width: '100%', height: 310 }} resizeMode="cover" />
+                      <View style={{ position: 'absolute', bottom: 12, left: 12, right: 12, backgroundColor: 'rgba(11,13,16,0.9)', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: '#00E676' }}>
+                        <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>{idioma === 'es' ? '🧭 TOCA LA FOTO PARA ABRIR RUTA EN GPS' : '🧭 TOCA LA FOTO PER OBRIR RUTA AL GPS'}</Text>
+                        <Ionicons name="navigate" size={16} color="#00E676" />
+                      </View>
+                    </TouchableOpacity>
+                  ) : Array.isArray(post.multimediaList) && post.multimediaList.length > 1 ? (
+                    <View style={{ width: '100%', position: 'relative' }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0 && w !== wallFeedWidth) setWallFeedWidth(w); }}>
+                      <ScrollView
+                        horizontal
+                        pagingEnabled
+                        showsHorizontalScrollIndicator={false}
+                        style={{ width: '100%' }}
+                        onMomentumScrollEnd={(e) => {
+                          const w = e.nativeEvent.layoutMeasurement.width || wallFeedWidth || Math.round(Dimensions.get('window').width);
+                          const idx = Math.round(e.nativeEvent.contentOffset.x / w);
+                          setCarouselIdxByPost((prev) => ({ ...prev, [post.id]: idx }));
+                        }}
+                      >
+                        {post.multimediaList.map((mItem, idx) => (
+                          <View key={`wm-${post.id}-${idx}`} style={{ width: wallFeedWidth || Math.round(Dimensions.get('window').width) }}>
+                            <WallMedia media={mItem} labels={t} mediaList={post.multimediaList} initialIndex={idx} />
+                          </View>
+                        ))}
+                      </ScrollView>
+                      <View style={{ position: 'absolute', top: 10, right: 12, backgroundColor: 'rgba(11,13,16,0.78)', borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' }}>
+                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                          {Math.min(post.multimediaList.length, (carouselIdxByPost[post.id] ?? 0) + 1)}/{post.multimediaList.length}
+                        </Text>
+                      </View>
+                    </View>
                   ) : (
-                    post.multimedia && <WallMedia media={post.multimedia} labels={t} />
+                    post.multimedia && <View style={{ width: '100%' }}><WallMedia media={post.multimedia} labels={t} /></View>
+                  )}
+
+                  {!!post.text && (
+                    <View style={{ paddingHorizontal: 12, paddingTop: 10 }}>
+                      <Text style={styles.cardBody}><Text style={{ fontWeight: '900', color: '#FFFFFF' }}>{post.usuari}  </Text>{renderChatTextWithLinks(post.text)}</Text>
+                    </View>
                   )}
                   {post.circuitOficial && (
                     <View style={styles.tagRow}>
@@ -1296,7 +1480,7 @@ export default function ModulSocialRoadCrew({
                       </Text>
                     </View>
                   )}
-                  {post.sharedRoute && (
+                  {post.sharedRoute && !post.multimedia && (
                     <TouchableOpacity
                       style={{ marginTop: 8, backgroundColor: '#0B0D10', borderWidth: 1.5, borderColor: '#00E676', borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
                       onPress={() => onLoadSharedRoute?.(post.sharedRoute)}
@@ -1309,24 +1493,23 @@ export default function ModulSocialRoadCrew({
                   )}
                   {post.meetupId && (() => {
                     const linkedRide = quedades.find((q) => q.id === post.meetupId);
-                    if (!linkedRide) return null;
-                    const isJoined = (linkedRide.attendees ?? []).some((a) => a.uid === currentUser?.uid);
-                    const isPending = (linkedRide.pendingRequests ?? []).some((p) => p.uid === currentUser?.uid);
                     return (
                       <TouchableOpacity
-                        style={{ marginTop: 8, backgroundColor: isJoined ? '#1E3A2B' : '#00E676', borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-                        disabled={isPending}
-                        onPress={() => handleApuntarseQuedada(linkedRide)}
+                        style={{ marginTop: 8, backgroundColor: '#00E676', borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                        onPress={() => {
+                          setRideSearch(linkedRide?.zona || "");
+                          setPestanyaActiva("rutes");
+                        }}
                       >
-                        <Ionicons name={isJoined ? "chatbubbles" : "flag"} size={16} color={isJoined ? "#00E676" : "#0B0D10"} />
-                        <Text style={{ color: isJoined ? '#FFFFFF' : '#0B0D10', fontWeight: '800', fontSize: 12 }}>
-                          {isJoined ? t.openRideChat : isPending ? (idioma === 'es' ? 'SOLICITUD PENDIENTE' : 'SOL·LICITUD PENDENT') : linkedRide.requereixAprovacio ? t.requestRide : t.joinRide}
+                        <Ionicons name="flag" size={16} color="#0B0D10" />
+                        <Text style={{ color: '#0B0D10', fontWeight: '800', fontSize: 12 }}>
+                          {idioma === 'es' ? 'VER SALIDA Y APUNTARSE' : 'VEURE SORTIDA I APUNTAR-SE'}
                         </Text>
                       </TouchableOpacity>
                     );
                   })()}
 
-                  <View style={styles.actionsRow}>
+                  <View style={[styles.actionsRow, { borderTopWidth: 0, paddingHorizontal: 10, paddingTop: 6 }]}>
                     <TouchableOpacity style={styles.actionPill} onPress={() => setWallLike(post.id, !post.meAgrada)}>
                       <Ionicons name={post.meAgrada ? 'heart' : 'heart-outline'} size={18} color={post.meAgrada ? '#FF3333' : '#00E676'} />
                       <Text style={styles.actionPillText}>{post.likes}</Text>
@@ -1411,15 +1594,15 @@ export default function ModulSocialRoadCrew({
                   ListEmptyComponent={<Text style={styles.emptyText}>{t.noChats}</Text>}
                   renderItem={({ item: chat }) => (
                     <View style={styles.chatRow}>
-                      <TouchableOpacity style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10 }} onPress={() => setActiveChat(chat)}>
+                      <TouchableOpacity style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10 }} onPress={() => { void markOnlineChatRead(chat.id); setActiveChat(chat); }}>
                         <RiderAvatar
                           isGroup={Boolean(chat.isGroup)}
                           uri={!chat.isGroup ? allUsers.find((u) => Array.isArray(chat.memberIds) && chat.memberIds.includes(u.uid))?.photoURL : ''}
                           size={40}
                         />
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.cardAuthor}>{chat.name}</Text>
-                          <Text numberOfLines={1} style={styles.cardSub}>{chat.lastMessage || t.emptyChat}</Text>
+                          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}><Text style={[styles.cardAuthor, isUnread(chat) && { color: "#00E676" }]}>{chat.name}</Text><Text style={{ color: isUnread(chat) ? "#00E676" : "#8A94A6", fontSize: 11 }}>{fmtTime(chat.updatedAt)}</Text></View>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Text numberOfLines={1} style={[styles.cardSub, { flex: 1 }, isUnread(chat) && { color: "#FFFFFF", fontWeight: "700" }]}>{chat.lastMessage || t.emptyChat}</Text>{isUnread(chat) && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: "#00E676" }} />}</View>
                         </View>
                       </TouchableOpacity>
                       <TouchableOpacity style={{ padding: 10 }} onPress={() => setChatRowMenuTarget(chat)}>
@@ -1431,7 +1614,7 @@ export default function ModulSocialRoadCrew({
               </>
             ) : null}
             <Modal visible={Boolean(activeChat)} animationType="slide" onRequestClose={() => { setActiveChat(null); setChatAttachMenuOpen(false); }}>
-              <View style={[styles.modalScreen, { paddingTop: Platform.OS === "ios" ? 50 : 18, paddingHorizontal: 14, paddingBottom: 12 }]}>
+              <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 24} style={[styles.modalScreen, { paddingTop: Platform.OS === "ios" ? 50 : 18, paddingHorizontal: 14, paddingBottom: 12 }]}>
                 <View style={[styles.chatHeader, { paddingTop: 4 }]}>
                   <TouchableOpacity onPress={() => { setActiveChat(null); setChatAttachMenuOpen(false); }} style={{ padding: 6 }}>
                     <Ionicons name="arrow-back" size={24} color="#FFF" />
@@ -1444,30 +1627,52 @@ export default function ModulSocialRoadCrew({
                     />
                     <Text numberOfLines={1} style={[styles.chatHeaderTitle, { flex: 0 }]}>{currentChatObj?.name || activeChat?.name || ""}</Text>
                   </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (!activeChat?.id) return;
+                      Alert.alert(
+                        idioma === "es" ? "Vaciar chat" : "Buidar xat",
+                        idioma === "es" ? "¿Borrar todos los mensajes de este chat? La conversación se mantendrá abierta." : "Vols esborrar tots els missatges d’aquest xat? La conversa es mantindrà oberta.",
+                        [
+                          { text: idioma === "es" ? "Cancelar" : "Cancel·lar", style: "cancel" },
+                          { text: idioma === "es" ? "Vaciar" : "Buidar", style: "destructive", onPress: () => { void clearOnlineChatMessages(activeChat.id); } },
+                        ],
+                      );
+                    }}
+                    style={{ padding: 6 }}
+                  >
+                    <Ionicons name="trash-outline" size={20} color="#FF5252" />
+                  </TouchableOpacity>
                   <TouchableOpacity onPress={() => { setActiveChat(null); setChatAttachMenuOpen(false); }} style={{ padding: 6 }}>
                     <Ionicons name="close" size={24} color="#FFF" />
                   </TouchableOpacity>
                 </View>
                 <FlatList
+                  ref={chatListRef}
+                  onContentSizeChange={() => chatListRef.current?.scrollToEnd({ animated: false })}
+                  onLayout={() => chatListRef.current?.scrollToEnd({ animated: false })}
                   style={{ flex: 1 }}
                   data={chatMessages}
                   keyExtractor={(m) => m.id}
                   ListEmptyComponent={<Text style={styles.emptyText}>{t.emptyChat}</Text>}
-                  renderItem={({ item: msg }) => {
+                  renderItem={({ item: msg, index }) => {
+                    const dayLbl = fmtDay(msg.createdAt), prevDay = index > 0 ? fmtDay(chatMessages[index - 1]?.createdAt) : "";
+                    const msgMs = msg.createdAt?.toMillis?.() ?? 0;
+                    const isRead = msg.senderId === currentUser?.uid && msgMs > 0 && Object.entries(currentChatObj?.readBy || {}).some(([u, ts]) => u !== currentUser?.uid && (ts?.toMillis?.() ?? 0) >= msgMs);
                     const isMe = msg.senderId === currentUser?.uid;
                     const senderPhoto = isMe ? avatarUrl : allUsers.find((u) => u.uid === msg.senderId)?.photoURL;
                     return (
-                      <View style={{ flexDirection: isMe ? "row-reverse" : "row", alignItems: "flex-end", gap: 6, marginBottom: 8 }}>
+                      <View>{Boolean(dayLbl && dayLbl !== prevDay) && <View style={{ alignSelf: "center", backgroundColor: "#151921", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3, marginVertical: 8 }}><Text style={{ color: "#8A94A6", fontSize: 11, fontWeight: "700" }}>{dayLbl}</Text></View>}<View style={{ flexDirection: isMe ? "row-reverse" : "row", alignItems: "flex-end", gap: 6, marginBottom: 8 }}>
                         <RiderAvatar uri={senderPhoto} size={28} />
                         <View style={[styles.msgBubble, isMe && styles.msgBubbleMine, { marginBottom: 0 }]}>
                           <Text style={styles.commentAuthor}>{msg.usuari}</Text>
-                          {!!msg.text && <Text style={styles.cardBody}>{msg.text}</Text>}
-                          {msg.media && <WallMedia media={msg.media} labels={t} />}
+                          {!!msg.text && <Text style={styles.cardBody}>{renderChatTextWithLinks(msg.text)}</Text>}
+                          {msg.media && <View style={{ width: 220, marginTop: 6 }}><WallMedia media={msg.media} labels={t} preview /></View>}
                           {msg.audio && <ChatAudioBubble audio={msg.audio} />}
                           {msg.document && (
                           <TouchableOpacity
                             style={{ marginTop: 6, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#0B0D10", borderWidth: 1, borderColor: "#252C3A", borderRadius: 8, padding: 8 }}
-                            onPress={() => msg.document.url && Linking.openURL(msg.document.url).catch(() => {})}
+                            onPress={() => { const target = normalizeChatUrl(msg.document.url || msg.document.name); if (target) Linking.openURL(target).catch(() => {}); }}
                           >
                             <Ionicons name="document-text-outline" size={20} color="#00E676" />
                             <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "700", flex: 1 }}>{msg.document.name}</Text>
@@ -1491,8 +1696,8 @@ export default function ModulSocialRoadCrew({
                             <Text style={styles.cardSub}>{msg.forwardedPost.text}</Text>
                           </View>
                         )}
-                        </View>
-                      </View>
+                        <View style={{ flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 4, marginTop: 4 }}><Text style={{ color: "#8A94A6", fontSize: 10 }}>{fmtTime(msg.createdAt)}</Text>{isMe && <Ionicons name={msgMs > 0 ? "checkmark-done" : "checkmark"} size={14} color={isRead ? "#00E676" : "#8A94A6"} />}</View></View>
+                      </View></View>
                     );
                   }}
                 />
@@ -1558,7 +1763,7 @@ export default function ModulSocialRoadCrew({
                     </>
                   )}
                 </View>
-              </View>
+              </KeyboardAvoidingView>
             </Modal>
           </View>
         )}
@@ -1567,7 +1772,40 @@ export default function ModulSocialRoadCrew({
 {pestanyaActiva === 'rutes' && (
           <View style={{ flex: 1 }}>
             <TouchableOpacity style={styles.primaryBtn} onPress={() => setRideModalVisible(true)}><Ionicons name="add-circle-outline" size={20} color="#00E676" /><Text style={styles.primaryBtnText}>{t.organizeRide}</Text></TouchableOpacity>
-            <TextInput style={styles.searchInput} placeholder={idioma === "es" ? "Buscar salidas..." : "Cercar sortides..."} placeholderTextColor="#8A94A6" value={rideSearch} onChangeText={setRideSearch} />
+            <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#151921", borderRadius: 10, borderWidth: 1, borderColor: "#252C3A", paddingHorizontal: 12, marginBottom: 8 }}>
+              <Ionicons name="search" size={18} color="#8A94A6" />
+              <TextInput
+                style={{ flex: 1, color: "#FFFFFF", paddingVertical: 11, paddingHorizontal: 8, fontSize: 15 }}
+                placeholder={idioma === "es" ? "Zona, punto, fecha, organizador..." : "Zona, punt, data, organitzador..."}
+                placeholderTextColor="#8A94A6"
+                value={rideSearch}
+                onChangeText={setRideSearch}
+              />
+              {!!rideSearch && (
+                <TouchableOpacity onPress={() => setRideSearch("")} style={{ padding: 4 }}>
+                  <Ionicons name="close-circle" size={18} color="#8A94A6" />
+                </TouchableOpacity>
+              )}
+            </View>
+            <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
+              {[
+                { key: "all", label: idioma === "es" ? "Todas" : "Totes", icon: null },
+                { key: "moto", label: t.motorcycles, icon: "motorcycle" },
+                { key: "cotxe", label: t.cars, icon: "car" },
+              ].map((opt) => {
+                const active = rideVehicleFilter === opt.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    style={[styles.secondaryBtn, { minHeight: 38, paddingVertical: 6, borderColor: active ? "#00E676" : "#252C3A", backgroundColor: active ? "#11221B" : "#151921" }]}
+                    onPress={() => setRideVehicleFilter(opt.key)}
+                  >
+                    {opt.icon && <FontAwesome5 name={opt.icon} size={13} color={active ? "#00E676" : "#8A94A6"} />}
+                    <Text style={[styles.secondaryBtnText, { color: active ? "#00E676" : "#B0BEC5" }]}>{opt.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
             <FlatList data={filteredRides} keyExtractor={(r) => r.id} contentContainerStyle={{ paddingBottom: 30 }} ListEmptyComponent={<Text style={styles.emptyText}>{t.noRides}</Text>} renderItem={({ item: q }) => {
               const attendees = q.attendees ?? [];
               const pending = q.pendingRequests ?? [];
@@ -1584,7 +1822,7 @@ export default function ModulSocialRoadCrew({
                     {isOrg && <TouchableOpacity style={{ marginLeft: 10, padding: 8 }} onPress={() => setMeetupDeleteTarget(q)}><Ionicons name="trash-outline" size={18} color="#FF3B30" /></TouchableOpacity>}
                   </View>
                   <Text style={styles.cardSub}>📍 {q.llocSortida} · {q.dataSortida ? `📅 ${q.dataSortida} · ` : ""}🕒 {q.hora}</Text>
-                  {!!q.descripcio && <Text style={[styles.cardBody, { marginTop: 6 }]}>{q.descripcio}</Text>}
+                  {!!q.descripcio && <Text style={[styles.cardBody, { marginTop: 6 }]}>{renderChatTextWithLinks(q.descripcio)}</Text>}
                   <Text style={[styles.cardSub, { marginTop: 4 }]}>{t.organizer}: {q.organizerName} · 👥 {attendees.length}/{limit}</Text>
                   {isOrg && pending.map((req) => (
                     <View key={req.uid} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6, backgroundColor: "#0B0D10", padding: 8, borderRadius: 8 }}>
@@ -1612,6 +1850,20 @@ export default function ModulSocialRoadCrew({
               <Ionicons name="people-circle-outline" size={20} color="#00E676" />
               <Text style={styles.primaryBtnText}>{contactsLoading ? '...' : (idioma === 'es' ? 'BUSCAR AMIGOS EN MIS CONTACTOS' : 'CERCAR AMICS ALS MEUS CONTACTES')}</Text>
             </TouchableOpacity>
+            <View style={[styles.chatRow, { marginBottom: 10, justifyContent: 'space-between' }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardAuthor}>{myProfilePrivate ? (idioma === 'es' ? '🔒 Perfil Privado' : '🔒 Perfil Privat') : (idioma === 'es' ? '🌐 Perfil Público' : '🌐 Perfil Públic')}</Text>
+                <Text style={styles.cardSub}>{myProfilePrivate ? (idioma === 'es' ? 'Apruebas cada seguidor' : 'Aproves cada seguidor') : (idioma === 'es' ? 'Abierto · Usa ⭐ para íntimos' : 'Obert · Fes servir ⭐ per a íntims')}</Text>
+              </View>
+              <Switch value={myProfilePrivate} onValueChange={(v) => { setMyProfilePrivate(v); void setProfilePrivacy(v); }} trackColor={{ false: '#252C3A', true: '#00C853' }} />
+            </View>
+            {friendRequests.map((req) => (
+              <View key={`req-${req.uid}`} style={[styles.chatRow, { borderColor: '#FFD600', borderWidth: 1 }]}>
+                <View style={{ flex: 1 }}><Text style={styles.cardAuthor}>🔒 {req.name || 'Rider'}</Text><Text style={styles.cardSub}>{req.vehicle || 'Rider'}</Text></View>
+                <TouchableOpacity style={styles.iconPill} onPress={() => void respondFriendRequest(req, true, { name: nomConductor, vehicle: nomVehicle })}><Ionicons name='checkmark' size={18} color='#00E676' /></TouchableOpacity>
+                <TouchableOpacity style={styles.iconPill} onPress={() => void respondFriendRequest(req, false)}><Ionicons name='close' size={18} color='#FF5252' /></TouchableOpacity>
+              </View>
+            ))}
             {!!friendFeedback && <Text style={{ color: '#FFD600', fontSize: 12, marginBottom: 10, textAlign: 'center' }}>{friendFeedback}</Text>}
             {contactsScanned && (
               <View style={{ marginBottom: 10 }}>
@@ -1654,7 +1906,45 @@ export default function ModulSocialRoadCrew({
 {filteredUsers.length === 0 ? <Text style={styles.emptyText}>{t.noRiders}</Text> : filteredUsers.map((pilot) => { const isFriend = friendIds.has(pilot.uid); return (<View key={pilot.uid} style={styles.chatRow}><RiderAvatar uri={pilot.photoURL} size={40} /><View style={{ flex: 1 }}><Text style={styles.cardAuthor}>{pilot.name}</Text><Text style={styles.cardSub}>{pilot.vehicle || 'Rider'} {pilot.friendCode ? `· #${pilot.friendCode}` : ''}</Text></View><TouchableOpacity style={styles.iconPill} onPress={() => obrirXatAmbPilot(pilot)}><Ionicons name='chatbubble-outline' size={18} color='#00E676' /></TouchableOpacity><TouchableOpacity style={[styles.iconPill, isFriend && { borderColor: '#00E676', borderWidth: 1 }]} onPress={() => handleToggleFriend(pilot)}><Ionicons name={isFriend ? 'checkmark' : 'person-add-outline'} size={20} color={isFriend ? '#00E676' : '#FFF'} /></TouchableOpacity></View>); })}
 </ScrollView>)}
 </View>
-<Modal animationType='slide' visible={modalPostVisible} onRequestClose={() => setModalPostVisible(false)}>{mostrarTempsCircuit ? (<View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => setMostrarTempsCircuit(false)}><Ionicons name='arrow-back' size={26} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.selectLap}</Text><View style={{ width: 26 }} /></View><FlatList data={availableCircuitLaps} keyExtractor={(lap) => lap.id} ListEmptyComponent={<Text style={styles.emptyText}>{t.noLapTimes}</Text>} renderItem={({ item: lap }) => (<TouchableOpacity style={styles.chatRow} onPress={() => { setCircuitLapAdjuntat(lap); setMostrarTempsCircuit(false); }}><Text style={[styles.cardAuthor, { flex: 1 }]}>{lap.circuitName}</Text><Text style={styles.circuitLapSummaryTime}>{formatCircuitLapTime(lap.timeMs)}</Text></TouchableOpacity>)} /></View>) : mostrarCircuits ? (<View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => setMostrarCircuits(false)}><Ionicons name='arrow-back' size={26} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.selectCircuit}</Text><View style={{ width: 26 }} /></View><FlatList data={officialCircuits} keyExtractor={(c) => c.name} ListEmptyComponent={<Text style={styles.emptyText}>{t.noCircuits}</Text>} renderItem={({ item: c }) => (<TouchableOpacity style={styles.chatRow} onPress={() => { setCircuitAdjuntat(c); setMostrarCircuits(false); }}><Text style={styles.cardAuthor}>{c.name}</Text></TouchableOpacity>)} /></View>) : (<ScrollView style={styles.modalScreen} keyboardShouldPersistTaps='handled'><View style={styles.modalHeader}><TouchableOpacity onPress={() => setModalPostVisible(false)}><Ionicons name='close' size={28} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.createTitle}</Text><View style={{ width: 28 }} /></View><TextInput style={[styles.searchInput, { minHeight: 110, textAlignVertical: 'top' }]} placeholder={t.placeholder} placeholderTextColor='#666' value={nouPostText} onChangeText={setNouPostText} multiline maxLength={MAX_POST_LENGTH} /><Text style={styles.charCount}>{MAX_POST_LENGTH - nouPostText.length} {t.remaining}</Text>{multimediaAdjuntat && (<View style={{ marginBottom: 14 }}><WallMedia media={multimediaAdjuntat} labels={t} preview /><TouchableOpacity style={styles.removeBtn} onPress={() => setMultimediaAdjuntat(null)}><Ionicons name='close-circle' size={26} color='#FF3B30' /></TouchableOpacity></View>)}<View style={[styles.actionsRow, { borderTopWidth: 0, marginBottom: 10 }]}><TouchableOpacity style={styles.secondaryBtn} onPress={() => seleccionarMultimedia('library')}><Ionicons name='images-outline' size={20} color='#00E676' /><Text style={styles.secondaryBtnText}>{t.addMedia}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryBtn} onPress={() => seleccionarMultimedia('camera')}><Ionicons name='camera-outline' size={20} color='#00E676' /><Text style={styles.secondaryBtnText}>{t.camera}</Text></TouchableOpacity></View><TouchableOpacity style={styles.secondaryBtn} onPress={() => setMostrarCircuits(true)}><Ionicons name='flag-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{circuitAdjuntat ? `${t.selectedCircuit}: ${circuitAdjuntat.name}` : t.attachCircuit}</Text></TouchableOpacity><TouchableOpacity style={[styles.secondaryBtn, { marginTop: 10 }]} onPress={() => setMostrarTempsCircuit(true)}><Ionicons name='timer-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{circuitLapAdjuntat ? `${t.sharedLap}: ${circuitLapAdjuntat.circuitName}` : t.attachLap}</Text></TouchableOpacity><TouchableOpacity style={[styles.primaryBtn, { marginTop: 20 }]} disabled={wallSaving} onPress={handleCrearPublicacio}><Text style={styles.primaryBtnText}>{t.publish}</Text></TouchableOpacity></ScrollView>)}</Modal>{postMenuId !== null && (
+      <Modal visible={selectedPilotCard !== null} transparent animationType="fade" onRequestClose={() => setSelectedPilotCard(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.78)', justifyContent: 'center', padding: 20 }}>
+          {selectedPilotCard && (
+            <View style={{ backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#00E676', borderRadius: 18, padding: 18, gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <RiderAvatar uri={selectedPilotCard.photoURL} size={48} />
+                <View style={{ flex: 1 }}><Text style={{ color: '#FFF', fontSize: 17, fontWeight: '900' }}>{selectedPilotCard.name}</Text><Text style={{ color: '#8A94A6', fontSize: 12 }}>{selectedPilotCard.vehicle || 'Rider'}</Text></View>
+                <TouchableOpacity onPress={() => setSelectedPilotCard(null)}><Ionicons name="close" size={24} color="#FFF" /></TouchableOpacity>
+              </View>
+              <TouchableOpacity style={styles.primaryBtn} onPress={() => { void handleToggleFriend(selectedPilotCard); setSelectedPilotCard(null); }}>
+                <Text style={styles.primaryBtnText}>{friendIds.has(selectedPilotCard.uid) ? (idioma === 'es' ? '✓ Amigo (Dejar de seguir)' : '✓ Amic (Deixar de seguir)') : (idioma === 'es' ? '➕ Seguir / Solicitar' : '➕ Seguir / Sol·licitar')}</Text>
+              </TouchableOpacity>
+              {!myProfilePrivate && friendIds.has(selectedPilotCard.uid) && (
+                <TouchableOpacity style={[styles.secondaryBtn, { justifyContent: 'center', borderColor: '#FFD600' }]} onPress={() => void toggleCloseFriend(selectedPilotCard.uid, !closeFriendIds.has(selectedPilotCard.uid))}>
+                  <Ionicons name={closeFriendIds.has(selectedPilotCard.uid) ? 'star' : 'star-outline'} size={18} color="#FFD600" />
+                  <Text style={[styles.secondaryBtnText, { color: '#FFD600' }]}>{closeFriendIds.has(selectedPilotCard.uid) ? (idioma === 'es' ? 'Quitar Amigo íntimo' : 'Treure Amic proper') : (idioma === 'es' ? 'Añadir Amigo íntimo ⭐' : 'Afegir Amic proper ⭐')}</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity style={[styles.secondaryBtn, { justifyContent: 'center' }]} onPress={() => { const p = selectedPilotCard; setSelectedPilotCard(null); void obrirXatAmbPilot(p); }}>
+                <Ionicons name="chatbubble-outline" size={18} color="#00E676" /><Text style={styles.secondaryBtnText}>{idioma === 'es' ? 'Mensaje privado' : 'Missatge privat'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.secondaryBtn, { justifyContent: 'center', borderColor: '#FF5252' }]} onPress={() => { const p = selectedPilotCard; setSelectedPilotCard(null); void blockOnlineUser(p); }}>
+                <Ionicons name="ban-outline" size={18} color="#FF5252" /><Text style={[styles.secondaryBtnText, { color: '#FF5252' }]}>{idioma === 'es' ? 'Bloquear usuario' : 'Bloquejar usuari'}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </Modal>
+<Modal animationType='slide' visible={modalPostVisible} onRequestClose={() => setModalPostVisible(false)}>{mostrarTempsCircuit ? (<View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => setMostrarTempsCircuit(false)}><Ionicons name='arrow-back' size={26} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.selectLap}</Text><View style={{ width: 26 }} /></View><FlatList data={availableCircuitLaps} keyExtractor={(lap) => lap.id} ListEmptyComponent={<Text style={styles.emptyText}>{t.noLapTimes}</Text>} renderItem={({ item: lap }) => (<TouchableOpacity style={styles.chatRow} onPress={() => { setCircuitLapAdjuntat(lap); setMostrarTempsCircuit(false); }}><Text style={[styles.cardAuthor, { flex: 1 }]}>{lap.circuitName}</Text><Text style={styles.circuitLapSummaryTime}>{formatCircuitLapTime(lap.timeMs)}</Text></TouchableOpacity>)} /></View>) : mostrarCircuits ? (<View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => setMostrarCircuits(false)}><Ionicons name='arrow-back' size={26} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.selectCircuit}</Text><View style={{ width: 26 }} /></View><FlatList data={officialCircuits} keyExtractor={(c) => c.name} ListEmptyComponent={<Text style={styles.emptyText}>{t.noCircuits}</Text>} renderItem={({ item: c }) => (<TouchableOpacity style={styles.chatRow} onPress={() => { setCircuitAdjuntat(c); setMostrarCircuits(false); }}><Text style={styles.cardAuthor}>{c.name}</Text></TouchableOpacity>)} /></View>) : (<ScrollView style={styles.modalScreen} keyboardShouldPersistTaps='handled'><View style={styles.modalHeader}><TouchableOpacity onPress={() => setModalPostVisible(false)}><Ionicons name='close' size={28} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.createTitle}</Text><View style={{ width: 28 }} /></View><TextInput style={[styles.searchInput, { minHeight: 110, textAlignVertical: 'top' }]} placeholder={t.placeholder} placeholderTextColor='#666' value={nouPostText} onChangeText={setNouPostText} multiline maxLength={MAX_POST_LENGTH} /><Text style={styles.charCount}>{MAX_POST_LENGTH - nouPostText.length} {t.remaining}</Text>{multimediaAdjuntat && (<View style={{ marginBottom: 14 }}><WallMedia media={multimediaAdjuntat} labels={t} preview /><TouchableOpacity style={styles.removeBtn} onPress={() => setMultimediaAdjuntat(null)}><Ionicons name='close-circle' size={26} color='#FF3B30' /></TouchableOpacity></View>)}<View style={[styles.actionsRow, { borderTopWidth: 0, marginBottom: 10 }]}><TouchableOpacity style={styles.secondaryBtn} onPress={() => seleccionarMultimedia('library')}><Ionicons name='images-outline' size={20} color='#00E676' /><Text style={styles.secondaryBtnText}>{t.addMedia}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryBtn} onPress={() => seleccionarMultimedia('camera')}><Ionicons name='camera-outline' size={20} color='#00E676' /><Text style={styles.secondaryBtnText}>{t.camera}</Text></TouchableOpacity></View><TouchableOpacity style={styles.secondaryBtn} onPress={() => setMostrarCircuits(true)}><Ionicons name='flag-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{circuitAdjuntat ? `${t.selectedCircuit}: ${circuitAdjuntat.name}` : t.attachCircuit}</Text></TouchableOpacity><TouchableOpacity style={[styles.secondaryBtn, { marginTop: 10 }]} onPress={() => setMostrarTempsCircuit(true)}><Ionicons name='timer-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{circuitLapAdjuntat ? `${t.sharedLap}: ${circuitLapAdjuntat.circuitName}` : t.attachLap}</Text></TouchableOpacity><View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+  <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, justifyContent: 'center', borderColor: postVisibility === 'public' ? '#00E676' : '#252C3A' }]} onPress={() => setPostVisibility('public')}>
+    <Ionicons name='globe-outline' size={18} color={postVisibility === 'public' ? '#00E676' : '#8A94A6'} />
+    <Text style={[styles.secondaryBtnText, { color: postVisibility === 'public' ? '#00E676' : '#8A94A6' }]}>{idioma === 'es' ? 'Público' : 'Públic'}</Text>
+  </TouchableOpacity>
+  <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, justifyContent: 'center', borderColor: postVisibility === 'friends' ? '#00E676' : '#252C3A' }]} onPress={() => setPostVisibility('friends')}>
+    <Ionicons name='people-outline' size={18} color={postVisibility === 'friends' ? '#00E676' : '#8A94A6'} />
+    <Text style={[styles.secondaryBtnText, { color: postVisibility === 'friends' ? '#00E676' : '#8A94A6' }]}>{idioma === 'es' ? 'Solo amigos' : 'Només amics'}</Text>
+  </TouchableOpacity>
+</View>
+<TouchableOpacity style={[styles.primaryBtn, { marginTop: 14 }]} disabled={wallSaving} onPress={handleCrearPublicacio}><Text style={styles.primaryBtnText}>{t.publish}</Text></TouchableOpacity></ScrollView>)}</Modal>{postMenuId !== null && (
         <View style={[styles.backdrop, { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, elevation: 9999 }]}>
           <TouchableOpacity style={{ flex: 1 }} onPress={() => setPostMenuId(null)} />
           <View style={styles.bottomSheet}>
@@ -1675,7 +1965,7 @@ export default function ModulSocialRoadCrew({
           </View>
         </View>
       )}<Modal animationType='slide' visible={postToForward !== null || pendingLapChatShare !== null} onRequestClose={() => { setPostToForward(null); setPendingLapChatShare(null); }}><View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => { setPostToForward(null); setPendingLapChatShare(null); }}><Ionicons name='close' size={28} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.chooseChat}</Text><View style={{ width: 28 }} /></View><FlatList data={chats} keyExtractor={(c) => c.id} ListEmptyComponent={<Text style={styles.emptyText}>{t.noChats}</Text>} renderItem={({ item: chat }) => (<TouchableOpacity style={styles.chatRow} onPress={async () => { if (postToForward) { await sendOnlineChatMessage(chat.id, '', nomConductor, { forwardedPost: { authorName: postToForward.authorName, text: postToForward.text } }); setPostToForward(null); } else if (pendingLapChatShare) { await sendOnlineChatMessage(chat.id, '', nomConductor, { circuitLap: pendingLapChatShare }); setPendingLapChatShare(null); } setActiveChat(chat); setPestanyaActiva('xats'); }}><Text style={styles.cardAuthor}>{chat.name}</Text></TouchableOpacity>)} /></View></Modal><Modal animationType='slide' visible={groupModalVisible} onRequestClose={() => setGroupModalVisible(false)}><View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => setGroupModalVisible(false)}><Ionicons name='close' size={28} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.newGroup}</Text><View style={{ width: 28 }} /></View><TextInput style={styles.searchInput} placeholder={t.groupPlaceholder} placeholderTextColor='#666' value={newGroupName} onChangeText={setNewGroupName} /><FlatList data={allUsers} keyExtractor={(u) => u.uid} ListEmptyComponent={<Text style={styles.emptyText}>{idioma === "es" ? "Aún no hay otros pilotos registrados. Puedes crear el grupo ahora y añadir miembros más tarde." : "Encara no hi ha altres pilots registrats. Pots crear el grup ara i afegir membres més tard."}</Text>} renderItem={({ item: u }) => { const selected = selectedMemberIds.includes(u.uid); return (<TouchableOpacity style={styles.chatRow} onPress={() => setSelectedMemberIds((prev) => (prev.includes(u.uid) ? prev.filter((id) => id !== u.uid) : [...prev, u.uid]))}><Ionicons name={selected ? 'checkmark-circle' : 'add-circle-outline'} size={24} color='#00E676' /><Text style={[styles.cardAuthor, { flex: 1 }]}>{u.name}</Text></TouchableOpacity>); }} /><TouchableOpacity style={styles.primaryBtn} onPress={handleCrearGrupXat}><Text style={styles.primaryBtnText}>{t.createGroup}</Text></TouchableOpacity></View></Modal><Modal animationType="slide" visible={rideModalVisible} onRequestClose={() => setRideModalVisible(false)}>
-        <ScrollView style={styles.modalScreen} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView style={[styles.modalScreen, { paddingHorizontal: 14, paddingTop: 14 }]} contentContainerStyle={{ paddingBottom: 90 }} keyboardShouldPersistTaps="handled">
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={() => setRideModalVisible(false)}><Ionicons name="close" size={28} color="#FFF" /></TouchableOpacity>
             <Text style={styles.modalTitle}>{t.organizeRide}</Text>
@@ -1684,8 +1974,30 @@ export default function ModulSocialRoadCrew({
           <TextInput style={styles.searchInput} placeholder={t.zonePlaceholder} placeholderTextColor="#666" value={zona} onChangeText={setZona} />
           <TextInput style={styles.searchInput} placeholder={t.meetingPlaceholder} placeholderTextColor="#666" value={llocSortida} onChangeText={setLlocSortida} />
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <TextInput style={[styles.searchInput, { flex: 1 }]} placeholder={idioma === "es" ? "Fecha (ej. Dom 14)" : "Data (ex. Dg 14)"} placeholderTextColor="#666" value={dataSortida} onChangeText={setDataSortida} />
-            <TextInput style={[styles.searchInput, { flex: 1 }]} placeholder={t.timePlaceholder} placeholderTextColor="#666" value={hora} onChangeText={setHora} />
+            <TextInput
+              style={[styles.searchInput, { flex: 1 }]}
+              keyboardType="number-pad"
+              maxLength={10}
+              placeholder="DD/MM/AAAA"
+              placeholderTextColor="#666"
+              value={dataSortida}
+              onChangeText={(txt) => {
+                const d = txt.replace(/\D/g, "").slice(0, 8);
+                setDataSortida(d.length > 4 ? `${d.slice(0,2)}/${d.slice(2,4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0,2)}/${d.slice(2)}` : d);
+              }}
+            />
+            <TextInput
+              style={[styles.searchInput, { flex: 1 }]}
+              keyboardType="number-pad"
+              maxLength={5}
+              placeholder="HH:MM (ex. 09:30)"
+              placeholderTextColor="#666"
+              value={hora}
+              onChangeText={(txt) => {
+                const d = txt.replace(/\D/g, "").slice(0, 4);
+                setHora(d.length > 2 ? `${d.slice(0,2)}:${d.slice(2)}` : d);
+              }}
+            />
           </View>
           <TextInput style={[styles.searchInput, { minHeight: 65, textAlignVertical: "top" }]} multiline placeholder={idioma === "es" ? "Descripción, ritmo..." : "Descripció, ritme..."} placeholderTextColor="#666" value={descripcioSortida} onChangeText={setDescripcioSortida} />
           <View style={[styles.actionsRow, { borderTopWidth: 0 }]}>
@@ -1703,16 +2015,33 @@ export default function ModulSocialRoadCrew({
               </TouchableOpacity>
             ))}
           </View>
+          <TouchableOpacity
+            style={[styles.secondaryBtn, { borderColor: meetupPosterMedia ? "#00E676" : "#252C3A", marginBottom: 8 }]}
+            onPress={async () => {
+              const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+              const asset = res.assets?.[0];
+              if (!res.canceled && asset?.uri) setMeetupPosterMedia({ uri: asset.uri, type: "image", mimeType: asset.mimeType || "image/jpeg" });
+            }}
+          >
+            <Ionicons name="image-outline" size={18} color="#00E676" />
+            <Text style={styles.secondaryBtnText}>{meetupPosterMedia ? (idioma === "es" ? "Cartel adjuntado ✓" : "Cartell adjuntat ✓") : (idioma === "es" ? "Añadir cartel / póster" : "Afegir cartell / pòster")}</Text>
+          </TouchableOpacity>
+          {meetupPosterMedia?.uri && (
+            <View style={{ marginBottom: 10, borderRadius: 12, overflow: "hidden" }}>
+              <Image source={{ uri: meetupPosterMedia.uri }} style={{ width: "100%", height: 180 }} resizeMode="cover" />
+              <TouchableOpacity style={styles.removeBtn} onPress={() => setMeetupPosterMedia(null)}><Ionicons name="close-circle" size={24} color="#FF3B30" /></TouchableOpacity>
+            </View>
+          )}
           <TouchableOpacity style={[styles.secondaryBtn, { borderColor: meetupRouteData ? "#00E676" : "#252C3A", marginBottom: 8 }]} onPress={() => setPickingRideRoute((v) => !v)}>
             <Ionicons name="map-outline" size={18} color="#00E676" />
-            <Text style={styles.secondaryBtnText}>{meetupRouteData ? meetupRouteData.name : (idioma === "es" ? "Adjuntar ruta de Mis rutas" : "Adjuntar ruta de Mis rutas")}</Text>
+            <Text style={styles.secondaryBtnText}>{meetupRouteData ? meetupRouteData.name : (idioma === "es" ? "Adjuntar ruta de Mis rutas" : "Adjuntar ruta de Les meves rutes")}</Text>
           </TouchableOpacity>
-          {pickingRideRoute && savedRoutes.map((r) => (
+          {pickingRideRoute && (savedRoutes.length === 0 ? <Text style={[styles.emptyText, { marginVertical: 6 }]}>{idioma === "es" ? "No tienes rutas guardadas todavía." : "Encara no tens rutes desades."}</Text> : savedRoutes.map((r) => (
             <TouchableOpacity key={r.id} style={styles.chatRow} onPress={() => { setMeetupRouteData({ name: r.name, coordinates: r.coordinates, distanceKm: r.summary?.distanceKm ?? 0, durationMin: r.summary?.durationMin ?? 0 }); setPickingRideRoute(false); }}>
               <Ionicons name="navigate" size={16} color="#00E676" />
               <Text style={[styles.cardAuthor, { flex: 1 }]}>{r.name}</Text>
             </TouchableOpacity>
-          ))}
+          )))}
           <View style={[styles.chatRow, { marginTop: 6 }]}>
             <Text style={[styles.cardAuthor, { flex: 1 }]}>{t.approval}</Text>
             <Switch value={requereixAprovacio} onValueChange={setRequereixAprovacio} trackColor={{ false: "#333", true: "#00E676" }} />
@@ -1842,16 +2171,16 @@ export default function ModulSocialRoadCrew({
 const styles = StyleSheet.create({
 contenidorSocial: { flex: 1, backgroundColor: "#0B0D10" },
 tabsWrapper: { flexDirection: "row", backgroundColor: "#151921", borderRadius: 12, padding: 4, marginHorizontal: 12, marginTop: 8, marginBottom: 12, borderWidth: 1, borderColor: "#252C3A", gap: 4 },
-tabItem: { flex: 1, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", borderRadius: 8, paddingHorizontal: 4, gap: 5 },
+tabItem: { flex: 1, height: 64, flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: 10, paddingHorizontal: 4, gap: 4 },
 tabItemActive: { backgroundColor: "#1E2631", borderWidth: 1, borderColor: "#00E676" },
-tabText: { flexShrink: 1, color: "#8A94A6", fontSize: 12, fontWeight: "600" },
+tabText: { flexShrink: 1, color: "#B0BEC5", fontSize: 13, fontWeight: "700" },
 tabTextActive: { color: "#FFFFFF", fontWeight: "700" },
 primaryBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", backgroundColor: "#151921", borderWidth: 1.5, borderColor: "#00E676", borderRadius: 12, minHeight: 46, paddingHorizontal: 14, marginBottom: 12, gap: 8 },
 primaryBtnText: { color: "#FFFFFF", fontSize: 13, fontWeight: "bold", letterSpacing: 0.4 },
 secondaryBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", backgroundColor: "#151921", borderRadius: 10, minHeight: 44, paddingHorizontal: 10, borderWidth: 1, borderColor: "#252C3A", gap: 6 },
 secondaryBtnText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
 searchInput: { backgroundColor: "#151921", color: "#FFFFFF", borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 12, fontSize: 15, borderWidth: 1, borderColor: "#252C3A" },
-card: { backgroundColor: "#151921", padding: 14, borderRadius: 12, marginBottom: 12, borderWidth: 1, borderColor: "#252C3A" },
+card: { backgroundColor: "#0B0D10", paddingTop: 10, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: "#2D3748", marginBottom: 6 },
 cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
 cardAuthor: { color: "#FFFFFF", fontWeight: "bold", fontSize: 15 },
 cardSub: { color: "#8A94A6", fontSize: 12, marginTop: 2 },
@@ -1860,7 +2189,7 @@ rideTitle: { color: "#FFFFFF", fontSize: 17, fontWeight: "bold", marginBottom: 6
 tagRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
 tagText: { color: "#00E676", fontSize: 12, fontWeight: "bold" },
 actionsRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: "#252C3A" },
-actionPill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#1E2430", paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16 },
+actionPill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "transparent", paddingVertical: 6, paddingHorizontal: 8, borderRadius: 12 },
 actionPillText: { color: "#FFFFFF", fontSize: 12, fontWeight: "600" },
 commentsBox: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#252C3A" },
 commentItem: { backgroundColor: "#0B0D10", borderRadius: 8, padding: 8, marginBottom: 6 },
@@ -1895,7 +2224,7 @@ circuitLapSummaryMeta: { color: "#8A94A6", fontSize: 11, marginTop: 2 },
 circuitLapSummaryTime: { color: "#00E676", fontSize: 15, fontWeight: "bold" },
 wallMedia: { width: "100%", backgroundColor: "#0B0D10", borderRadius: 8 },
 wallPreviewSize: { height: 180 },
-wallPostMedia: { height: 200, marginBottom: 8 },
+wallPostMedia: { height: 340, borderRadius: 0 },
 wallVideoButton: { alignItems: "center", justifyContent: "center", backgroundColor: "#0B0D10", borderRadius: 8, borderWidth: 1, borderColor: "#252C3A" },
 wallVideoButtonText: { color: "#8A94A6", marginTop: 4, fontSize: 13, fontWeight: "bold" },
 });

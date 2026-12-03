@@ -143,7 +143,7 @@ export default function RanquingsCircuitsComponent({
       <View style={styles.contenidor}>
         <TouchableOpacity style={styles.backBar} onPress={() => setOpenedCircuitId(null)}>
           <Ionicons name="arrow-back" size={20} color="#00E676" />
-          <Text style={styles.backBarText}>Tornar a la selecció de circuits</Text>
+          <Text style={styles.backBarText}>{t.circuitBackSelect}</Text>
         </TouchableOpacity>
 
         <View style={styles.circuitHeaderBox}>
@@ -151,7 +151,7 @@ export default function RanquingsCircuitsComponent({
           <Text style={styles.opcioLocalitzacio}>{openedCircuit.localitzacio}</Text>
           {!openedCircuit.isPrivate && (
             <Text style={{ color: '#FFD700', fontSize: 12, marginTop: 4 }}>
-              {reviewsCircuit.length > 0 ? `${'★'.repeat(Math.round(avgStars))} ${avgStars.toFixed(1)} (${reviewsCircuit.length} valoracions)` : 'Sense valoracions encara'}
+              {reviewsCircuit.length > 0 ? `${'★'.repeat(Math.round(avgStars))} ${avgStars.toFixed(1)} (${reviewsCircuit.length} {t.circuitRatingsCount})` : t.circuitNoRatings}
             </Text>
           )}
         </View>
@@ -160,12 +160,12 @@ export default function RanquingsCircuitsComponent({
           {Number.isFinite(openedCircuit.latitude) && Number.isFinite(openedCircuit.longitude) && (
             <TouchableOpacity style={styles.gpsBtn} onPress={() => onNavigateToCircuit?.({ name: openedCircuit.nom, latitude: openedCircuit.latitude, longitude: openedCircuit.longitude })}>
               <Ionicons name="navigate" size={16} color="#0B0D10" />
-              <Text style={styles.gpsBtnText}>Guiar al circuit</Text>
+              <Text style={styles.gpsBtnText}>{t.circuitNavTo}</Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity style={styles.raceBtn} onPress={() => onRunCircuitLapTimer?.(matchedLocalCircuit || openedCircuit)}>
             <Ionicons name="stopwatch" size={16} color="#00E676" />
-            <Text style={styles.raceBtnText}>Correr · LapTimer</Text>
+            <Text style={styles.raceBtnText}>{t.circuitRunLapTimer}</Text>
           </TouchableOpacity>
         </View>
 
@@ -177,21 +177,21 @@ export default function RanquingsCircuitsComponent({
               setOpenedCircuitId(null);
             }}
           >
-            <Text style={{ color: '#FF5252', fontSize: 12, fontWeight: 'bold' }}>🗑️ Esborrar circuit privat</Text>
+            <Text style={{ color: '#FF5252', fontSize: 12, fontWeight: 'bold' }}>🗑️ {t.circuitDeletePrivate}</Text>
           </TouchableOpacity>
         )}
 
         {openedCircuit.isCommunity && (
           <View style={styles.communityCard}>
             <Text style={{ color: openedCircuit.verified ? '#00E676' : '#FFB300', fontWeight: 'bold', fontSize: 12, marginBottom: 6 }}>
-              {openedCircuit.verified ? '✓ Circuit verificat per la comunitat' : `⏳ Pendent verificació (${openedCircuit.verifiedBy.length}/3)`}
+              {openedCircuit.verified ? '✓ ' + t.circuitVerifiedCommunity : `⏳ {t.circuitPendingVerify} (${openedCircuit.verifiedBy.length}/3)`}
             </Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity style={[styles.verifyBtn, jaVerif && { backgroundColor: '#00E676' }]} disabled={jaVerif} onPress={async () => { await verifyCommunityCircuit(openedCircuit.rawId); Alert.alert('RoadCrew', 'Circuit verificat.'); }}>
-                <Text style={{ color: jaVerif ? '#0B0D10' : '#00E676', fontSize: 11, fontWeight: 'bold' }}>{jaVerif ? '✓ Verificat' : '✓ Verificar real'}</Text>
+                <Text style={{ color: jaVerif ? '#0B0D10' : '#00E676', fontSize: 11, fontWeight: 'bold' }}>{jaVerif ? '✓ ' + t.circuitVerifiedShort : '✓ ' + t.circuitVerifyReal}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.reportBtn, jaRep && { opacity: 0.5 }]} disabled={jaRep} onPress={() => Alert.alert('Reportar fals', 'Amb 5 reportes s’esborrarà directament de la llista.', [{ text: 'Cancel·lar', style: 'cancel' }, { text: 'Reportar', style: 'destructive', onPress: () => reportFakeCommunityCircuit(openedCircuit.rawId) }])}>
-                <Text style={{ color: '#FF5252', fontSize: 11, fontWeight: 'bold' }}>{jaRep ? 'Reportat' : '⚠ Reportar fals'}</Text>
+              <TouchableOpacity style={[styles.reportBtn, jaRep && { opacity: 0.5 }]} disabled={jaRep} onPress={() => Alert.alert(t.circuitReportFake, t.circuitReportDesc, [{ text: 'Cancel·lar', style: 'cancel' }, { text: 'Reportar', style: 'destructive', onPress: () => reportFakeCommunityCircuit(openedCircuit.rawId) }])}>
+                <Text style={{ color: '#FF5252', fontSize: 11, fontWeight: 'bold' }}>{jaRep ? t.circuitReported : '⚠ ' + t.circuitReportFake}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -228,7 +228,7 @@ export default function RanquingsCircuitsComponent({
                 <Text style={{ color: '#A9B4C2', fontSize: 12, marginLeft: 6 }}>{starDraft}/5</Text>
               </View>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TextInput style={styles.reviewInput} placeholder="Comenta l'asfalt, revolts, seguretat..." placeholderTextColor="#666" value={commentDraft} onChangeText={setCommentDraft} />
+                <TextInput style={styles.reviewInput} placeholder={t.circuitCommentPlaceholder} placeholderTextColor="#666" value={commentDraft} onChangeText={setCommentDraft} />
                 <TouchableOpacity style={styles.sendReviewBtn} disabled={savingReview} onPress={async () => { setSavingReview(true); await addCircuitReview({ circuitKey: openedCircuit.id, rating: starDraft, comment: commentDraft, authorName: riderProfile?.name || 'Pilot' }).catch(() => {}); setCommentDraft(''); setSavingReview(false); }}>
                   <Ionicons name="send" size={16} color="#0B0D10" />
                 </TouchableOpacity>
@@ -253,15 +253,15 @@ export default function RanquingsCircuitsComponent({
     <View style={styles.contenidor}>
       <TouchableOpacity style={styles.botoSelector} onPress={() => setSelectorOpen((v) => !v)}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.etiqueta}>Selecció de circuits (Públics i Privats)</Text>
-          <Text style={styles.nomCircuit}>Tria un circuit per veure el Top 20, puntuar o rodar</Text>
+          <Text style={styles.etiqueta}>{t.circuitSelectTitle}</Text>
+          <Text style={styles.nomCircuit}>{t.circuitSelectSub}</Text>
         </View>
         <Ionicons name={selectorOpen ? 'chevron-up' : 'chevron-down'} size={24} color="#00E676" />
       </TouchableOpacity>
 
       {selectorOpen && (
         <View style={styles.desplegable}>
-          <Text style={styles.groupBadge}>🌐 CIRCUITS PÚBLICS (COMUNITAT I OFICIALS)</Text>
+          <Text style={styles.groupBadge}>🌐 {t.circuitPublicGroup}</Text>
           {grupsPublics.map((g) => (
             <View key={g.code}>
               <Text style={styles.countryHeader}>{g.flag} {g.label}</Text>
@@ -269,7 +269,7 @@ export default function RanquingsCircuitsComponent({
                 <TouchableOpacity key={c.id} style={styles.opcioCircuit} onPress={() => { setOpenedCircuitId(c.id); setSelectorOpen(false); }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Text style={[styles.opcioNom, { flex: 1 }]}>{c.nom}</Text>
-                    {c.isCommunity && <Text style={{ fontSize: 10, fontWeight: 'bold', color: c.verified ? '#00E676' : '#FFB300' }}>{c.verified ? '✓ Verificat' : `⏳ ${c.verifiedBy.length}/3`}</Text>}
+                    {c.isCommunity && <Text style={{ fontSize: 10, fontWeight: 'bold', color: c.verified ? '#00E676' : '#FFB300' }}>{c.verified ? '✓ ' + t.circuitVerifiedShort : `⏳ ${c.verifiedBy.length}/3`}</Text>}
                     <Ionicons name="chevron-forward" size={16} color="#00E676" style={{ marginLeft: 6 }} />
                   </View>
                   <Text style={styles.opcioLocalitzacio}>{c.localitzacio}</Text>
@@ -278,9 +278,9 @@ export default function RanquingsCircuitsComponent({
             </View>
           ))}
 
-          <Text style={[styles.groupBadge, { marginTop: 14 }]}>🔒 CIRCUITS PRIVATS ({circuitsPrivats.length})</Text>
+          <Text style={[styles.groupBadge, { marginTop: 14 }]}>🔒 {t.circuitPrivateGroup} ({circuitsPrivats.length})</Text>
           {circuitsPrivats.length === 0 ? (
-            <Text style={styles.txtBuit}>Cap circuit privat creat encara.</Text>
+            <Text style={styles.txtBuit}>{t.circuitNoPrivateYet}</Text>
           ) : circuitsPrivats.map((c) => (
             <View key={c.id} style={styles.savedRow}>
               <TouchableOpacity style={{ flex: 1 }} onPress={() => { setOpenedCircuitId(c.id); setSelectorOpen(false); }}>
@@ -295,13 +295,13 @@ export default function RanquingsCircuitsComponent({
         </View>
       )}
 
-      <Text style={styles.sectionHeader}>⏱️ Els meus millors temps per circuit</Text>
+      <Text style={styles.sectionHeader}>⏱️ {t.circuitMyBestTitle}</Text>
       {myBestByCircuit.length === 0 ? (
         <View style={styles.zonaBuida}><FontAwesome5 name="flag-checkered" size={26} color="#444" /><Text style={styles.txtBuit}>{t.noLapRecords}</Text></View>
       ) : myBestByCircuit.map((item) => (
         <TouchableOpacity key={`mybest-${item.id}`} style={styles.myBestRow} onPress={() => onSelectSavedCircuit?.(item.circuit)}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.opcioNom}>{item.flag} {item.name} <Text style={{ color: item.isPrivate ? '#888' : '#00E676', fontSize: 11 }}>{item.isPrivate ? '🔒 Privat' : '🌐 Públic'}</Text></Text>
+            <Text style={styles.opcioNom}>{item.flag} {item.name} <Text style={{ color: item.isPrivate ? '#888' : '#00E676', fontSize: 11 }}>{item.isPrivate ? '🔒 ' + t.circuitPrivateBadge : '🌐 ' + t.circuitPublicBadge}</Text></Text>
             <Text style={styles.opcioLocalitzacio}>{item.lapsCount} voltes registrades</Text>
           </View>
           <Text style={{ color: '#00E676', fontWeight: 'bold', fontFamily: 'monospace', fontSize: 15 }}>{fmtLap(item.bestMs)}</Text>

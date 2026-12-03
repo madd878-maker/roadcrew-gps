@@ -6,7 +6,7 @@ export default function SplashScreen({ children }) {
   const [mostrarSplash, setMostrarSplash] = useState(true);
 
   useEffect(() => {
-    const timer = setTimeout(() => setMostrarSplash(false), 2000);
+    const timer = setTimeout(() => setMostrarSplash(false), 3000);
     return () => clearTimeout(timer);
   }, []);
 

@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Speech from 'expo-speech';
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Animated, AppState, Platform, ScrollView, Share, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -13,11 +15,11 @@ const translations = {
 };
 
 const compactTexts = {
-  ca: { title: 'INTERCOM DE RUTA', handsFree: 'MANS LLIURES', ptt: 'PTT', headset: '🎧 CASC', speaker: '🔊 ALTAVEU', btReady: '🎙️ BT CASC OK', noBt: '⚠️ SENSE BT', unknownBt: 'BT NO DISPONIBLE', sync: 'Resincronitzar Bluetooth', unavailable: 'La selecció i detecció Bluetooth només estan disponibles a Android durant una sala de veu.', audioOpen: 'Àudio obert', audioClosed: 'Àudio tancat', unknownAudio: 'Estat d’àudio desconegut' },
-  es: { title: 'INTERCOM DE RUTA', handsFree: 'MANOS LIBRES', ptt: 'PTT', headset: '🎧 CASCO', speaker: '🔊 ALTAVOZ', btReady: '🎙️ BT CASCO OK', noBt: '⚠️ SIN BT', unknownBt: 'BT NO DISPONIBLE', sync: 'Resincronizar Bluetooth', unavailable: 'La selección y detección Bluetooth solo están disponibles en Android durante una sala de voz.', audioOpen: 'Audio abierto', audioClosed: 'Audio cerrado', unknownAudio: 'Estado de audio desconocido' },
-  en: { title: 'ROUTE INTERCOM', handsFree: 'HANDS FREE', ptt: 'PTT', headset: '🎧 HEADSET', speaker: '🔊 SPEAKER', btReady: '🎙️ BT HEADSET OK', noBt: '⚠️ NO BT', unknownBt: 'BT UNAVAILABLE', sync: 'Resync Bluetooth', unavailable: 'Bluetooth detection and routing are available only on Android during a voice room.', audioOpen: 'Audio open', audioClosed: 'Audio closed', unknownAudio: 'Audio status unknown' },
-  fr: { title: 'INTERCOM DE ROUTE', handsFree: 'MAINS LIBRES', ptt: 'PTT', headset: '🎧 CASQUE', speaker: '🔊 HAUT-PARLEUR', btReady: '🎙️ CASQUE BT OK', noBt: '⚠️ SANS BT', unknownBt: 'BT INDISPONIBLE', sync: 'Resynchroniser Bluetooth', unavailable: 'La détection et la sélection Bluetooth sont disponibles uniquement sur Android dans une salle vocale.', audioOpen: 'Audio ouvert', audioClosed: 'Audio fermé', unknownAudio: 'État audio inconnu' },
-  de: { title: 'ROUTEN-INTERCOM', handsFree: 'FREISPRECHEN', ptt: 'PTT', headset: '🎧 HELM', speaker: '🔊 LAUTSPRECHER', btReady: '🎙️ BT HELM OK', noBt: '⚠️ KEIN BT', unknownBt: 'BT NICHT VERFÜGBAR', sync: 'Bluetooth neu synchronisieren', unavailable: 'Bluetooth-Erkennung und -Auswahl sind nur auf Android in einem Sprachraum verfügbar.', audioOpen: 'Audio offen', audioClosed: 'Audio geschlossen', unknownAudio: 'Audiostatus unbekannt' },
+  ca: { title: 'ÀUDIO I INTERCOM', handsFree: 'MANS LLIURES', ptt: 'PTT', headset: '🎧 CASC', speaker: '🔊 ALTAVEU', btReady: '🎙️ BT CASC OK', noBt: '⚠️ SENSE BT', unknownBt: 'BT NO DISPONIBLE', sync: 'Resincronitzar Bluetooth', unavailable: 'La selecció i detecció Bluetooth només estan disponibles a Android durant una sala de veu.', audioOpen: 'Àudio obert', audioClosed: 'Àudio tancat', unknownAudio: 'Estat d’àudio desconegut' },
+  es: { title: 'ÀUDIO I INTERCOM', handsFree: 'MANOS LIBRES', ptt: 'PTT', headset: '🎧 CASCO', speaker: '🔊 ALTAVOZ', btReady: '🎙️ BT CASCO OK', noBt: '⚠️ SIN BT', unknownBt: 'BT NO DISPONIBLE', sync: 'Resincronizar Bluetooth', unavailable: 'La selección y detección Bluetooth solo están disponibles en Android durante una sala de voz.', audioOpen: 'Audio abierto', audioClosed: 'Audio cerrado', unknownAudio: 'Estado de audio desconocido' },
+  en: { title: 'AUDIO & INTERCOM', handsFree: 'HANDS FREE', ptt: 'PTT', headset: '🎧 HEADSET', speaker: '🔊 SPEAKER', btReady: '🎙️ BT HEADSET OK', noBt: '⚠️ NO BT', unknownBt: 'BT UNAVAILABLE', sync: 'Resync Bluetooth', unavailable: 'Bluetooth detection and routing are available only on Android during a voice room.', audioOpen: 'Audio open', audioClosed: 'Audio closed', unknownAudio: 'Audio status unknown' },
+  fr: { title: 'AUDIO & INTERCOM', handsFree: 'MAINS LIBRES', ptt: 'PTT', headset: '🎧 CASQUE', speaker: '🔊 HAUT-PARLEUR', btReady: '🎙️ CASQUE BT OK', noBt: '⚠️ SANS BT', unknownBt: 'BT INDISPONIBLE', sync: 'Resynchroniser Bluetooth', unavailable: 'La détection et la sélection Bluetooth sont disponibles uniquement sur Android dans une salle vocale.', audioOpen: 'Audio ouvert', audioClosed: 'Audio fermé', unknownAudio: 'État audio inconnu' },
+  de: { title: 'AUDIO & INTERCOM', handsFree: 'FREISPRECHEN', ptt: 'PTT', headset: '🎧 HELM', speaker: '🔊 LAUTSPRECHER', btReady: '🎙️ BT HELM OK', noBt: '⚠️ KEIN BT', unknownBt: 'BT NICHT VERFÜGBAR', sync: 'Bluetooth neu synchronisieren', unavailable: 'Bluetooth-Erkennung und -Auswahl sind nur auf Android in einem Sprachraum verfügbar.', audioOpen: 'Audio offen', audioClosed: 'Audio geschlossen', unknownAudio: 'Audiostatus unbekannt' },
 };
 
 function PilotRow({ person, text, compact }) {
@@ -60,9 +62,48 @@ export default function IntercomScreen({ ref, language, driverName, onClose, onC
   const [routeBusy, setRouteBusy] = useState(false);
   const [showAudioSettings, setShowAudioSettings] = useState(false);
   const [crewVolume, setCrewVolume] = useState(80);
+  const [gpsVoiceVolume, setGpsVoiceVolume] = useState(1.0);
+  const [availableVoices, setAvailableVoices] = useState([]);
+  const [selectedVoiceId, setSelectedVoiceId] = useState('');
   const [windFilter, setWindFilter] = useState(true);
   const [autoReconnect, setAutoReconnect] = useState(true);
   const [voxSensitivity, setVoxSensitivity] = useState('medium'); // 'low' | 'medium' | 'high'
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const savedVol = await AsyncStorage.getItem('roadcrew_tts_volume');
+        if (savedVol !== null) setGpsVoiceVolume(Number(savedVol));
+        const savedVoice = await AsyncStorage.getItem('roadcrew_tts_voice');
+        if (savedVoice) setSelectedVoiceId(savedVoice);
+        const voices = await Speech.getAvailableVoicesAsync();
+        const langPrefix = String(language || 'ca').slice(0, 2).toLowerCase();
+        const matching = (voices || []).filter((v) => String(v.language || '').toLowerCase().startsWith(langPrefix));
+        setAvailableVoices((matching.length > 0 ? matching : (voices || [])).slice(0, 8));
+      } catch {}
+    })();
+  }, [language]);
+
+  const updateGpsVolume = async (val) => {
+    setGpsVoiceVolume(val);
+    try { await AsyncStorage.setItem('roadcrew_tts_volume', String(val)); } catch {}
+  };
+
+  const updateGpsVoice = async (voiceId) => {
+    setSelectedVoiceId(voiceId);
+    try { await AsyncStorage.setItem('roadcrew_tts_voice', voiceId); } catch {}
+  };
+
+  const testGpsVoice = () => {
+    Speech.stop();
+    const phrase = language === 'es' ? 'A 300 metros, rotonda, salida 2' : language === 'en' ? 'In 300 meters, roundabout, exit 2' : 'A 300 metres, rotonda, sortida 2';
+    Speech.speak(phrase, {
+      language,
+      volume: gpsVoiceVolume,
+      rate: 1.05,
+      ...(selectedVoiceId ? { voice: selectedVoiceId } : {}),
+    });
+  };
 
   const shareRoomInvite = async (roomCodeToShare) => {
     const isEs = language === 'es';
@@ -313,6 +354,35 @@ export default function IntercomScreen({ ref, language, driverName, onClose, onC
               <TouchableOpacity style={styles.stepBtn} onPress={() => setCrewVolume((v) => Math.min(100, v + 10))}><Text style={styles.buttonText}>+10</Text></TouchableOpacity>
             </View>
           </View>
+          <View style={styles.settingRow}>
+            <Text style={styles.pilotText}>{isEs ? 'Volumen indicaciones GPS' : 'Volum indicacions GPS'}: {Math.round(gpsVoiceVolume * 100)}%</Text>
+          </View>
+          <View style={[styles.row, { marginBottom: 10 }]}>
+            {[[0, isEs ? '🔇 Silencio' : '🔇 Silenci'], [0.5, '50%'], [0.75, '75%'], [1.0, '100%']].map(([v, lbl]) => (
+              <TouchableOpacity key={String(v)} style={[styles.mode, gpsVoiceVolume === v && styles.modeActive]} onPress={() => updateGpsVolume(v)}>
+                <Text style={[styles.buttonText, gpsVoiceVolume === v && { color: '#00E676' }]}>{lbl}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {availableVoices.length > 0 && (
+            <View style={{ marginBottom: 10 }}>
+              <Text style={[styles.subText, { marginBottom: 6 }]}>{isEs ? 'Voz de navegación:' : 'Veu de navegació:'}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                <TouchableOpacity style={[styles.mode, !selectedVoiceId && styles.modeActive]} onPress={() => updateGpsVoice('')}>
+                  <Text style={[styles.buttonText, !selectedVoiceId && { color: '#00E676' }]}>{isEs ? 'Predeterminada' : 'Per defecte'}</Text>
+                </TouchableOpacity>
+                {availableVoices.map((v, i) => (
+                  <TouchableOpacity key={v.identifier} style={[styles.mode, selectedVoiceId === v.identifier && styles.modeActive]} onPress={() => updateGpsVoice(v.identifier)}>
+                    <Text style={[styles.buttonText, selectedVoiceId === v.identifier && { color: '#00E676' }]}>{`${isEs ? 'Voz' : 'Veu'} ${i + 1}`}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          )}
+          <TouchableOpacity style={[styles.mode, { flexDirection: 'row', gap: 8, marginBottom: 10, borderColor: '#FF6600' }]} onPress={testGpsVoice}>
+            <Ionicons name="volume-high" size={18} color="#FF6600" />
+            <Text style={[styles.buttonText, { color: '#FF6600' }]}>{isEs ? 'Probar voz GPS' : 'Provar veu GPS'}</Text>
+          </TouchableOpacity>
           <View style={styles.settingRow}>
             <Text style={[styles.pilotText, { flex: 1 }]}>{isEs ? 'Filtro de viento en moto' : 'Filtre de vent en moto'}</Text>
             <Switch value={windFilter} onValueChange={setWindFilter} trackColor={{ false: '#252C3A', true: '#00C853' }} />

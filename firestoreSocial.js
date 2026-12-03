@@ -37,7 +37,7 @@ export async function subscribeCollection(path, onData, onError) {
   }, onError);
 }
 
-export async function createWallPost({ text, authorName, vehicleName, circuitLap, circuitOficial, multimedia, multimediaList, sharedRoute, participants }) {
+export async function createWallPost({ text, authorName, vehicleName, circuitLap, circuitOficial, multimedia, multimediaList, sharedRoute, participants, meetupId, visibility = 'public' }) {
   const user = await ensureFirebaseUser();
   const message = text.trim();
   const mediaItems = Array.isArray(multimediaList) && multimediaList.length > 0 ? multimediaList : (multimedia ? [multimedia] : []);
@@ -65,6 +65,7 @@ export async function createWallPost({ text, authorName, vehicleName, circuitLap
     const remoteMedia = remoteMediaList.at(0) || null;
     return await addDoc(collection(db, 'wall_posts'), {
       authorId: user.uid, authorName, vehicleName, text: message,
+      ...(meetupId ? { meetupId } : {}),
       circuitLap: circuitLap ? Object.fromEntries(Object.entries(circuitLap).filter(([, value]) => value !== undefined)) : null,
       circuitOficial: circuitOficial || null, multimedia: remoteMedia,
       multimediaList: remoteMediaList.length > 0 ? remoteMediaList : null,
@@ -169,11 +170,76 @@ export async function syncUserProfile({ name, vehicle, phone }) {
   return { uid: user.uid, name: cleanName, vehicle: cleanVehicle, friendCode, phoneDigits: payload.phoneDigits };
 }
 
+export async function setProfilePrivacy(isPrivate) {
+  const user = await ensureFirebaseUser();
+  await setDoc(doc(database(), 'users', user.uid), {
+    isPrivate: Boolean(isPrivate),
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function toggleCloseFriend(friendUid, isClose) {
+  const user = await ensureFirebaseUser();
+  if (!friendUid || friendUid === user.uid) return;
+  await setDoc(doc(database(), 'users', user.uid, 'close_friends', friendUid), {
+    uid: friendUid,
+    active: Boolean(isClose),
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function blockOnlineUser(targetUser) {
+  const user = await ensureFirebaseUser();
+  if (!targetUser?.uid || targetUser.uid === user.uid) return;
+  await Promise.all([
+    setDoc(doc(database(), 'users', user.uid, 'blocked_users', targetUser.uid), {
+      uid: targetUser.uid,
+      name: targetUser.name || 'Rider',
+      blockedAt: serverTimestamp(),
+    }),
+    deleteDoc(doc(database(), 'users', user.uid, 'friends', targetUser.uid)),
+    deleteDoc(doc(database(), 'users', targetUser.uid, 'friends', user.uid)),
+  ]);
+}
+
+export async function unblockOnlineUser(targetUid) {
+  const user = await ensureFirebaseUser();
+  if (!targetUid) return;
+  await deleteDoc(doc(database(), 'users', user.uid, 'blocked_users', targetUid));
+}
+
+export async function respondFriendRequest(fromUser, accept, myProfile = {}) {
+  const user = await ensureFirebaseUser();
+  if (!fromUser?.uid) return;
+  const reqRef = doc(database(), 'users', user.uid, 'friend_requests', fromUser.uid);
+  await deleteDoc(reqRef);
+  if (accept) {
+    await addOnlineFriend(fromUser, myProfile);
+  }
+}
+
 export async function addOnlineFriend(friendUser, myProfile = {}) {
   const user = await ensureFirebaseUser();
   if (!friendUser?.uid || friendUser.uid === user.uid) {
     throw new Error('No et pots afegir a tu mateix.');
   }
+  const targetSnap = await getDoc(doc(database(), 'users', friendUser.uid));
+  const targetIsPrivate = Boolean(targetSnap.exists() && targetSnap.data()?.isPrivate);
+  if (targetIsPrivate) {
+    await setDoc(doc(database(), 'users', friendUser.uid, 'friend_requests', user.uid), {
+      uid: user.uid,
+      name: myProfile.name || 'Rider',
+      vehicle: myProfile.vehicle || '',
+      createdAt: serverTimestamp(),
+    });
+    void enviarPushRemota([friendUser.uid], {
+      title: "🔒 Nova sol·licitud d'amistat",
+      body: `${myProfile.name || "Un pilot"} vol seguir-te a RoadCrew.`,
+      data: { type: "friend_request" },
+    });
+    return { requested: true };
+  }
+
   const myCode = user.uid.slice(0, 6).toUpperCase();
   const friendCode = friendUser.friendCode || friendUser.uid.slice(0, 6).toUpperCase();
   await Promise.all([
@@ -323,6 +389,14 @@ export async function ensureOnlineChat({ chatId, name, isGroup = false, memberId
   return targetRef.id;
 }
 
+export async function markOnlineChatRead(chatId) {
+  if (!chatId) return;
+  try {
+    const user = await ensureFirebaseUser();
+    await updateDoc(doc(database(), 'chats', String(chatId)), { [`readBy.${user.uid}`]: serverTimestamp() });
+  } catch {}
+}
+
 export async function sendOnlineChatMessage(chatId, text, senderName, extra = {}) {
   const user = await ensureFirebaseUser();
   const cleanText = (text || '').trim();
@@ -415,6 +489,53 @@ export async function leaveOnlineChat(chatId) {
     updates.adminId = remainingOrder[0] || remainingMembers[0] || null;
   }
   await updateDoc(chatRef, updates);
+}
+
+export async function clearOnlineChatMessages(chatId) {
+  await ensureFirebaseUser();
+  const db = database();
+  const msgsSnap = await getDocs(collection(db, 'chats', chatId, 'messages'));
+  const batch = writeBatch(db);
+  msgsSnap.forEach((m) => batch.delete(m.ref));
+  batch.update(doc(db, 'chats', chatId), { lastMessage: '', updatedAt: serverTimestamp() });
+  await batch.commit();
+}
+
+export async function purgeExpiredChatMessages(chatId, maxAgeDays = 30) {
+  try {
+    await ensureFirebaseUser();
+    const db = database();
+    const cutoffMs = Date.now() - maxAgeDays * 86400000;
+    const msgsSnap = await getDocs(collection(db, 'chats', chatId, 'messages'));
+    const batch = writeBatch(db);
+    let count = 0;
+    msgsSnap.forEach((m) => {
+      const ms = m.data()?.createdAt?.toMillis?.() ?? 0;
+      if (ms > 0 && ms < cutoffMs) { batch.delete(m.ref); count += 1; }
+    });
+    if (count > 0) await batch.commit();
+  } catch {}
+}
+
+export async function purgeExpiredWallPosts(maxAgeDays = 30) {
+  try {
+    const user = await ensureFirebaseUser();
+    if (!user?.uid) return;
+    const db = database();
+    const cutoffMs = Date.now() - maxAgeDays * 86400000;
+    const snap = await getDocs(collection(db, 'wall_posts'));
+    const batch = writeBatch(db);
+    let count = 0;
+    snap.forEach((d) => {
+      const data = d.data();
+      const ms = data?.createdAt?.toMillis?.() ?? 0;
+      if (data?.authorId === user.uid && ms > 0 && ms < cutoffMs) {
+        batch.delete(d.ref);
+        count += 1;
+      }
+    });
+    if (count > 0) await batch.commit();
+  } catch {}
 }
 
 export async function deleteOnlineChat(chatId) {

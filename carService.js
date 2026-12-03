@@ -64,39 +64,22 @@ function createCarPlayAdapter() {
 function createAndroidAutoAdapter() {
   try {
     const AutoPlay = require('@iternio/react-native-auto-play');
+    const AndroidAutoRoot = require('./AndroidAutoRoot').default;
     const { MapTemplate, HybridAutoPlay } = AutoPlay;
     let mapTemplate = null;
 
     return {
       isSupported: true,
-      start: (getActions) => {
+      start: () => {
         if (!MapTemplate || !HybridAutoPlay) return () => {};
 
         const setupAuto = () => {
           try {
             mapTemplate = new MapTemplate({
-              mapButtons: [
-                {
-                  id: 'emergency',
-                  type: 'custom',
-                  image: { name: 'ic_emergency', type: 'glyph' },
-                  onPress: () => getActions().emergency?.(),
-                },
-                {
-                  id: 'fuel',
-                  type: 'custom',
-                  image: { name: 'ic_fuel', type: 'glyph' },
-                  onPress: () => getActions().fuel?.(),
-                },
-                {
-                  id: 'hazard',
-                  type: 'custom',
-                  image: { name: 'ic_hazard', type: 'glyph' },
-                  onPress: () => getActions().hazard?.(),
-                },
-              ],
+              component: AndroidAutoRoot,
+              onStopNavigation: () => {},
             });
-            HybridAutoPlay.setRootTemplate(mapTemplate);
+            mapTemplate.setRootTemplate?.();
           } catch (error) {
             console.warn('Android Auto: error iniciant plantilla de mapa.', error);
           }

@@ -53,16 +53,6 @@
         "googleMaps": {
           "apiKey": "AIzaSyCw5GjJ0ZCBlONvYuh2UfHdDY0BVDJFNYk"
         }
-      },
-      "splash": {
-        "image": "./assets/logo.png",
-        "resizeMode": "contain",
-        "backgroundColor": "#242424",
-        "dark": {
-          "image": "./assets/logo.png",
-          "resizeMode": "contain",
-          "backgroundColor": "#242424"
-        }
       }
     },
     "web": {
@@ -144,6 +134,15 @@
             "extraProguardRules": "-dontwarn org.webrtc.**\n-keep class org.webrtc.** { *; }\n-keep class androidx.work.** { *; }\n-keep class * extends androidx.work.Worker\n-keep class * extends androidx.work.ListenableWorker\n-keep class * extends androidx.room.RoomDatabase\n-keep @androidx.room.Entity class * { *; }\n-dontwarn androidx.room.**"
           }
         }
+      ],
+      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#242424",
+          "image": "./assets/logo.png",
+          "imageWidth": 200
+        }
       ]
     ],
     "extra": {
@@ -155,11 +154,6 @@
       }
     },
     "owner": "selrac982s-team",
-    "backgroundColor": "#242424",
-    "splash": {
-      "image": "./assets/logo.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#242424"
-    }
+    "backgroundColor": "#242424"
   }
 }

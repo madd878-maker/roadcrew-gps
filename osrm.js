@@ -1,7 +1,7 @@
 // The public demo server is for light testing only: set EXPO_PUBLIC_OSRM_URL to your own OSRM instance in production.
 const OSRM_BASE_URL = (process.env.EXPO_PUBLIC_OSRM_URL || 'https://' + 'router.project-osrm.org').replace(/\/+$/, '');
 const VALHALLA_BASE_URL = (process.env.EXPO_PUBLIC_VALHALLA_URL || 'https://' + 'valhalla1.openstreetmap.de').replace(/\/+$/, '');
-const OSRM_TIMEOUT_MS = 9000;
+const OSRM_TIMEOUT_MS = 14000;
 
 function decodePolyline6(encoded) {
   const coords = [];
@@ -52,14 +52,15 @@ function mapValhallaModifier(type) {
   return 'straight';
 }
 
-async function requestValhallaRoute(waypoints, { avoidHighways = false, modeCorbes = false, heading = null, signal } = {}) {
+async function requestValhallaRoute(waypoints, options = {}) {
+  const { avoidHighways = false, modeCorbes = false, heading = null, signal } = options;
   const locations = waypoints.map((pt, idx) => {
     const loc = {
       lat: pt.latitude,
       lon: pt.longitude,
       type: idx === 0 || idx === waypoints.length - 1 ? 'break' : 'through',
     };
-    if (idx === 0 && Number.isFinite(heading) && heading >= 0) {
+    if (options?.useHeading && idx === 0 && Number.isFinite(heading) && heading >= 0) {
       loc.heading = Math.round(heading);
       loc.heading_tolerance = 60;
     }
@@ -68,13 +69,18 @@ async function requestValhallaRoute(waypoints, { avoidHighways = false, modeCorb
 
   const body = {
     locations,
-    costing: 'motorcycle',
-    costing_options: {
+    costing: modeCorbes ? 'motorcycle' : 'auto',
+    costing_options: modeCorbes ? {
       motorcycle: {
-        use_highways: avoidHighways ? 0 : 0.8,
-        use_tolls: avoidHighways ? 0.1 : 0.8,
+        use_highways: avoidHighways ? 0 : 0.6,
+        use_tolls: avoidHighways ? 0 : 0.6,
         use_trails: 0,
-        use_hills: modeCorbes ? 0.9 : 0.5,
+        use_hills: 0.95,
+      },
+    } : {
+      auto: {
+        use_highways: avoidHighways ? 0 : 1.0,
+        use_tolls: avoidHighways ? 0 : 1.0,
       },
     },
     directions_options: { units: 'kilometers', language: 'ca-ES' },
@@ -127,18 +133,19 @@ async function requestValhallaRoute(waypoints, { avoidHighways = false, modeCorb
   return { coordinates, steps, distanceMeters, durationSeconds };
 }
 
-async function requestRoute(waypoints, { avoidHighways = false, heading = null, signal } = {}) {
+async function requestRoute(waypoints, { avoidHighways = false, useHeading = false, heading = null, signal } = {}) {
   const path = waypoints.map(({ longitude, latitude }) => `${longitude},${latitude}`).join(';');
-  const params = new URLSearchParams({ overview: 'full', geometries: 'geojson', steps: 'true' });
+  const params = new URLSearchParams({ overview: 'full', geometries: 'geojson', steps: 'true', alternatives: 'true' });
   if (avoidHighways) params.set('exclude', 'motorway');
-  if (Number.isFinite(heading) && heading >= 0) {
-    params.set('bearings', ['' + Math.round(heading) + ',60', ...waypoints.slice(1).map(() => '')].join(';'));
+  if (useHeading && Number.isFinite(heading) && heading >= 0) {
+    params.set('bearings', ['' + Math.round(heading) + ',45', ...waypoints.slice(1).map(() => '')].join(';'));
   }
 
-  const response = await fetch(`${OSRM_BASE_URL}/route/v1/driving/${path}?${params}`, { signal });
+  const response = await fetch(`${OSRM_BASE_URL}/route/v1/driving/${path}?${params.toString()}`, { signal });
   if (!response.ok) throw new Error(`OSRM HTTP ${response.status}`);
   const data = await response.json();
-  const route = Array.isArray(data.routes) ? data.routes.at(0) : null;
+  const routes = Array.isArray(data.routes) ? data.routes : [];
+  const route = routes.length > 0 ? [...routes].sort((a, b) => (a.duration || Infinity) - (b.duration || Infinity))[0] : null;
   if (data.code !== 'Ok' || !route?.geometry?.coordinates?.length) {
     throw new Error(`OSRM ${data.code ?? 'sense ruta'}`);
   }
@@ -168,13 +175,11 @@ export async function fetchOsrmRoute(waypoints, options = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), OSRM_TIMEOUT_MS);
   try {
-    if (options.avoidHighways || options.modeCorbes) {
-      try {
-        return await requestValhallaRoute(waypoints, { ...options, signal: controller.signal });
-      } catch (valhallaErr) {
-        if (controller.signal.aborted) throw valhallaErr;
-        console.warn('Valhalla fallback a OSRM:', valhallaErr);
-      }
+    try {
+      return await requestValhallaRoute(waypoints, { ...options, signal: controller.signal });
+    } catch (valhallaErr) {
+      if (controller.signal.aborted) throw valhallaErr;
+      console.warn('Valhalla fallback a OSRM:', valhallaErr);
     }
     try {
       return await requestRoute(waypoints, { ...options, signal: controller.signal });
