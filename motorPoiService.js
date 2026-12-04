@@ -138,7 +138,7 @@ export async function autoSyncUpcomingMotorEventsIfNeeded(onInstantItems) {
         .map((ev) => ({
           id: `gh-${ev.id}`,
           title: ev.title,
-          vehicleType: "Motos",
+          vehicleType: ev.vehicleType || "Motos",
           organizer: ev.category || "Oficial",
           dateStr: ev.startDate || today,
           locationName: `${ev.city} (${ev.country})`,

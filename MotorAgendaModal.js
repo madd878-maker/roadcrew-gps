@@ -72,7 +72,13 @@ export default function MotorAgendaModal({ visible, onClose, languageCode, motor
       <View style={{ flex: 1, backgroundColor: '#0B0D10', paddingTop: 46, paddingHorizontal: 16, paddingBottom: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '900' }}>📅 Agenda del Motor</Text>
-          <TouchableOpacity onPress={onClose}><Ionicons name="close" size={28} color="#00E676" /></TouchableOpacity>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <TouchableOpacity onPress={() => { setActiveTab("events"); setCreating((v) => !v); }} style={{ backgroundColor: "#FF6600", paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Ionicons name="add-circle" size={16} color="#FFF" />
+              <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 12 }}>{isEs ? "Añadir" : "Afegir"}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={onClose}><Ionicons name="close" size={28} color="#00E676" /></TouchableOpacity>
+          </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
           <TouchableOpacity style={{ flex: 1, backgroundColor: activeTab === 'trackday' ? '#00E676' : '#151921', borderRadius: 10, paddingVertical: 10, alignItems: 'center' }} onPress={() => setActiveTab('trackday')}>
@@ -81,7 +87,31 @@ export default function MotorAgendaModal({ visible, onClose, languageCode, motor
           <TouchableOpacity style={{ flex: 1, backgroundColor: activeTab === 'events' ? '#00E676' : '#151921', borderRadius: 10, paddingVertical: 10, alignItems: 'center' }} onPress={() => setActiveTab('events')}>
             <Text style={{ color: activeTab === 'events' ? '#0B0D10' : '#FFFFFF', fontWeight: '900', fontSize: 12 }}>{isEs ? '🏍️ Eventos' : '🏍️ Events'}</Text>
           </TouchableOpacity>
+          <TouchableOpacity style={{ flex: 1, backgroundColor: activeTab === 'portals' ? '#00E676' : '#151921', borderRadius: 10, paddingVertical: 10, alignItems: 'center' }} onPress={() => setActiveTab('portals')}>
+            <Text style={{ color: activeTab === 'portals' ? '#0B0D10' : '#FFFFFF', fontWeight: '900', fontSize: 12 }}>{isEs ? '🌐 Portales' : '🌐 Portals'}</Text>
+          </TouchableOpacity>
         </View>
+        {activeTab === 'portals' && (
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 10, paddingBottom: 30 }}>
+            {[
+              { name: "TuMotoWeb · Concentracions i Matinals", tag: "🏍️ Motos · Espanya", url: "https://tumotoweb.com" },
+              { name: "TodoCircuito · Calendari Tandes i Cursos", tag: "🏁 Trackdays Moto", url: "https://todocircuito.com" },
+              { name: "8000vueltas · Calendari Trackdays Cotxe", tag: "🚗 Trackdays Cotxe", url: "https://8000vueltas.com" },
+              { name: "FIM Touring · Concentracions Internacionals", tag: "🌍 Europa Moto", url: "https://fim-moto.com" },
+              { name: "MotoGP & WorldSBK · Calendari Oficial", tag: "🏆 Mundial Moto", url: "https://motogp.com" },
+              { name: "RFEDA · Rallies i Circuits Espanya", tag: "🏎️ Automovilisme", url: "https://rfeda.es" },
+              { name: "Formula 1 · Calendari Oficial Mundial", tag: "🏁 Mundial F1", url: "https://formula1.com" },
+            ].map((p, i) => (
+              <TouchableOpacity key={i} onPress={() => Linking.openURL(p.url)} style={{ backgroundColor: "#151921", borderWidth: 1, borderColor: "#252C3A", borderRadius: 12, padding: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14 }}>{p.name}</Text>
+                  <Text style={{ color: "#00E676", fontSize: 12, marginTop: 4 }}>{p.tag}</Text>
+                </View>
+                <Ionicons name="open-outline" size={20} color="#FF6600" />
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
         <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#151921', borderWidth: 1, borderColor: '#252C3A', borderRadius: 10, paddingHorizontal: 10, marginBottom: 8 }}>
           <Ionicons name="search-outline" size={18} color="#8A94A6" />
           <TextInput
