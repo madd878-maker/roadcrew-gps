@@ -118,7 +118,7 @@ function detectCircuitInfo(text) {
   return hit || { name: 'Circuit a Espanya', lat: 0, lon: 0 };
 }
 
-export const GITHUB_AGENDA_URL = "https://raw.https://githubusercontent.commadd878-maker/roadcrew-gps/main/agenda-events.json";
+export const GITHUB_AGENDA_URL = "https://raw.githubusercontent.com/madd878-maker/roadcrew-gps/main/agenda-events.json";
 
 export async function autoSyncUpcomingMotorEventsIfNeeded(onInstantItems) {
   try {
