@@ -1,0 +1,32 @@
+name: Actualitzar Agenda Motera Setmanal
+
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-agenda:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositori
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Executar robot d'actualització
+        run: node scripts/update-agenda.mjs
+
+      - name: Publicar canvis al repositori
+        run: |
+          git config user.name "RoadCrew Agenda Bot"
+          git config user.email "bot@roadcrew.app"
+          git add agenda-events.json
+          git diff --staged --quiet || git commit -m "chore(agenda): actualització automàtica setmanal"
+          git push

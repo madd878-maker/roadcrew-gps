@@ -1,3 +1,4 @@
+import Svg, { Line, Rect, G, Path, Circle as SvgCircle, Defs, ClipPath } from 'react-native-svg';
 import { SPAIN_RADARS } from './radarsDatabase';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
@@ -431,6 +432,27 @@ function normalizeSearchText(value) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
+const POINTER_OPTIONS = [
+  { id: 'arrow', img: require('./assets/pointers/arrow.png'), l: { ca: 'Fletxa', es: 'Flecha', en: 'Arrow', fr: 'Flèche', de: 'Pfeil' } },
+  { id: 'arrow_yellow', img: require('./assets/pointers/arrow_yellow.png'), l: { ca: 'Fletxa Groga', es: 'Flecha Amarilla', en: 'Yellow Arrow', fr: 'Flèche Jaune', de: 'Gelber Pfeil' } },
+  { id: 'arrow_red', img: require('./assets/pointers/arrow_red.png'), l: { ca: 'Fletxa Vermella', es: 'Flecha Roja', en: 'Red Arrow', fr: 'Flèche Rouge', de: 'Roter Pfeil' } },
+  { id: 'arrow_blue', img: require('./assets/pointers/arrow_blue.png'), l: { ca: 'Fletxa Blava', es: 'Flecha Azul', en: 'Blue Arrow', fr: 'Flèche Bleue', de: 'Blauer Pfeil' } },
+  { id: 'arrow3d_orange', img: require('./assets/pointers/arrow3d_orange.png'), l: { ca: 'Delta Taronja', es: 'Delta Naranja', en: 'Orange Delta', fr: 'Delta Orange', de: 'Oranges Delta' } },
+  { id: 'arrow3d_green', img: require('./assets/pointers/arrow3d_green.png'), l: { ca: 'Delta Verd', es: 'Delta Verde', en: 'Green Delta', fr: 'Delta Vert', de: 'Grünes Delta' } },
+  { id: 'arrow3d_blue', img: require('./assets/pointers/arrow3d_blue.png'), l: { ca: 'Delta Blau', es: 'Delta Azul', en: 'Blue Delta', fr: 'Delta Bleu', de: 'Blaues Delta' } },
+  { id: 'arrow3d_red', img: require('./assets/pointers/arrow3d_red.png'), l: { ca: 'Delta Vermell', es: 'Delta Rojo', en: 'Red Delta', fr: 'Delta Rouge', de: 'Rotes Delta' } },
+  { id: 'moto_yellow', img: require('./assets/pointers/moto_yellow.png'), l: { ca: 'Moto Groga', es: 'Moto Amarilla', en: 'Yellow Moto', fr: 'Moto Jaune', de: 'Gelbes Bike' } },
+  { id: 'moto_orange', img: require('./assets/pointers/moto_orange.png'), l: { ca: 'Moto Taronja', es: 'Moto Naranja', en: 'Orange Moto', fr: 'Moto Orange', de: 'Oranges Bike' } },
+  { id: 'moto_blue', img: require('./assets/pointers/moto_blue.png'), l: { ca: 'Moto Blava', es: 'Moto Azul', en: 'Blue Moto', fr: 'Moto Bleue', de: 'Blaues Bike' } },
+  { id: 'moto_red', img: require('./assets/pointers/moto_red.png'), l: { ca: 'Moto Vermella', es: 'Moto Roja', en: 'Red Moto', fr: 'Moto Rouge', de: 'Rotes Bike' } },
+  { id: 'car_orange', img: require('./assets/pointers/car_orange.png'), l: { ca: 'Cotxe Taronja', es: 'Coche Naranja', en: 'Orange Car', fr: 'Auto Orange', de: 'Auto Orange' } },
+  { id: 'car_yellow', img: require('./assets/pointers/car_yellow.png'), l: { ca: 'Cotxe Groc', es: 'Coche Amarillo', en: 'Yellow Car', fr: 'Auto Jaune', de: 'Auto Gelb' } },
+  { id: 'car_blue', img: require('./assets/pointers/car_blue.png'), l: { ca: 'Cotxe Blau', es: 'Coche Azul', en: 'Blue Car', fr: 'Auto Bleu', de: 'Auto Blau' } },
+  { id: 'car_red', img: require('./assets/pointers/car_red.png'), l: { ca: 'Cotxe Vermell', es: 'Coche Rojo', en: 'Red Car', fr: 'Auto Rouge', de: 'Auto Rot' } },
+  { id: 'missile', img: require('./assets/pointers/missile.png'), l: { ca: 'Míssil Blanc', es: 'Misil Blanco', en: 'White Missile', fr: 'Missile Blanc', de: 'Weiße Rakete' } },
+  { id: 'missile_dark', img: require('./assets/pointers/missile_dark.png'), l: { ca: 'Míssil Negre', es: 'Misil Negro', en: 'Black Missile', fr: 'Missile Noir', de: 'Schwarze Rakete' } },
+];
+
 export default function App() {
   useKeepAwake();
   return (
@@ -541,6 +563,21 @@ function RoadCrewApp() {
   const recordingText = routeRecordingTexts[languageCode] ?? routeRecordingTexts.en;
 
   const [menuVisible, setMenuVisible] = useState(false);
+  const [pointerIcon, setPointerIcon] = useState('arrow');
+  const [missileExploding, setMissileExploding] = useState(false);
+  const missileBoomPlayer = useAudioPlayer(require('./assets/sounds/missile_boom.wav'));
+  const [defaultStartScreen, setDefaultStartScreen] = useState('mapa');
+
+  useEffect(() => {
+    AsyncStorage.multiGet(['roadcrew_pointer_icon', 'roadcrew_start_screen']).then((pairs) => {
+      if (pairs[0]?.[1]) setPointerIcon(pairs[0][1]);
+      if (pairs[1]?.[1]) {
+        setDefaultStartScreen(pairs[1][1]);
+        if (pairs[1][1] === 'menu') { setSubSeccio('principal'); setMenuVisible(true); }
+        else if (pairs[1][1] === 'mur') { setSocialInitialTab('mur'); setSubSeccio('mural'); setMenuVisible(true); }
+      }
+    }).catch(() => {});
+  }, []);
   const [legalAccepted, setLegalAccepted] = useState(true);
   const [legalCheckChecked, setLegalCheckChecked] = useState(false);
   const [intercomStarted, setIntercomStarted] = useState(false);
@@ -590,6 +627,8 @@ function RoadCrewApp() {
   const [placeCandidates, setPlaceCandidates] = useState([]);
   const [location, setLocation] = useState(initialLocation);
   const [userLocation, setUserLocation] = useState(null);
+  const [headingUp, setHeadingUp] = useState(true);
+  const headingUpRef = useRef(true);
   const [speedKmh, setSpeedKmh] = useState(0);
   const [sectionRadarStatus, setSectionRadarStatus] = useState(null);
   const [incomingChatBanner, setIncomingChatBanner] = useState(null);
@@ -701,6 +740,8 @@ function RoadCrewApp() {
   const [circuitDetailVisible, setCircuitDetailVisible] = useState(false);
   const [circuitScreenVisible, setCircuitScreenVisible] = useState(false);
   const [circuitLapRunning, setCircuitLapRunning] = useState(false);
+  const [circuitLapCount, setCircuitLapCount] = useState(0);
+  const [adjustingFinishLine, setAdjustingFinishLine] = useState(false);
   const [demoLapRunning, setDemoLapRunning] = useState(false);
   const [currentCircuitLapMs, setCurrentCircuitLapMs] = useState(0);
   const [currentCircuitSplits, setCurrentCircuitSplits] = useState([]);
@@ -1184,8 +1225,8 @@ function RoadCrewApp() {
     mapRef.current.animateCamera(
       {
         center: target,
-        heading: isNavigating && headingRef.current !== null ? headingRef.current : 0,
-        pitch: isNavigating ? 45 : 0,
+        heading: headingUpRef.current && headingRef.current !== null ? headingRef.current : 0,
+        pitch: headingUpRef.current ? (isNavigating ? 45 : 35) : 0,
         zoom: isNavigating ? 17 : 15,
       },
       { duration: 600 },
@@ -1946,34 +1987,36 @@ function RoadCrewApp() {
           lapTimer.splitStartedAt = now;
           lapTimer.nextCheckpoint = 0;
           lapTimer.splitTimes = [];
+          setCircuitLapCount(1);
           setCircuitLapRunning(true);
           setCurrentCircuitLapMs(0);
           setCurrentCircuitSplits([]);
           setActiveSplitIndex(0);
-          Vibration.vibrate([0, 400]);
+          Vibration.vibrate([0, 350]);
         }
         return;
       }
 
-      const checkpoints = Array.from({ length: CIRCUIT_SPLIT_COUNT - 1 }, (_, index) => {
-        const checkpointIndex = Math.min(
-          lapTimer.circuit.coordinates.length - 1,
-          Math.round(((index + 1) * (lapTimer.circuit.coordinates.length - 1)) /
-            CIRCUIT_SPLIT_COUNT),
-        );
-        return lapTimer.circuit.coordinates[checkpointIndex];
-      });
-      const checkpoint = checkpoints[lapTimer.nextCheckpoint];
-      if (
-        checkpoint &&
-        getDistanceKm(checkpoint, coordinates) * 1000 <= CIRCUIT_CHECKPOINT_RADIUS_METERS
-      ) {
-        const now = Date.now();
-        lapTimer.splitTimes.push(now - lapTimer.splitStartedAt);
-        lapTimer.splitStartedAt = now;
-        lapTimer.nextCheckpoint += 1;
-        setCurrentCircuitSplits([...lapTimer.splitTimes]);
-        setActiveSplitIndex(lapTimer.nextCheckpoint);
+      const coordsList = Array.isArray(lapTimer.circuit.coordinates) ? lapTimer.circuit.coordinates : [];
+      if (coordsList.length >= 4) {
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < coordsList.length; i += 1) {
+          const d = getDistanceKm(coordsList[i], coordinates);
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+        const ratio = bestIdx / Math.max(1, coordsList.length - 1);
+        const targetSplit = Math.min(CIRCUIT_SPLIT_COUNT - 1, Math.floor(ratio * CIRCUIT_SPLIT_COUNT));
+        if (targetSplit > lapTimer.nextCheckpoint && bestDist * 1000 <= 85) {
+          const now = Date.now();
+          while (lapTimer.nextCheckpoint < targetSplit) {
+            lapTimer.splitTimes.push(now - lapTimer.splitStartedAt);
+            lapTimer.splitStartedAt = now;
+            lapTimer.nextCheckpoint += 1;
+          }
+          setCurrentCircuitSplits([...lapTimer.splitTimes]);
+          setActiveSplitIndex(lapTimer.nextCheckpoint);
+        }
       }
 
       if (startDistanceMeters > CIRCUIT_START_RADIUS_METERS) lapTimer.hasLeftStart = true;
@@ -1984,25 +2027,29 @@ function RoadCrewApp() {
       if (
         lapTimer.hasLeftStart &&
         startDistanceMeters <= CIRCUIT_START_RADIUS_METERS &&
-        lapTime >= MIN_CIRCUIT_DURATION_MS &&
-        lapTimer.nextCheckpoint === CIRCUIT_SPLIT_COUNT - 1
+        lapTime >= MIN_CIRCUIT_DURATION_MS
       ) {
-        const completedSplits = [...lapTimer.splitTimes, Date.now() - lapTimer.splitStartedAt];
+        const now = Date.now();
+        while (lapTimer.splitTimes.length < CIRCUIT_SPLIT_COUNT - 1) {
+          lapTimer.splitTimes.push(0);
+        }
+        const completedSplits = [...lapTimer.splitTimes, now - lapTimer.splitStartedAt];
         const circAvg = lapTimer.speedSamples > 0 ? lapTimer.speedSum / lapTimer.speedSamples : 0;
         const latestCircuit = recordCircuitLap(lapTimer.circuit, lapTime, completedSplits, { maxSpeedKmh: lapTimer.maxSpeedKmh || 0, avgSpeedKmh: circAvg });
         lapTimer.maxSpeedKmh = 0; lapTimer.speedSum = 0; lapTimer.speedSamples = 0;
         lapTimer.circuit = latestCircuit;
-        lapTimer.phase = 'waiting';
+        lapTimer.phase = 'running';
         lapTimer.hasLeftStart = false;
-        lapTimer.startedAt = 0;
-        lapTimer.splitStartedAt = 0;
+        lapTimer.startedAt = now;
+        lapTimer.splitStartedAt = now;
         lapTimer.nextCheckpoint = 0;
         lapTimer.splitTimes = [];
-        setCircuitLapRunning(false);
+        setCircuitLapCount((c) => c + 1);
+        setCircuitLapRunning(true);
         setCurrentCircuitLapMs(0);
         setCurrentCircuitSplits([]);
         setActiveSplitIndex(0);
-        Vibration.vibrate(200);
+        Vibration.vibrate([0, 250, 100, 250]);
       }
     }
 
@@ -2145,8 +2192,8 @@ function RoadCrewApp() {
               mapRef.current.animateCamera(
                 {
                   center: updatedLocation,
-                  heading: isNavigating && headingRef.current !== null ? headingRef.current : 0,
-                  pitch: isNavigating ? 45 : 0,
+                  heading: headingUpRef.current && headingRef.current !== null ? headingRef.current : 0,
+                  pitch: headingUpRef.current ? (isNavigating ? 45 : 35) : 0,
                   zoom: isNavigating ? 17 : 15,
                 },
                 { duration: 220 },
@@ -2337,25 +2384,31 @@ function RoadCrewApp() {
   const nextStepDistanceM = nextStep ? getDistanceKm(location, nextStep.location) * 1000 : 0;
   const lastSpokenThresholdRef = useRef({ stepIndex: -1, bucket: null });
   const ttsLangRef = useRef(languageCode);
+  const availableVoicesRef = useRef([]);
+  const [availableVoices, setAvailableVoices] = useState([]);
+  const [selectedTtsVoice, setSelectedTtsVoice] = useState('');
+  const [ttsVolume, setTtsVolume] = useState(100);
   const speechQueueRef = useRef([]);
   const isSpeakingRef = useRef(false);
+  const speechGenRef = useRef(0);
+
+  useEffect(() => {
+    AsyncStorage.multiGet(['roadcrew_tts_volume', 'roadcrew_tts_voice']).then((pairs) => {
+      if (pairs[0]?.[1] !== null && pairs[0]?.[1] !== undefined) setTtsVolume(Math.round(Number(pairs[0][1]) * 100));
+      if (pairs[1]?.[1]) setSelectedTtsVoice(pairs[1][1]);
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     let active = true;
     Speech.getAvailableVoicesAsync()
       .then((voices) => {
-        if (!active || !Array.isArray(voices) || voices.length === 0) {
-          ttsLangRef.current = languageCode;
-          return;
-        }
-        const prefix = String(languageCode || "es").toLowerCase().split("-")[0];
-        const exact = voices.find((v) => String(v?.language || "").toLowerCase().startsWith(prefix));
-        if (exact?.language) {
-          ttsLangRef.current = exact.language;
-        } else {
-          const fallback = voices.find((v) => String(v?.language || "").toLowerCase().startsWith("es")) || voices[0];
-          ttsLangRef.current = fallback?.language || undefined;
-        }
+        const list = Array.isArray(voices) ? voices : [];
+        availableVoicesRef.current = list;
+        setAvailableVoices(list);
+        const prefix = String(languageCode || 'es').toLowerCase().split('-')[0];
+        const exact = list.find((v) => String(v?.language || '').toLowerCase().startsWith(prefix));
+        ttsLangRef.current = exact?.language || (list.find((v) => String(v?.language || '').toLowerCase().startsWith('es'))?.language) || languageCode;
       })
       .catch(() => { ttsLangRef.current = languageCode; });
     return () => { active = false; };
@@ -2365,8 +2418,8 @@ function RoadCrewApp() {
   const flushSpeechQueue = useCallback(async () => {
     if (isSpeakingRef.current || speechQueueRef.current.length === 0) return;
     const nextUtterance = speechQueueRef.current.shift();
-    if (!nextUtterance) return;
     isSpeakingRef.current = true;
+    const gen = ++speechGenRef.current;
     let savedVol = 1.0;
     let savedVoice = '';
     try {
@@ -2379,14 +2432,18 @@ function RoadCrewApp() {
       speechQueueRef.current = [];
       return;
     }
+    const validVoice = savedVoice && availableVoicesRef.current.some((v) => v?.identifier === savedVoice) ? savedVoice : '';
     setAudioModeAsync({
       playsInSilentMode: true,
       shouldPlayInBackground: true,
       interruptionModeAndroid: 'duckOthers',
       shouldRouteThroughEarpiece: false,
     }).catch(() => {});
-    const unlockTimer = setTimeout(() => { isSpeakingRef.current = false; }, 6500);
+    const unlockTimer = setTimeout(() => {
+      if (speechGenRef.current === gen) { isSpeakingRef.current = false; flushSpeechQueue(); }
+    }, 6500);
     const finish = (advance) => {
+      if (speechGenRef.current !== gen) return;
       clearTimeout(unlockTimer);
       isSpeakingRef.current = false;
       try {
@@ -2398,51 +2455,53 @@ function RoadCrewApp() {
       } catch {}
       if (advance) flushSpeechQueue();
     };
-    const opts = {
+    const baseOpts = {
       ...(ttsLangRef.current ? { language: ttsLangRef.current } : {}),
-      ...(savedVoice ? { voice: savedVoice } : {}),
       volume: Math.min(1, Math.max(0.1, savedVol)),
-      pitch: 1.04,
-      rate: 1.02,
+      pitch: 1.02,
+      rate: 1.0,
       onDone: () => finish(true),
       onStopped: () => finish(false),
-      onError: () => finish(true),
     };
-    Speech.speak(nextUtterance, opts);
+    Speech.speak(nextUtterance, {
+      ...baseOpts,
+      ...(validVoice ? { voice: validVoice } : {}),
+      onError: () => {
+        if (validVoice) {
+          Speech.speak(nextUtterance, { ...baseOpts, onError: () => finish(true) });
+        } else {
+          finish(true);
+        }
+      },
+    });
   }, []);
 
   const enqueueSpeech = useCallback((phrase, { interrupt = false } = {}) => {
-    const clean = String(phrase || "").trim();
-    if (!clean) return;
+    const clean = String(phrase || '').trim();
     if (interrupt) {
+      speechGenRef.current += 1;
       speechQueueRef.current = [clean];
       isSpeakingRef.current = false;
-      Speech.stop();
-      setTimeout(() => flushSpeechQueue(), 70);
+      try { Speech.stop(); } catch {}
+      setTimeout(() => flushSpeechQueue(), 90);
       return;
     }
-    if (speechQueueRef.current.length >= 1) {
-      speechQueueRef.current = [clean];
-    } else {
-      speechQueueRef.current.push(clean);
-    }
+    speechQueueRef.current = speechQueueRef.current.length >= 1 ? [clean] : [...speechQueueRef.current, clean];
     flushSpeechQueue();
   }, [flushSpeechQueue]);
 
   const speakStep = useCallback(
     (step, distanceM) => {
-      if (!step) return;
       const now = Date.now();
       if (now - lastSpokenStepAtRef.current < 4500 && distanceM > 70) return;
       lastSpokenStepAtRef.current = now;
       const instruction = describeStepVoice(step, navTexts);
-      const roundedDist = distanceM >= 1000 ? `${(distanceM / 1000).toFixed(1)} km` : `${Math.max(50, Math.round(distanceM / 50) * 50)} metres`;
-      const phrase = distanceM > 75
-        ? `${navTexts.inDistance} ${roundedDist}, ${instruction}`
-        : instruction;
+      const unit = { ca: 'metres', es: 'metros', en: 'meters', fr: 'mètres', de: 'Meter' }[languageCode] || 'meters';
+      const roundedDist = distanceM >= 1000 ? `${(distanceM / 1000).toFixed(1)} km` : `${Math.max(50, Math.round(distanceM / 50) * 50)} ${unit}`;
+      const phrase = distanceM > 75 ? `${navTexts.inDistance} ${roundedDist}, ${instruction}` : instruction;
       enqueueSpeech(phrase, { interrupt: true });
     },
-    [navTexts, enqueueSpeech],
+    [navTexts, enqueueSpeech, languageCode],
   );
 
   const handleStartNavigation = () => {
@@ -2474,7 +2533,7 @@ function RoadCrewApp() {
     Speech.stop();
     setNavigationRoute(null);
     lastSpokenThresholdRef.current = { stepIndex: -1, bucket: null };
-    mapRef.current?.animateCamera({ center: location, heading: 0, pitch: 0, zoom: 15 }, { duration: 500 });
+    mapRef.current?.animateCamera({ center: location, heading: headingUpRef.current ? (headingRef.current ?? 0) : 0, pitch: headingUpRef.current ? 35 : 0, zoom: 15 }, { duration: 500 });
   };
 
   useEffect(() => {
@@ -2494,7 +2553,14 @@ function RoadCrewApp() {
           durationSeconds: routeInfo?.durationSeconds,
         };
         const shouldAskSave = !currentRouteSavedRef.current && finishedSnapshot.coords.length >= 2;
-        enqueueSpeech(navTexts.arrived, { interrupt: true });
+        if (pointerIcon.startsWith('missile')) {
+          setMissileExploding(true);
+          Vibration.vibrate([0, 120, 60, 280]);
+          try { missileBoomPlayer.seekTo(0); missileBoomPlayer.play(); } catch (_) {}
+          setTimeout(() => setMissileExploding(false), 1800);
+        } else {
+          enqueueSpeech(navTexts.arrived, { interrupt: true });
+        }
         setNavigationRoute(null);
         setDestination(null); setNearbyHazardBanner(null); setDismissedHazardIds([]);
         setRouteCoordinates([]);
@@ -4182,7 +4248,14 @@ useEffect(() => {
               </Text>
             </View>
             <View style={[styles.lapTimeCard, styles.currentLapCard]}>
-              <Text style={styles.lapTimeLabel}>{t.currentLap}</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <Text style={styles.lapTimeLabel}>{t.currentLap}</Text>
+                <View style={{ backgroundColor: '#00E676', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 }}>
+                  <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 12 }}>
+                    {languageCode === 'es' ? `VUELTA ${Math.max(1, circuitLapCount || (circuitLapRunning ? 1 : 0))}` : `VOLTA ${Math.max(1, circuitLapCount || (circuitLapRunning ? 1 : 0))}`}
+                  </Text>
+                </View>
+              </View>
               <Text style={styles.currentLapTime}>
                 {formatTime(currentCircuitLapMs)}
               </Text>
@@ -4409,24 +4482,152 @@ useEffect(() => {
         </View>
       )}
 
-      {(mapMode === 'segment' || mapMode === 'generate') && (
+      {adjustingFinishLine && circuitTrack.length >= 3 && (
+        <View style={{ position: 'absolute', left: 16, right: 16, bottom: 92, zIndex: 95, backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#00E676', borderRadius: 16, padding: 14, gap: 10 }}>
+          <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13, textAlign: 'center' }}>
+            {languageCode === 'es' ? 'Arrastra la bandera de meta sobre la línea blanca del circuito' : 'Arrossega la bandera de meta sobre la línia blanca del circuit'}
+          </Text>
+          <TouchableOpacity
+            style={{ backgroundColor: '#00E676', borderRadius: 12, paddingVertical: 11, alignItems: 'center' }}
+            onPress={() => {
+              setAdjustingFinishLine(false);
+              setCircuitSaveVisible(true);
+            }}
+          >
+            <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 14 }}>
+              {languageCode === 'es' ? 'Confirmar línea de meta' : 'Confirmar línia de meta'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {mapMode === 'generate' && (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 22, right: 22, top: '28%', zIndex: 90, alignItems: 'center' }}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            activeOpacity={0.85}
+            style={{
+              width: '100%',
+              minHeight: 255,
+              paddingVertical: 22,
+              borderRadius: 26,
+              backgroundColor: circuitStatus === 'recording' ? '#FF3B30' : '#00E676',
+              borderWidth: 3,
+              borderColor: '#FFFFFF',
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingHorizontal: 18,
+              shadowColor: '#000',
+              shadowOpacity: 0.45,
+              shadowRadius: 10,
+              elevation: 10,
+            }}
+            onPress={() => {
+              const cur = userLocation || location;
+              if (!cur) return;
+              if (circuitStatus !== 'recording') {
+                setCustomCircuitMeta(cur);
+                setPuntA(cur);
+                setCircuitTrack([cur]);
+                setCustomRoutePoints([cur]);
+                circuitTrackerRef.current = {
+                  phase: 'recording',
+                  startPoint: cur,
+                  startedAt: Date.now(),
+                  hasLeftStart: false,
+                  track: [cur],
+                };
+                setCircuitStatus('recording');
+                Vibration.vibrate([0, 300]);
+              } else {
+                const track = circuitTrackerRef.current.track;
+                if (track.length >= 3) {
+                  const closed = [...track, circuitTrackerRef.current.startPoint || cur];
+                  circuitTrackerRef.current.phase = 'completed';
+                  circuitTrackerRef.current.track = closed;
+                  setCircuitTrack(closed);
+                  setCustomRoutePoints(closed);
+                  setCircuitStatus('completed');
+                  setMapMode('route');
+                  setCircuitSaveName('');
+                  setCircuitVisibility('private');
+                  setCircuitSaveVisible(true);
+                  Vibration.vibrate([0, 200, 100, 200]);
+                }
+              }
+            }}
+          >
+            <View style={{ alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
+              <Svg width={156} height={96} viewBox="0 0 156 96">
+                <Defs>
+                  <ClipPath id="waveL">
+                    <Path d="M 56,16 C 44,18 34,26 24,34 C 16,40 12,42 8,44 L 28,78 C 36,74 44,66 52,58 C 60,50 68,48 74,48 Z" />
+                  </ClipPath>
+                  <ClipPath id="waveR">
+                    <Path d="M 100,16 C 112,18 122,26 132,34 C 140,40 144,42 148,44 L 128,78 C 120,74 112,66 104,58 C 96,50 88,48 82,48 Z" />
+                  </ClipPath>
+                </Defs>
+
+                {/* Bandera esquerra penjant del pal cap a fora */}
+                <Path d="M 56,16 C 44,18 34,26 24,34 C 16,40 12,42 8,44 L 28,78 C 36,74 44,66 52,58 C 60,50 68,48 74,48 Z" fill="#FFFFFF" />
+                <G clipPath="url(#waveL)">
+                  <G transform="rotate(-28 56 16)">
+                    <Rect x="44" y="16" width="12" height="10" fill="#0B0D10" />
+                    <Rect x="20" y="16" width="12" height="10" fill="#0B0D10" />
+                    <Rect x="32" y="26" width="12" height="10" fill="#0B0D10" />
+                    <Rect x="8" y="26" width="12" height="10" fill="#0B0D10" />
+                    <Rect x="44" y="36" width="12" height="10" fill="#0B0D10" />
+                    <Rect x="20" y="36" width="12" height="10" fill="#0B0D10" />
+                    <Rect x="32" y="46" width="12" height="11" fill="#0B0D10" />
+                    <Rect x="8" y="46" width="12" height="11" fill="#0B0D10" />
+                  </G>
+                </G>
+                <Path d="M 56,16 C 44,18 34,26 24,34 C 16,40 12,42 8,44 L 28,78 C 36,74 44,66 52,58 C 60,50 68,48 74,48 Z" fill="none" stroke="#0B0D10" strokeWidth="3.5" strokeLinejoin="round" />
+
+                {/* Bandera dreta penjant del pal cap a fora */}
+                <Path d="M 100,16 C 112,18 122,26 132,34 C 140,40 144,42 148,44 L 128,78 C 120,74 112,66 104,58 C 96,50 88,48 82,48 Z" fill="#FFFFFF" />
+                <G clipPath="url(#waveR)">
+                  <G transform="rotate(28 100 16)">
+                    <Rect x="100" y="16" width="12" height="10" fill="#0B0D10" />
+                    <Rect x="124" y="16" width="12" height="10" fill="#0B0D10" />
+                    <Rect x="112" y="26" width="12" height="10" fill="#0B0D10" />
+                    <Rect x="136" y="26" width="12" height="10" fill="#0B0D10" />
+                    <Rect x="100" y="36" width="12" height="10" fill="#0B0D10" />
+                    <Rect x="124" y="36" width="12" height="10" fill="#0B0D10" />
+                    <Rect x="112" y="46" width="12" height="11" fill="#0B0D10" />
+                    <Rect x="136" y="46" width="12" height="11" fill="#0B0D10" />
+                  </G>
+                </G>
+                <Path d="M 100,16 C 112,18 122,26 132,34 C 140,40 144,42 148,44 L 128,78 C 120,74 112,66 104,58 C 96,50 88,48 82,48 Z" fill="none" stroke="#0B0D10" strokeWidth="3.5" strokeLinejoin="round" />
+
+                {/* Pals creuats en X exactament com a la referència */}
+                <Line x1="55" y1="13" x2="98" y2="86" stroke={circuitStatus === 'recording' ? '#FFFFFF' : '#0B0D10'} strokeWidth="4.8" strokeLinecap="round" />
+                <SvgCircle cx="54" cy="11" r="4.2" fill={circuitStatus === 'recording' ? '#FFFFFF' : '#0B0D10'} />
+                <Line x1="101" y1="13" x2="58" y2="86" stroke={circuitStatus === 'recording' ? '#FFFFFF' : '#0B0D10'} strokeWidth="4.8" strokeLinecap="round" />
+                <SvgCircle cx="102" cy="11" r="4.2" fill={circuitStatus === 'recording' ? '#FFFFFF' : '#0B0D10'} />
+              </Svg>
+            </View>
+            <Text style={{ color: circuitStatus === 'recording' ? '#FFFFFF' : '#0B0D10', fontSize: circuitStatus === 'recording' ? 22 : 34, lineHeight: circuitStatus === 'recording' ? 28 : 40, fontWeight: '900', textAlign: 'center', letterSpacing: 1 }}>
+              {circuitStatus === 'recording'
+                ? ({ es: 'GRABANDO CIRCUITO...\n(CIERRA AUTOMÁTICO AL PASAR POR META)', en: 'RECORDING TRACK...\n(AUTO-CLOSES AT FINISH LINE)', fr: 'ENREGISTREMENT DU CIRCUIT...\n(FERMETURE AUTO À LA LIGNE)', it: 'REGISTRAZIONE CIRCUITO...\n(CHIUSURA AUTO AL TRAGUARDO)', de: 'STRECKE WIRD AUFGEZEICHNET...\n(SCHLIESST AUTOMATISCH AM ZIEL)', pt: 'GRAVANDO CIRCUITO...\n(FECHA AUTO AO PASSAR NA META)' }[languageCode] || 'GRAVANT CIRCUIT...\n(TANCA AUTOMÀTIC AL PASSAR PER META)')
+                : ({ es: 'INICIAR\nGRABACIÓN', en: 'START\nRECORDING', fr: 'DÉMARRER\nENREGISTREMENT', it: 'AVVIA\nREGISTRAZIONE', de: 'AUFNAHME\nSTARTEN', pt: 'INICIAR\nGRAVAÇÃO' }[languageCode] || 'INICIAR\nGRAVACIÓ')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {mapMode === 'segment' && (
         <View style={styles.guideBar}>
           <Text style={styles.guideText}>
-            {mapMode === 'segment'
-                ? timedSegmentStatus === 'select-finish'
-                  ? t.selectTimedSegmentFinish
-                  : timedSegmentStatus === 'waiting'
-                    ? t.waitingForTimedSegmentStart
-                    : timedSegmentStatus === 'running'
-                      ? t.recordingTimedSegment
-                      : timedSegmentStatus === 'completed'
-                        ? t.timedSegmentFinished
-                      : t.selectTimedSegmentStart
-                : circuitStatus === 'waiting'
-                  ? t.waitingForCircuitStart
-                  : circuitStatus === 'recording'
-                  ? t.recordingCircuit
-                  : t.selectCircuitStart}
+            {timedSegmentStatus === 'select-finish'
+              ? t.selectTimedSegmentFinish
+              : timedSegmentStatus === 'waiting'
+                ? t.waitingForTimedSegmentStart
+                : timedSegmentStatus === 'running'
+                  ? t.recordingTimedSegment
+                  : timedSegmentStatus === 'completed'
+                    ? t.timedSegmentFinished
+                    : t.selectTimedSegmentStart}
           </Text>
         </View>
       )}
@@ -4525,8 +4726,8 @@ useEffect(() => {
             mapRef.current?.animateCamera(
               {
                 center: userLocation,
-                heading: navigationActive && headingRef.current !== null ? headingRef.current : 0,
-                pitch: navigationActive ? 45 : 0,
+                heading: headingUpRef.current && headingRef.current !== null ? headingRef.current : 0,
+                pitch: headingUpRef.current ? (navigationActive ? 45 : 35) : 0,
                 zoom: navigationActive ? 17 : 15,
               },
               { duration: 500 },
@@ -4564,30 +4765,42 @@ useEffect(() => {
         )}
                {userLocation && (
           <Marker
+            key={`user-ptr-${pointerIcon}-${missileExploding ? 'boom' : (pointerIcon.startsWith('missile') ? Math.round((speedKmh || 0) / 5) : 0)}`}
             coordinate={userLocation}
             title={t.vehicle}
             anchor={{ x: 0.5, y: 0.5 }}
             flat={true}
             rotation={userHeading}
           >
-            <View
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 21,
-                backgroundColor: 'rgba(255, 109, 0, 0.25)',
-                borderWidth: 2,
-                borderColor: '#FFFFFF',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <MaterialCommunityIcons name="navigation-variant" size={25} color="#FF6D00" />
+            {missileExploding ? (
+              <View style={{ width: 92, height: 92, borderRadius: 46, backgroundColor: 'rgba(255, 61, 0, 0.45)', borderWidth: 3, borderColor: '#FFD600', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: 'rgba(255, 145, 0, 0.85)', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFFDE7' }} />
+                </View>
+              </View>
+            ) : (
+            <View style={{ alignItems: 'center' }}>
+              <Image
+                source={(POINTER_OPTIONS.find((p) => p.id === pointerIcon) || POINTER_OPTIONS[0]).img}
+                style={{ width: (pointerIcon.startsWith('moto_') || pointerIcon.startsWith('missile')) ? 68 : 54, height: (pointerIcon.startsWith('moto_') || pointerIcon.startsWith('missile')) ? 68 : 54, resizeMode: 'contain' }}
+              />
+              {pointerIcon.startsWith('missile') && (speedKmh || 0) > 3 && (() => {
+                const ratio = Math.min(1, Math.max(0.15, (speedKmh || 0) / 120));
+                const flameH = Math.round(10 + ratio * 38);
+                const flameW = Math.round(8 + ratio * 10);
+                return (
+                  <View style={{ alignItems: 'center', marginTop: -7 }}>
+                    <View style={{ width: flameW, height: flameH, borderBottomLeftRadius: flameW, borderBottomRightRadius: flameW, backgroundColor: 'rgba(255, 61, 0, 0.85)', alignItems: 'center' }}>
+                      <View style={{ width: Math.max(4, flameW * 0.5), height: Math.max(6, flameH * 0.65), borderBottomLeftRadius: flameW, borderBottomRightRadius: flameW, backgroundColor: '#FFD600' }} />
+                    </View>
+                  </View>
+                );
+              })()}
             </View>
+            )}
           </Marker>
         )}
-    
-  {liveRiders.map((rider) => {
+    {liveRiders.map((rider) => {
           const showLabel = selectedRiderLabel?.uid === rider.uid;
           return (
             <Marker
@@ -4757,7 +4970,30 @@ useEffect(() => {
             </React.Fragment>
           ))}
         {customCircuitMeta && (
-          <Marker coordinate={customCircuitMeta} anchor={{ x: 0.5, y: 0.5 }} title={t.circuitStart}>
+          <Marker
+            coordinate={customCircuitMeta}
+            draggable={adjustingFinishLine}
+            onDragEnd={(e) => {
+              const newStart = e.nativeEvent.coordinate;
+              setCustomCircuitMeta(newStart);
+              setPuntA(newStart);
+              if (circuitTrack.length >= 3) {
+                let bestIdx = 0;
+                let bestD = Infinity;
+                circuitTrack.forEach((pt, idx) => {
+                  const d = getDistanceKm(pt, newStart);
+                  if (d < bestD) { bestD = d; bestIdx = idx; }
+                });
+                const core = circuitTrack.slice(0, -1);
+                const rotated = [...core.slice(bestIdx), ...core.slice(0, bestIdx)];
+                const updated = [newStart, ...rotated, newStart];
+                setCircuitTrack(updated);
+                setCustomRoutePoints(updated);
+              }
+            }}
+            anchor={{ x: 0.5, y: 0.5 }}
+            title={t.circuitStart}
+          >
             <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#0088FF', alignItems: 'center', justifyContent: 'center' }}>
               <FontAwesome5 name="flag-checkered" size={10} color="#0088FF" />
             </View>
@@ -5826,6 +6062,54 @@ useEffect(() => {
                 <Ionicons name="add" size={20} color="#fff" />
               </TouchableOpacity>
             </View>
+            <Text style={[styles.audioSettingLabel, { marginTop: 12 }]}>{{ca:'Volum Veu GPS',es:'Volumen Voz GPS',en:'GPS Voice Volume',fr:'Volume Voix GPS',de:'GPS-Stimmlautstärke'}[languageCode] || 'GPS Voice Volume'}</Text>
+            <View style={styles.volumeControl}>
+              <TouchableOpacity style={styles.volumeButton} onPress={() => { const v = Math.max(0, ttsVolume - 10); setTtsVolume(v); AsyncStorage.setItem('roadcrew_tts_volume', String(v / 100)).catch(() => {}); }}>
+                <Ionicons name="remove" size={20} color="#fff" />
+              </TouchableOpacity>
+              <Text style={styles.volumeValue}>{ttsVolume}%</Text>
+              <TouchableOpacity style={styles.volumeButton} onPress={() => { const v = Math.min(100, ttsVolume + 10); setTtsVolume(v); AsyncStorage.setItem('roadcrew_tts_volume', String(v / 100)).catch(() => {}); }}>
+                <Ionicons name="add" size={20} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.channelButton, styles.channelButtonSelected, { marginLeft: 10, paddingHorizontal: 12 }]}
+                onPress={() => enqueueSpeech({ ca: 'Atenció, radar fix a 300 metres.', es: 'Atención, radar fijo a 300 metros.', en: 'Caution, fixed speed camera in 300 meters.', fr: 'Attention, radar fixe à 300 mètres.', de: 'Achtung, fester Blitzer in 300 Metern.' }[languageCode] || 'GPS voice test', { interrupt: true })}
+              >
+                <Text style={styles.actionText}>🔊 {{ca:'Provar',es:'Probar',en:'Test',fr:'Tester',de:'Test'}[languageCode] || 'Test'}</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.audioSettingLabel, { marginTop: 12 }]}>{{ca:'Veu de navegació',es:'Voz de navegación',en:'Navigation voice',fr:'Voix de navigation',de:'Navigationsstimme'}[languageCode] || 'Navigation voice'}</Text>
+            <ScrollView style={{ maxHeight: 150, marginBottom: 10 }} nestedScrollEnabled>
+              {[{ identifier: '', name: { ca: 'Automàtica (Idioma del telèfon)', es: 'Automática (Idioma del teléfono)', en: 'Automatic (Phone language)', fr: 'Automatique (Langue du téléphone)', de: 'Automatisch (Telefonsprache)' }[languageCode] || 'Automatic', language: languageCode },
+                ...availableVoices.filter((v) => String(v?.language || '').toLowerCase().startsWith(String(languageCode || 'es').toLowerCase().split('-')[0]))
+              ].map((v, idx) => {
+                const act = selectedTtsVoice === (v.identifier || '');
+                return (
+                  <TouchableOpacity
+                    key={v.identifier || `auto-${idx}`}
+                    onPress={() => {
+                      const id = v.identifier || '';
+                      setSelectedTtsVoice(id);
+                      AsyncStorage.setItem('roadcrew_tts_voice', id).catch(() => {});
+                    }}
+                    style={[styles.channelButton, act && styles.channelButtonSelected, { marginBottom: 6, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12 }]}
+                  >
+                    <Text style={[styles.actionText, { flex: 1 }]} numberOfLines={1}>
+                      {(() => {
+                        const raw = String(v.name || v.identifier || '');
+                        const isTechnical = /^[a-z]{2}-[a-z]{2}-/i.test(raw) || raw.includes('-x-') || raw.includes('_');
+                        const voiceLabel = { ca: 'Veu', es: 'Voz', en: 'Voice', fr: 'Voix', de: 'Stimme' }[languageCode] || 'Voice';
+                        const qualityTag = v.quality === 'Enhanced' || raw.toLowerCase().includes('network')
+                          ? ({ ca: 'Alta qualitat (HD)', es: 'Alta calidad (HD)', en: 'High Quality (HD)', fr: 'Haute qualité (HD)', de: 'Hohe Qualität (HD)' }[languageCode] || 'HD')
+                          : ({ ca: 'Estàndard (Offline)', es: 'Estándar (Offline)', en: 'Standard (Offline)', fr: 'Standard (Hors ligne)', de: 'Standard (Offline)' }[languageCode] || 'Offline');
+                        return isTechnical ? `${voiceLabel} ${idx} · ${qualityTag}` : `${raw} · ${qualityTag}`;
+                      })()}
+                    </Text>
+                    <Text style={{ color: '#8A94A6', fontSize: 11 }}>{v.language}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
             <Text style={styles.audioSettingLabel}>{t.voiceChannel}</Text>
             <View style={styles.channelOptions}>
               {[
@@ -5859,6 +6143,21 @@ useEffect(() => {
         <View style={styles.audioModalBackdrop}>
           <View style={styles.circuitSaveCard}>
             <Text style={styles.audioSettingsTitle}>{t.saveCircuitTitle}</Text>
+            <TouchableOpacity
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#1E2631', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 10 }}
+              onPress={() => {
+                setCircuitSaveVisible(false);
+                setAdjustingFinishLine(true);
+                if (circuitTrack[0]) {
+                  mapRef.current?.animateToRegion({ ...circuitTrack[0], latitudeDelta: 0.0025, longitudeDelta: 0.0025 }, 400);
+                }
+              }}
+            >
+              <Ionicons name="locate" size={16} color="#00E676" />
+              <Text style={{ color: '#00E676', fontWeight: '800', fontSize: 12 }}>
+                {languageCode === 'es' ? 'Ajustar línea de meta en el mapa' : 'Ajustar línia de meta al mapa'}
+              </Text>
+            </TouchableOpacity>
             <Text style={styles.circuitDistanceText}>
               {(circuitTrack.slice(1).reduce(
                 (total, point, index) => total + getDistanceKm(circuitTrack[index], point),
@@ -6204,6 +6503,7 @@ useEffect(() => {
                   setCircuitHubVisible(false);
                   setSubSeccio('circuits');
                   setMenuVisible(true);
+                  setTimeout(() => setSubSeccio('circuits'), 60);
                 }}
                 style={{ paddingRight: 10 }}
               >
@@ -6223,16 +6523,6 @@ useEffect(() => {
               contentContainerStyle={styles.menuContentContainer}
               keyboardShouldPersistTaps="handled"
             >
-              <View style={styles.menuMasterButtons}>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  onPress={handleStartCircuitMode}
-                  style={[styles.menuMasterButton, styles.menuMasterButtonAccent]}
-                >
-                  <Text style={styles.menuMasterButtonText}>{t.circuitCreateBtn}</Text>
-                </TouchableOpacity>
-              </View>
-
               <RanquingsCircuitsComponent
                 t={t}
                 savedCircuits={savedCircuits}
@@ -6273,9 +6563,7 @@ useEffect(() => {
                   accessibilityLabel={t.back}
                   onPress={() =>
                     setSubSeccio(
-                      subSeccio === 'historialCircuits' || subSeccio === 'rankingsCircuits'
-                        ? 'circuits'
-                        : 'principal',
+                      subSeccio === 'historialCircuits' || subSeccio === 'rankingsCircuits' ? 'circuits' : subSeccio === 'intercom' ? 'configuracio' : 'principal',
                     )
                   }
                   style={{ paddingRight: 10 }}
@@ -6314,7 +6602,7 @@ useEffect(() => {
                                 ? 'Intercom Grup'
                               : subSeccio === 'mural'
                                 ? t.socialTabTitle
-                                : t.myRoutes}
+                                : subSeccio === 'configuracio' ? ({ca:'Configuració',es:'Configuración',en:'Settings',fr:'Paramètres',de:'Einstellungen'}[languageCode] || 'Settings') : t.myRoutes}
               </Text>
               )}
               <TouchableOpacity
@@ -6330,7 +6618,56 @@ useEffect(() => {
             {subSeccio === 'communityRoutes' ? (
               <CommunityRoutesScreen language={languageCode} driverName={driverName.trim() || 'Rider'} savedRoutes={[]}
                 historyStatus={routeHistoryStatus} onLoadRoute={handleLoadCommunityRoute} />
-            ) : subSeccio === 'intercom' ? (
+              ) : subSeccio === 'configuracio' ? (
+  <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 90 }}>
+    <Text style={styles.menuSectionHeader}>{{ca:'ÀUDIO I COMUNICACIÓ',es:'AUDIO Y COMUNICACIÓN',en:'AUDIO & COMMUNICATION',fr:'AUDIO & COMMUNICATION',de:'AUDIO & KOMMUNIKATION'}[languageCode] || 'AUDIO'}</Text>
+    <View style={styles.menuGrid}>
+      <TouchableOpacity style={[styles.menuGridCard, { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 62, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 8 }]} onPress={openIntercom}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={[styles.menuGridIconBadge, { marginBottom: 0 }]}><Ionicons name="mic-outline" size={22} color="#00E676" /></View>
+          <Text style={[styles.menuGridTitle, { fontSize: 15, textAlign: 'left' }]}>{{ca:'Intercom Grup',es:'Intercom Grupo',en:'Group Intercom',fr:'Intercom Groupe',de:'Gruppen-Intercom'}[languageCode] || 'Intercom'}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color="#8A94A6" />
+      </TouchableOpacity>
+      <TouchableOpacity style={[styles.menuGridCard, { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 62, paddingVertical: 10, paddingHorizontal: 14, marginBottom: 14 }]} onPress={() => setAudioSettingsVisible(true)}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={[styles.menuGridIconBadge, { marginBottom: 0 }]}><Ionicons name="volume-high-outline" size={22} color="#00E676" /></View>
+          <Text style={[styles.menuGridTitle, { fontSize: 15, textAlign: 'left' }]}>{{ca:'Veus i Avisos GPS',es:'Voces y Avisos GPS',en:'GPS Voices & Alerts',fr:'Voix et Alertes GPS',de:'GPS-Stimmen & Warnungen'}[languageCode] || 'GPS Voices'}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color="#8A94A6" />
+      </TouchableOpacity>
+    </View>
+    <Text style={styles.menuSectionHeader}>{{ca:'ICONA DEL PUNTER AL MAPA',es:'ICONO DEL PUNTERO EN EL MAPA',en:'MAP POINTER ICON',fr:'ICÔNE DU POINTEUR CARTE',de:'KARTENZEIGER-SYMBOL'}[languageCode] || 'MAP POINTER'}</Text>
+    <View style={[styles.menuGrid, { marginBottom: 14 }]}>
+      {POINTER_OPTIONS.map((i) => {
+        const act = pointerIcon === i.id;
+        return (
+          <TouchableOpacity
+            key={i.id}
+            onPress={() => { setPointerIcon(i.id); AsyncStorage.setItem('roadcrew_pointer_icon', i.id).catch(() => {}); }}
+            style={[styles.menuGridCard, { width: '31%', minHeight: 102, padding: 10, borderColor: act ? '#00E676' : undefined, borderWidth: act ? 1.5 : undefined }]}
+          >
+            <Image source={i.img} style={{ width: (i.id.startsWith('moto_') || i.id.startsWith('missile')) ? 58 : 46, height: (i.id.startsWith('moto_') || i.id.startsWith('missile')) ? 58 : 46, resizeMode: 'contain', marginBottom: 6 }} />
+            <Text style={[styles.menuGridTitle, { fontSize: 11, color: act ? '#00E676' : '#FFFFFF' }]}>{i.l[languageCode] || i.l.en}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+    <Text style={styles.menuSectionHeader}>{{ca:"PANTALLA D'INICI PER DEFECTE",es:'PANTALLA DE INICIO POR DEFECTO',en:'DEFAULT START SCREEN',fr:'ÉCRAN DE DÉMARRAGE PAR DÉFAUT',de:'STANDARD-STARTBILDSCHIRM'}[languageCode] || 'START SCREEN'}</Text>
+    <View style={styles.menuGrid}>
+      {[
+        {id:'menu',icon:'grid-outline',l:{ca:'Menú',es:'Menú',en:'Menu',fr:'Menu',de:'Menü'}},
+        {id:'mapa',icon:'map-outline',l:{ca:'Mapa',es:'Mapa',en:'Map',fr:'Carte',de:'Karte'}},
+        {id:'mur',icon:'megaphone-outline',l:{ca:'Mur',es:'Muro',en:'Wall',fr:'Mur',de:'Pinnwand'}},
+      ].map(x=>{const act=defaultStartScreen===x.id;return(
+        <TouchableOpacity key={x.id} onPress={()=>{setDefaultStartScreen(x.id);AsyncStorage.setItem('roadcrew_start_screen',x.id).catch(()=>{});}} style={[styles.menuGridCard,{width:'31%',minHeight:88,padding:10,borderColor:act?'#00E676':undefined,borderWidth:act?1.5:undefined}]}>
+          <View style={[styles.menuGridIconBadge,{marginBottom:6}]}><Ionicons name={x.icon} size={24} color={act?'#00E676':'#8A94A6'} /></View>
+          <Text style={[styles.menuGridTitle,{fontSize:13,color:act?'#00E676':'#FFFFFF'}]}>{x.l[languageCode]||x.l.en}</Text>
+        </TouchableOpacity>
+      );})}
+    </View>
+  </ScrollView>
+) : subSeccio === 'intercom' ? (
               <View style={{ flex: 1 }}>
                 <IntercomScreen
                   ref={intercomRef}
@@ -6415,14 +6752,12 @@ useEffect(() => {
                     <TouchableOpacity
                       accessibilityRole="button"
                       style={[styles.menuGridCard, isLandscape && { width: '23.8%', minHeight: 74, padding: 10 }]}
-                      onPress={openIntercom}
+                      onPress={() => setSubSeccio('configuracio')}
                     >
                       <View style={styles.menuGridIconBadge}>
-                        <Ionicons name="mic-outline" size={24} color="#00E676" />
+                        <Ionicons name="settings-outline" size={24} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle}>
-                        {languageCode === 'en' ? 'Audio & Intercom' : languageCode === 'es' ? 'Audio e Intercom' : languageCode === 'fr' ? 'Audio & Intercom' : languageCode === 'de' ? 'Audio & Intercom' : 'Àudio i Intercom'}
-                      </Text>
+                      <Text style={styles.menuGridTitle}>{{ca:'Configuració',es:'Configuración',en:'Settings',fr:'Paramètres',de:'Einstellungen'}[languageCode] || 'Settings'}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity

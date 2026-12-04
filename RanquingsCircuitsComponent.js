@@ -1,6 +1,41 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, Image } from 'react-native';
 import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
+import Svg, { Polyline, Circle } from 'react-native-svg';
+const LOCAL_TRACK_IMGS = {
+  c_montmelo: require('./assets/circuits/c_montmelo.png'),
+  c_castelloli: require('./assets/circuits/c_castelloli.png'),
+  c_alcarras: require('./assets/circuits/c_alcarras.png'),
+  c_motorland: require('./assets/circuits/c_motorland.png'),
+  c_calafat: require('./assets/circuits/c_calafat.png'),
+  c_jarama: require('./assets/circuits/c_jarama.png'),
+  c_jerez: require('./assets/circuits/c_jerez.png'),
+  c_ricardotormo: require('./assets/circuits/c_ricardotormo.png'),
+  c_lemans: require('./assets/circuits/c_lemans.png'),
+  c_portimao: require('./assets/circuits/c_portimao.png'),
+  c_monza: require('./assets/circuits/c_monza.png'),
+  c_nurburgring: require('./assets/circuits/c_nurburgring.png'),
+  c_silverstone: require('./assets/circuits/c_silverstone.png'),
+};
+export function CircuitSiluetaSVG({ circuit, size = 72, accent = '#00E676' }) {
+  const coords = (circuit?.coordinates || []).filter((p) => typeof p?.latitude === 'number' && typeof p?.longitude === 'number');
+  if (coords.length >= 3) {
+    const lats = coords.map((p) => p.latitude), lngs = coords.map((p) => p.longitude);
+    const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+    const span = Math.max(maxLat - minLat, maxLng - minLng, 0.0002), sc = 76 / span;
+    const ox = (92 - (maxLng - minLng) * sc) / 2, oy = (92 - (maxLat - minLat) * sc) / 2;
+    const pts = coords.map((p) => `${(ox + (p.longitude - minLng) * sc).toFixed(1)},${(92 - (oy + (p.latitude - minLat) * sc)).toFixed(1)}`);
+    const [sx, sy] = pts[0].split(',');
+    return (<View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', marginLeft: 10 }}><Svg width={size} height={size} viewBox="0 0 92 92"><Polyline points={[...pts, pts[0]].join(' ')} fill="none" stroke={accent} strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" /><Circle cx={sx} cy={sy} r="5.5" fill="#FF3B30" stroke="#FFF" strokeWidth="2" /></Svg></View>);
+  }
+  const key = LOCAL_TRACK_IMGS[circuit?.id] ? circuit.id : CIRCUITS_OFICIALS.find((o) => o.match?.some((k) => normCircuitTxt(circuit?.rawName || circuit?.nom || circuit?.name || '').includes(k)))?.id;
+  const imgSrc = key ? LOCAL_TRACK_IMGS[key] : null;
+  if (imgSrc) {
+    return (<View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', marginLeft: 10 }}><Image source={imgSrc} style={{ width: size, height: size, tintColor: accent }} resizeMode="contain" /></View>);
+  }
+  return null;
+}
+
 import { verifyCommunityCircuit, reportFakeCommunityCircuit, addCircuitReview } from './firestoreSocial';
 
 export const CIRCUIT_COUNTRIES = [
@@ -92,7 +127,11 @@ export default function RanquingsCircuitsComponent({
   }, [savedCircuits]);
 
   const totsCircuits = useMemo(() => [...totsPublicsOrdenats, ...circuitsPrivats], [totsPublicsOrdenats, circuitsPrivats]);
-  const grupsPublics = useMemo(() => CIRCUIT_COUNTRIES.map((p) => ({ ...p, circuits: totsPublicsOrdenats.filter((c) => c.countryCode === p.code) })).filter((g) => g.circuits.length > 0), [totsPublicsOrdenats]);
+  const grupsPerPais = useMemo(() => CIRCUIT_COUNTRIES.map((p) => ({
+    ...p,
+    publics: totsPublicsOrdenats.filter((c) => c.countryCode === p.code),
+    privats: circuitsPrivats.filter((c) => c.countryCode === p.code).sort((x, y) => x.nom.localeCompare(y.nom)),
+  })).filter((g) => g.publics.length > 0 || g.privats.length > 0), [totsPublicsOrdenats, circuitsPrivats]);
   const openedCircuit = useMemo(() => totsCircuits.find((c) => c.id === openedCircuitId) || null, [totsCircuits, openedCircuitId]);
 
   const top20Circuit = useMemo(() => {
@@ -146,14 +185,17 @@ export default function RanquingsCircuitsComponent({
           <Text style={styles.backBarText}>{t.circuitBackSelect}</Text>
         </TouchableOpacity>
 
-        <View style={styles.circuitHeaderBox}>
-          <Text style={styles.nomCircuit}>{openedCircuit.nom}</Text>
-          <Text style={styles.opcioLocalitzacio}>{openedCircuit.localitzacio}</Text>
-          {!openedCircuit.isPrivate && (
-            <Text style={{ color: '#FFD700', fontSize: 12, marginTop: 4 }}>
-              {reviewsCircuit.length > 0 ? `${'★'.repeat(Math.round(avgStars))} ${avgStars.toFixed(1)} (${reviewsCircuit.length} {t.circuitRatingsCount})` : t.circuitNoRatings}
-            </Text>
-          )}
+        <View style={[styles.circuitHeaderBox, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Text style={styles.nomCircuit}>{openedCircuit.nom}</Text>
+            <Text style={styles.opcioLocalitzacio}>{openedCircuit.localitzacio}</Text>
+            {!openedCircuit.isPrivate && (
+              <Text style={{ color: '#FFD700', fontSize: 12, marginTop: 4 }}>
+                {reviewsCircuit.length > 0 ? `${'★'.repeat(Math.round(avgStars))} ${avgStars.toFixed(1)} (${reviewsCircuit.length} {t.circuitRatingsCount})` : t.circuitNoRatings}
+              </Text>
+            )}
+          </View>
+          <CircuitSiluetaSVG circuit={openedCircuit} size={128} accent={'#00E676'} />
         </View>
 
         <View style={styles.actionRow}>
@@ -261,35 +303,42 @@ export default function RanquingsCircuitsComponent({
 
       {selectorOpen && (
         <View style={styles.desplegable}>
-          <Text style={styles.groupBadge}>🌐 {t.circuitPublicGroup}</Text>
-          {grupsPublics.map((g) => (
-            <View key={g.code}>
+          {grupsPerPais.map((g, gIdx) => (
+            <View key={g.code} style={gIdx > 0 ? { marginTop: 14 } : null}>
               <Text style={styles.countryHeader}>{g.flag} {g.label}</Text>
-              {g.circuits.map((c) => (
-                <TouchableOpacity key={c.id} style={styles.opcioCircuit} onPress={() => { setOpenedCircuitId(c.id); setSelectorOpen(false); }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={[styles.opcioNom, { flex: 1 }]}>{c.nom}</Text>
-                    {c.isCommunity && <Text style={{ fontSize: 10, fontWeight: 'bold', color: c.verified ? '#00E676' : '#FFB300' }}>{c.verified ? '✓ ' + t.circuitVerifiedShort : `⏳ ${c.verifiedBy.length}/3`}</Text>}
-                    <Ionicons name="chevron-forward" size={16} color="#00E676" style={{ marginLeft: 6 }} />
-                  </View>
-                  <Text style={styles.opcioLocalitzacio}>{c.localitzacio}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          ))}
 
-          <Text style={[styles.groupBadge, { marginTop: 14 }]}>🔒 {t.circuitPrivateGroup} ({circuitsPrivats.length})</Text>
-          {circuitsPrivats.length === 0 ? (
-            <Text style={styles.txtBuit}>{t.circuitNoPrivateYet}</Text>
-          ) : circuitsPrivats.map((c) => (
-            <View key={c.id} style={styles.savedRow}>
-              <TouchableOpacity style={{ flex: 1 }} onPress={() => { setOpenedCircuitId(c.id); setSelectorOpen(false); }}>
-                <Text style={styles.opcioNom}>{c.nom}</Text>
-                <Text style={styles.opcioLocalitzacio}>{c.localitzacio}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={{ paddingLeft: 10 }} onPress={() => onDeleteSavedCircuit?.(c.localId, c.rawName)}>
-                <Ionicons name="trash-outline" size={18} color="#FF5252" />
-              </TouchableOpacity>
+              {g.publics.length > 0 && (
+                <>
+                  <Text style={[styles.groupBadge, { marginTop: 6 }]}>🌐 {t.circuitPublicGroup} ({g.publics.length})</Text>
+                  {g.publics.map((c) => (
+                    <TouchableOpacity key={c.id} style={styles.opcioCircuit} onPress={() => { setOpenedCircuitId(c.id); setSelectorOpen(false); }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={[styles.opcioNom, { flex: 1 }]}>{c.nom}</Text>
+                        {c.isCommunity && <Text style={{ fontSize: 10, fontWeight: 'bold', color: c.verified ? '#00E676' : '#FFB300' }}>{c.verified ? '✓ ' + t.circuitVerifiedShort : `⏳ ${c.verifiedBy.length}/3`}</Text>}
+                        <Ionicons name="chevron-forward" size={16} color="#00E676" style={{ marginLeft: 6 }} />
+                      </View>
+                      <Text style={styles.opcioLocalitzacio}>{c.localitzacio}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </>
+              )}
+
+              {g.privats.length > 0 && (
+                <>
+                  <Text style={[styles.groupBadge, { marginTop: 8 }]}>🔒 {t.circuitPrivateGroup} ({g.privats.length})</Text>
+                  {g.privats.map((c) => (
+                    <View key={c.id} style={styles.savedRow}>
+                      <TouchableOpacity style={{ flex: 1 }} onPress={() => { setOpenedCircuitId(c.id); setSelectorOpen(false); }}>
+                        <Text style={styles.opcioNom}>{c.nom}</Text>
+                        <Text style={styles.opcioLocalitzacio}>{c.localitzacio}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={{ paddingLeft: 10 }} onPress={() => onDeleteSavedCircuit?.(c.localId, c.rawName)}>
+                        <Ionicons name="trash-outline" size={18} color="#FF5252" />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </>
+              )}
             </View>
           ))}
         </View>
