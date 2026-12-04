@@ -118,9 +118,44 @@ function detectCircuitInfo(text) {
   return hit || { name: 'Circuit a Espanya', lat: 0, lon: 0 };
 }
 
-export const GITHUB_AGENDA_URL = 'https://githubusercontent.com{GH_USER}/roadcrew-gps/main/agenda-events.json';
+export const GITHUB_AGENDA_URL = "https://githubusercontent.com";
 
 export async function autoSyncUpcomingMotorEventsIfNeeded(onInstantItems) {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const cachedRaw = await AsyncStorage.getItem("roadcrew_github_agenda_cache").catch(() => null);
+    if (cachedRaw && typeof onInstantItems === "function") {
+      try {
+        const cached = JSON.parse(cachedRaw);
+        if (Array.isArray(cached) && cached.length > 0) onInstantItems(cached);
+      } catch {}
+    }
+    const res = await fetch(`${GITHUB_AGENDA_URL}?t=${Date.now()}`);
+    if (res.ok) {
+      const data = await res.json();
+      const mapped = (Array.isArray(data?.events) ? data.events : [])
+        .filter((ev) => Boolean(ev.endDate) === false || ev.endDate >= today)
+        .map((ev) => ({
+          id: `gh-${ev.id}`,
+          title: ev.title,
+          vehicleType: "Motos",
+          organizer: ev.category || "Oficial",
+          dateStr: ev.startDate || today,
+          locationName: `${ev.city} (${ev.country})`,
+          description: `${ev.dateLabel} · ${ev.category} a ${ev.city}. Esdeveniment oficial verificat setmanalment.`,
+          url: ev.url || "",
+          latitude: Number(ev.lat) || 0,
+          longitude: Number(ev.lon) || 0,
+          category: ev.category === "Trackday" ? "Trackday" : "Event",
+          source: "github",
+        }));
+      if (mapped.length > 0) {
+        await AsyncStorage.setItem("roadcrew_github_agenda_cache", JSON.stringify(mapped)).catch(() => {});
+        if (typeof onInstantItems === "function") onInstantItems(mapped);
+        return;
+      }
+    }
+  } catch {}
   try {
     const today = new Date().toISOString().slice(0, 10);
     const cachedRaw = await AsyncStorage.getItem('roadcrew_github_agenda_cache').catch(() => null);
