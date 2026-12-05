@@ -52,9 +52,11 @@ export async function registrarNotificacionsPushAsync() {
       try {
         await Notifications.setNotificationChannelAsync('default', {
           name: 'Alertes RoadCrew',
-          importance: Notifications.AndroidImportance.MAX,
+          // eslint-disable-next-line import/namespace
+          importance: Notifications.AndroidImportance?.MAX || 4,
           vibrationPattern: [0, 250, 150, 250],
-          lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+          // eslint-disable-next-line import/namespace
+          lockscreenVisibility: Notifications.AndroidNotificationVisibility?.PUBLIC || 1,
           sound: 'default',
         });
       } catch {}
