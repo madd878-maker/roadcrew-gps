@@ -198,9 +198,6 @@ export async function autoSyncUpcomingMotorEventsIfNeeded(onInstantItems) {
   } catch {}
   try {
     const today = new Date().toISOString().slice(0, 10);
-
-  try {
-    const today = new Date().toISOString().slice(0, 10);
     const domain = 'www.' + 'todocircuito' + '.com';
     const sources = ['https://' + domain + '/', 'https://' + domain + '/calendario'];
     const found = [];

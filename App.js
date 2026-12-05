@@ -1,3 +1,4 @@
+/* eslint-disable no-use-before-define, no-undef */
 import Svg, { Line, Rect, G, Path, Circle as SvgCircle, Defs, ClipPath } from 'react-native-svg';
 import { SPAIN_RADARS } from './radarsDatabase';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -27,12 +28,12 @@ import * as Linking from 'expo-linking';
 import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import MapView, { Circle, Marker, Polyline } from 'react-native-maps';
 import { Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
-import { sincronitzarRadarsAutomaticament, hasDownloadedZoneNear, downloadAndMergeZoneRadars, clearLocalZoneRadars } from './radarSync';
+import { sincronitzarRadarsAutomaticament, hasDownloadedZoneNear, downloadAndMergeZoneRadars } from './radarSync';
 import SocialCrew from './ModulSocialRoadCrew';
 import CommunityRoutesScreen, { getCommunityRouteTexts } from './CommunityRoutesScreen';
 import IntercomScreen from './IntercomScreen';
 import { buildRecordedRoute, validCoordinate, validRoute as validCommunityRoute } from './communityRoutes';
-import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, publishOnlineRoute, publishRouteHazard, removeRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation } from './firestoreSocial';
+import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, publishOnlineRoute, publishRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation } from './firestoreSocial';
 import { inicialitzarNotificacions, dispararNotificacioLocal } from './pushNotifications';
 import { carService } from './carService';
 import { fetchOsrmRoute } from './osrm';
@@ -54,7 +55,6 @@ import {
    formatDistanceMeters,
   formatDuration,
   getNavigationTexts,
-  getNavigationButtonTexts,
   getStepIcon,
 
 } from './navigation';
@@ -82,7 +82,6 @@ const LEGACY_STORAGE_KEYS = {
   [TIMED_SEGMENTS_STORAGE_KEY]: '@gps-motero/timed-segments-v1',
 };
 const CIRCUIT_START_RADIUS_METERS = 35;
-const CIRCUIT_CHECKPOINT_RADIUS_METERS = 45;
 const MIN_CIRCUIT_DURATION_MS = 15000;
 const TIMED_SEGMENT_RADIUS_METERS = 45;
 const MIN_TIMED_SEGMENT_DURATION_MS = 5000;
@@ -206,7 +205,6 @@ const SECTION_RADARS = [
     end: { latitude: 41.6894, longitude: 2.2612 },
   },
 ];
-const SECTION_RADAR_TRIGGER_KM = 0.08;
 const SECTION_RADAR_MAX_DURATION_MS = 30 * 60 * 1000;
 
 function getDistanceKm(origin, destination) {
@@ -222,28 +220,6 @@ function getDistanceKm(origin, destination) {
       Math.sin(longitudeDifference / 2) ** 2;
 
   return 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
-}
-
-function createFuelStop(origin, destination) {
-  const distanceKm = getDistanceKm(origin, destination);
-  if (distanceKm === 0) return origin;
-
-  const progress = (distanceKm - Math.min(3, distanceKm / 2)) / distanceKm;
-  return {
-    latitude: origin.latitude + (destination.latitude - origin.latitude) * progress,
-    longitude: origin.longitude + (destination.longitude - origin.longitude) * progress,
-  };
-}
-
-function createFuelStopAtDistance(origin, destination, distanceKm) {
-  const totalDistanceKm = getDistanceKm(origin, destination);
-  if (totalDistanceKm === 0) return origin;
-
-  const progress = Math.min(distanceKm, totalDistanceKm) / totalDistanceKm;
-  return {
-    latitude: origin.latitude + (destination.latitude - origin.latitude) * progress,
-    longitude: origin.longitude + (destination.longitude - origin.longitude) * progress,
-  };
 }
 
 function formatTime(milliseconds) {
@@ -484,22 +460,25 @@ function RoadCrewApp() {
   const shareLocationInGroupRef = useRef(true);
 
   useEffect(() => {
+    let stopCC = () => {};
+    let stopLR = () => {};
+    let stopCR = () => {};
+    let stopFr = () => {};
+    let stopArg = () => {};
+
     AsyncStorage.getItem(LEGAL_ACCEPTANCE_STORAGE_KEY).then((val) => { setLegalAccepted(Boolean(val)); }).catch(() => { setLegalAccepted(false); });
     ensureAuthenticatedUid().then((uid) => {
       currentUserUidRef.current = uid;
     });
-    let stopCC = () => {};
     subscribeCollection(['community_circuits'], (items) => setCommunityCircuits(items || [])).then((s) => { stopCC = s; }).catch((err) => {
       console.warn('Failed to subscribe to community circuits:', err);
     });
-    let stopLR = () => {}; let stopCR = () => {};
     subscribeCollection(['circuit_lap_records'], (items) => setGlobalLapRecords(items || [])).then((s) => { stopLR = s; }).catch((err) => {
       console.warn('Failed to subscribe to lap records:', err);
     });
     subscribeCollection(['circuit_reviews'], (items) => setCircuitReviews(items || [])).then((s) => { stopCR = s; }).catch((err) => {
       console.warn('Failed to subscribe to circuit reviews:', err);
     });
-    let stopFr = () => {}; let stopArg = () => {};
     ensureAuthenticatedUid().then((uid) => {
       if (!uid) return;
       subscribeCollection(['users', uid, 'friends'], (items) => setMyOnlineFriends(items || [])).then((s) => { stopFr = s; }).catch((err) => {
