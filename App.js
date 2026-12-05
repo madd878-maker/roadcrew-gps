@@ -2461,8 +2461,28 @@ function RoadCrewApp() {
       playsInSilentMode: true,
       shouldPlayInBackground: true,
       interruptionModeAndroid: 'duckOthers',
+      interruptionModeIOS: 'duckOthers',
       shouldRouteThroughEarpiece: false,
+      allowsRecordingIOS: false,
     }).catch(() => {});
+
+    // Ensure proper audio focus for navigation speech on Android Auto
+    if (Platform.OS === 'android') {
+      try {
+        const { Audio } = require('expo-audio');
+        Audio.setAudioModeAsync({
+          allowsRecordingIOS: false,
+          interruptionModeAndroid: 'duckOthers',
+          interruptionModeIOS: 'duckOthers',
+          playsInSilentMode: true,
+          shouldPlayInBackground: true,
+          shouldRouteThroughEarpiece: false,
+        }).catch(() => {});
+      } catch (e) {
+        // Ignore if already set
+      }
+    }
+
     const unlockTimer = setTimeout(() => {
       if (speechGenRef.current === gen) { isSpeakingRef.current = false; flushSpeechQueue(); }
     }, 6500);
@@ -2479,9 +2499,10 @@ function RoadCrewApp() {
       } catch {}
       if (advance) flushSpeechQueue();
     };
+    const volumeValue = Math.min(1, Math.max(0.1, Number(savedVol) || 1.0));
     const baseOpts = {
       ...(ttsLangRef.current ? { language: ttsLangRef.current } : {}),
-      volume: Math.min(1, Math.max(0.1, savedVol)),
+      volume: volumeValue,
       pitch: 1.02,
       rate: 1.0,
       onDone: () => finish(true),
@@ -2644,14 +2665,16 @@ function RoadCrewApp() {
         const pendingWaypoints = (Array.isArray(routeNodes) ? routeNodes : [])
           .filter((n) => validCoordinate(n) && getDistanceKm(position, n) * 1000 > 65)
           .map((n) => ({ latitude: n.latitude, longitude: n.longitude }));
+        const currentStepIndex = nextStepIndex;
+        const currentSteps = guidanceSteps;
         planRoute([position, ...pendingWaypoints, destination]).then((newRoute) => {
           if (!newRoute || newRoute.length < 2) return;
           setRouteCoordinates(newRoute);
           setNavigationRoute(newRoute);
-          const closestStepIdx = guidanceSteps.findIndex((s, i) => 
-            i > nextStepIndex && getDistanceKm(position, s.location) * 1000 < 100
+          const closestStepIdx = currentSteps.findIndex((s, i) => 
+            i > currentStepIndex && getDistanceKm(position, s.location) * 1000 < 100
           );
-          const nextIdx = closestStepIdx >= 0 ? closestStepIdx : nextStepIndex;
+          const nextIdx = closestStepIdx >= 0 ? closestStepIdx : currentStepIndex;
           setNextStepIndex(nextIdx);
           lastSpokenThresholdRef.current = { stepIndex: nextIdx, bucket: 'reroute' };
         });
