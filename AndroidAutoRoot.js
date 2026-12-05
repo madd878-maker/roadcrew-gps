@@ -1,31 +1,18 @@
-import React, { useEffect } from 'react';
-import { Text, View } from 'react-native';
-import { HybridAutoPlay, MapTemplate } from '@iternio/react-native-auto-play';
+import React from 'react';
+import { Text, View, TouchableOpacity } from 'react-native';
 
-export default function AndroidAutoRoot() {
-  useEffect(() => {
-    try {
-      const mapTpl = new MapTemplate({
-        component: () => (
-          <View style={{ flex: 1, backgroundColor: '#0B0D10', alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: '#00E676', fontSize: 22, fontWeight: '900' }}>ROADCREW GPS</Text>
-          </View>
-        ),
-        onStopNavigation: () => {},
-      });
-      if (typeof mapTpl.setRootTemplate === 'function') {
-        mapTpl.setRootTemplate();
-      } else if (typeof HybridAutoPlay?.setRootTemplate === 'function') {
-        HybridAutoPlay.setRootTemplate(mapTpl.id);
-      }
-    } catch (e) {
-      console.warn('Android Auto MapTemplate init:', e);
-    }
-  }, []);
-
+export default function AndroidAutoRoot({ onStop }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#0B0D10', alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: '#00E676', fontSize: 22, fontWeight: '900' }}>ROADCREW GPS</Text>
+      <Text style={{ color: '#00E676', fontSize: 22, fontWeight: '900', marginBottom: 20 }}>ROADCREW GPS</Text>
+      {onStop && (
+        <TouchableOpacity 
+          onPress={onStop}
+          style={{ paddingHorizontal: 20, paddingVertical: 10, backgroundColor: '#1a1a1a', borderRadius: 8 }}
+        >
+          <Text style={{ color: '#00E676', fontSize: 14 }}>Parar Navegació</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }

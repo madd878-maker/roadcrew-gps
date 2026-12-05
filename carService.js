@@ -71,47 +71,83 @@ function createAndroidAutoAdapter() {
     return {
       isSupported: true,
       start: () => {
-        if (!MapTemplate || !HybridAutoPlay) return () => {};
+        if (!MapTemplate || !HybridAutoPlay) {
+          console.warn('Android Auto: MapTemplate o HybridAutoPlay no disponibles');
+          return () => {};
+        }
 
         const setupAuto = () => {
           try {
             mapTemplate = new MapTemplate({
               component: AndroidAutoRoot,
-              onStopNavigation: () => {},
+              onStopNavigation: () => {
+                console.info('Android Auto: Navigation stopped by user');
+                mapTemplate = null;
+              },
             });
-            mapTemplate.setRootTemplate?.();
+            
+            // Correcte: utilitzar HybridAutoPlay.setRootTemplate()
+            if (typeof HybridAutoPlay.setRootTemplate === 'function') {
+              HybridAutoPlay.setRootTemplate(mapTemplate);
+            } else {
+              console.warn('Android Auto: setRootTemplate not available');
+            }
           } catch (error) {
-            console.warn('Android Auto: error iniciant plantilla de mapa.', error);
+            console.error('Android Auto: failed to setup map template:', error);
           }
         };
 
-        const sub = HybridAutoPlay.addListener?.('didConnect', setupAuto);
-        if (HybridAutoPlay.isConnected?.()) setupAuto();
+        try {
+          const sub1 = HybridAutoPlay.addListener?.('didConnect', setupAuto);
+          const sub2 = HybridAutoPlay.addListener?.('didDisconnect', () => {
+            mapTemplate = null;
+            console.info('Android Auto: disconnected');
+          });
+          
+          if (HybridAutoPlay.isConnected?.()) setupAuto();
 
-        return () => {
-          sub?.remove?.();
-          mapTemplate = null;
-        };
+          return () => {
+            sub1?.remove?.();
+            sub2?.remove?.();
+            mapTemplate = null;
+          };
+        } catch (error) {
+          console.error('Android Auto: failed to add listeners:', error);
+          return () => {};
+        }
       },
       setRoute: (coordinates) => {
-        if (!mapTemplate || coordinates.length < 2) return;
+        if (!mapTemplate || !Array.isArray(coordinates) || coordinates.length < 2) {
+          return;
+        }
         try {
-          mapTemplate.updateRoutes?.([{ coordinates }]);
+          // Intentar updateRoutes si existeix
+          if (typeof mapTemplate.updateRoutes === 'function') {
+            mapTemplate.updateRoutes([{ coordinates }]);
+          } else if (typeof mapTemplate.setRoute === 'function') {
+            mapTemplate.setRoute({ coordinates });
+          } else {
+            console.warn('Android Auto: setRoute/updateRoutes not available');
+          }
         } catch (error) {
-          console.warn('Android Auto: error dibuixant ruta.', error);
+          console.warn('Android Auto: failed to set route:', error);
         }
       },
       clearRoute: () => {
         if (!mapTemplate) return;
         try {
-          mapTemplate.updateRoutes?.([]);
+          if (typeof mapTemplate.updateRoutes === 'function') {
+            mapTemplate.updateRoutes([]);
+          } else if (typeof mapTemplate.clearRoute === 'function') {
+            mapTemplate.clearRoute();
+          }
         } catch (error) {
-          console.warn('Android Auto: error esborrant ruta.', error);
+          console.warn('Android Auto: failed to clear route:', error);
         }
       },
     };
   } catch (error) {
-    console.warn('Android Auto: mòdul natiu no disponible.', error);
+    console.warn('Android Auto: native module not available:', error);
     return noopAdapter;
   }
 }
