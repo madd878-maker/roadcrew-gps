@@ -4839,7 +4839,7 @@ useEffect(() => {
         )}
                {userLocation && (
           <Marker
-            key={`user-ptr-${pointerIcon}-${missileExploding ? 'boom' : (pointerIcon.startsWith('missile') ? Math.round((speedKmh || 0) / 5) : 0)}`}
+            key={`user-ptr-${pointerIcon}-${missileExploding ? 'boom' : 'normal'}`}
             coordinate={userLocation}
             title={t.vehicle}
             anchor={{ x: 0.5, y: 0.5 }}
