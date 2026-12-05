@@ -2502,6 +2502,7 @@ function RoadCrewApp() {
 
   const enqueueSpeech = useCallback((phrase, { interrupt = false } = {}) => {
     const clean = String(phrase || '').trim();
+    if (!clean) return;
     if (interrupt) {
       speechGenRef.current += 1;
       speechQueueRef.current = [clean];
@@ -2515,14 +2516,18 @@ function RoadCrewApp() {
   }, [flushSpeechQueue]);
 
   const speakStep = useCallback(
-    (step, distanceM) => {
+    (step, distanceM, nextStep = null) => {
       const now = Date.now();
       if (now - lastSpokenStepAtRef.current < 4500 && distanceM > 70) return;
       lastSpokenStepAtRef.current = now;
       const instruction = describeStepVoice(step, navTexts);
       const unit = { ca: 'metres', es: 'metros', en: 'meters', fr: 'mètres', de: 'Meter' }[languageCode] || 'meters';
       const roundedDist = distanceM >= 1000 ? `${(distanceM / 1000).toFixed(1)} km` : `${Math.max(50, Math.round(distanceM / 50) * 50)} ${unit}`;
-      const phrase = distanceM > 75 ? `${navTexts.inDistance} ${roundedDist}, ${instruction}` : instruction;
+      let phrase = distanceM > 75 ? `${navTexts.inDistance} ${roundedDist}, ${instruction}` : instruction;
+      if (nextStep && distanceM < 200 && nextStep.type !== 'arrive') {
+        const nextInstruction = describeStepVoice(nextStep, navTexts);
+        phrase += `, ${nextInstruction}`;
+      }
       enqueueSpeech(phrase, { interrupt: true });
     },
     [navTexts, enqueueSpeech, languageCode],
@@ -2552,9 +2557,11 @@ function RoadCrewApp() {
 
   const handleStopNavigation = () => {
     setRoutePaused(false);
+    speechGenRef.current += 1;
     speechQueueRef.current = [];
     isSpeakingRef.current = false;
-    Speech.stop();
+    lastSpokenStepAtRef.current = 0;
+    try { Speech.stop(); } catch {}
     setNavigationRoute(null);
     lastSpokenThresholdRef.current = { stepIndex: -1, bucket: null };
     mapRef.current?.animateCamera({ center: location, heading: headingUpRef.current ? (headingRef.current ?? 0) : 0, pitch: headingUpRef.current ? 35 : 0, zoom: 15 }, { duration: 500 });
@@ -2641,12 +2648,19 @@ function RoadCrewApp() {
           if (!newRoute || newRoute.length < 2) return;
           setRouteCoordinates(newRoute);
           setNavigationRoute(newRoute);
-          setNextStepIndex(0);
-          lastSpokenThresholdRef.current = { stepIndex: 0, bucket: 'reroute' };
+          const closestStepIdx = guidanceSteps.findIndex((s, i) => 
+            i > nextStepIndex && getDistanceKm(position, s.location) * 1000 < 100
+          );
+          const nextIdx = closestStepIdx >= 0 ? closestStepIdx : nextStepIndex;
+          setNextStepIndex(nextIdx);
+          lastSpokenThresholdRef.current = { stepIndex: nextIdx, bucket: 'reroute' };
         });
       }
     };
-  });
+  }, [navigationActive, destination, guidanceSteps, nextStepIndex, routeCoordinates, routeNodes, 
+      navTexts, enqueueSpeech, languageCode, speakStep, navKeepAlivePlayer, pointerIcon, 
+      setMissileExploding, navKeepAlivePlayer, handleSaveCurrentRouteToHistory, 
+      setFollowUser, planRoute, locationRef]);
 
 
   const promptToTimeRouteSegment = (path) => {
