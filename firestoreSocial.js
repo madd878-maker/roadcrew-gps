@@ -753,16 +753,20 @@ export async function removeRouteHazard(hazardId) {
 
 export async function deleteOnlineRoute(routeId) {
   if (!routeId) return;
-  await ensureFirebaseUser();
+  const user = await ensureFirebaseUser();
   const db = database();
+  
+  const routeDoc = await getDoc(doc(db, 'community_routes', String(routeId)));
+  if (!routeDoc.exists()) throw new Error('Route not found');
+  if (routeDoc.data().authorId !== user.uid) {
+    throw new Error('Only the route author can delete this route');
+  }
+  
   await deleteDoc(doc(db, 'community_routes', String(routeId)));
 }
 
 export async function clearAllCommunityRoutes() {
-  await ensureFirebaseUser();
-  const db = database();
-  const snap = await getDocs(collection(db, 'community_routes'));
-  await Promise.all(snap.docs.map((item) => deleteDoc(doc(db, 'community_routes', item.id))));
+  throw new Error('clearAllCommunityRoutes is deprecated and disabled for safety. Use deleteOnlineRoute for individual routes.');
 }
 
 export async function publishCommunityCircuit({ name, countryCode = 'ES', countryFlag = '🇪🇸', countryLabel = 'España', distanceKm = 0, coordinates = [], authorName = 'Pilot' }) {
