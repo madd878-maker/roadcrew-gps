@@ -31,7 +31,7 @@ module.exports = function withAndroidAuto(config) {
     },
   ]);
 
-  return withAndroidManifest(config, (cfg) => {
+  config = withAndroidManifest(config, (cfg) => {
     const manifest = cfg.modResults.manifest;
 
     if (!manifest['uses-permission']) manifest['uses-permission'] = [];
@@ -41,6 +41,7 @@ module.exports = function withAndroidAuto(config) {
       'androidx.car.app.ACCESS_SURFACE',
       'android.permission.FOREGROUND_SERVICE',
       'android.permission.FOREGROUND_SERVICE_LOCATION',
+      'android.permission.ACCESS_BACKGROUND_LOCATION',
     ];
     for (const perm of requiredPerms) {
       if (!manifest['uses-permission'].some((p) => p.$?.['android:name'] === perm)) {
@@ -78,11 +79,22 @@ module.exports = function withAndroidAuto(config) {
             'android:name': serviceName,
             'android:exported': 'true',
             'android:foregroundServiceType': 'location',
+            'android:process': ':carapp',
+            'android:stopWithTask': 'false',
           },
           'intent-filter': [
             {
-              action: [{ $: { 'android:name': 'androidx.car.app.CarAppService' } }],
-              category: [{ $: { 'android:name': 'androidx.car.app.category.NAVIGATION' } }],
+              action: [
+                { $: { 'android:name': 'androidx.car.app.CarAppService' } },
+                { $: { 'android:name': 'android.intent.action.VIEW' } },
+              ],
+              category: [
+                { $: { 'android:name': 'androidx.car.app.category.NAVIGATION' } },
+                { $: { 'android:name': 'android.intent.category.DEFAULT' } },
+              ],
+              data: [
+                { $: { 'android:scheme': 'roadcrew' } },
+              ],
             },
           ],
         });
