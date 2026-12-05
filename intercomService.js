@@ -3,7 +3,7 @@ import { ensureFirebaseUser } from './firebaseAuth';
 import { initializeFirebase } from './firebaseConfig';
 
 const LEASE_MS = 45000;
-const MAX_PILOTS = 8;
+const MAX_PILOTS = 12;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function activeParticipants(participants, now = Date.now()) {
