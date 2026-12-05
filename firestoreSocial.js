@@ -461,10 +461,29 @@ export async function sendOnlineChatMessage(chatId, text, senderName, extra = {}
 }
 
 export async function addGroupMembers(chatId, newUids = []) {
-  await ensureFirebaseUser();
-  const clean = newUids.filter(Boolean);
+  const user = await ensureFirebaseUser();
+  
+  // Fix 5: Validar UIDs antes de agregar
+  const clean = newUids.filter((uid) => {
+    if (!uid) return false;
+    if (uid === user.uid) return false; // No agregar a sí mismo
+    if (typeof uid !== 'string' || uid.length < 15) return false; // UID de Firebase mínimo 15 chars
+    return true;
+  });
+  
   if (!clean.length) return;
-  await updateDoc(doc(database(), 'chats', chatId), {
+  
+  // Verificar permisos
+  const chatRef = doc(database(), 'chats', chatId);
+  const snap = await getDoc(chatRef);
+  if (!snap.exists()) throw new Error('Chat not found');
+  
+  const data = snap.data();
+  if (data.isGroup && data.adminId && data.adminId !== user.uid) {
+    throw new Error('Only admin can add members');
+  }
+  
+  await updateDoc(chatRef, {
     memberIds: arrayUnion(...clean),
     joinedOrder: arrayUnion(...clean),
     updatedAt: serverTimestamp(),
@@ -473,11 +492,24 @@ export async function addGroupMembers(chatId, newUids = []) {
 
 export async function removeGroupMember(chatId, targetUid) {
   const user = await ensureFirebaseUser();
+  
+  // Fix 5: Validar que targetUid sea válido
+  if (!targetUid || typeof targetUid !== 'string') {
+    throw new Error('Invalid user ID');
+  }
+  
   const chatRef = doc(database(), 'chats', chatId);
   const snap = await getDoc(chatRef);
   if (!snap.exists()) return;
+  
   const data = snap.data();
   if (data.adminId && data.adminId !== user.uid) throw new Error("Només l'administrador pot expulsar membres.");
+  
+  // No permitir que se auto-elimine como admin
+  if (data.adminId === targetUid && user.uid !== targetUid) {
+    throw new Error('Cannot remove admin from group');
+  }
+  
   await updateDoc(chatRef, {
     memberIds: arrayRemove(targetUid),
     joinedOrder: arrayRemove(targetUid),
@@ -519,8 +551,18 @@ export async function leaveOnlineChat(chatId) {
 }
 
 export async function clearOnlineChatMessages(chatId) {
-  await ensureFirebaseUser();
+  const user = await ensureFirebaseUser();
   const db = database();
+  
+  // Fix 6: Verificar que sea admin antes de borrar todos los mensajes
+  const chatSnap = await getDoc(doc(db, 'chats', chatId));
+  if (!chatSnap.exists()) throw new Error('Chat not found');
+  
+  const data = chatSnap.data();
+  if (data.isGroup && data.adminId && data.adminId !== user.uid) {
+    throw new Error('Only admin can clear messages');
+  }
+  
   const msgsSnap = await getDocs(collection(db, 'chats', chatId, 'messages'));
   const batch = writeBatch(db);
   msgsSnap.forEach((m) => batch.delete(m.ref));

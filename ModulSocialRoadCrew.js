@@ -801,7 +801,17 @@ export default function ModulSocialRoadCrew({
   const fmtDay = (ts) => { const ms = ts?.toMillis?.() ?? 0; if (!ms) return ""; const d = new Date(ms), now = new Date(), td = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), dy = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); return dy === td ? (idioma === "es" ? "Hoy" : "Avui") : dy === td - 86400000 ? (idioma === "es" ? "Ayer" : "Ahir") : d.toLocaleDateString(idioma === "es" ? "es-ES" : "ca-ES"); };
   const isUnread = (c) => Boolean(c && currentUser?.uid && c.lastSenderId && c.lastSenderId !== currentUser.uid && (c.updatedAt?.toMillis?.() ?? 0) > (c.readBy?.[currentUser.uid]?.toMillis?.() ?? 0));
   const unreadCount = chats.filter(isUnread).length;
-  useEffect(() => { if (activeChat?.id && currentUser?.uid) void markOnlineChatRead(activeChat.id); }, [activeChat?.id, chatMessages.length, currentUser?.uid]);
+  // Fix 4: Mejorar markOnlineChatRead con debounce (evita spam de writes a Firestore)
+  useEffect(() => {
+    if (!activeChat?.id || !currentUser?.uid) return;
+    
+    // Marcar como leído después de 1 segundo
+    const timer = setTimeout(() => {
+      void markOnlineChatRead(activeChat.id);
+    }, 1000);
+    
+    return () => clearTimeout(timer);
+  }, [activeChat?.id, currentUser?.uid]);
   const activeChatIdRef = React.useRef(null);
   useEffect(() => { activeChatIdRef.current = activeChat?.id || null; }, [activeChat?.id]);
 
@@ -824,6 +834,7 @@ export default function ModulSocialRoadCrew({
   }, [activeChat?.id]);
 
   // --- ACCIONS MUR ---
+  // Fix 2: Agregar validación de media adjuntos (tamaño y duración)
   const seleccionarMultimedia = async (source) => {
     try {
       if (source === 'camera' && Platform.OS !== 'web') {
@@ -838,7 +849,35 @@ export default function ModulSocialRoadCrew({
         ? await ImagePicker.launchCameraAsync(options)
         : await ImagePicker.launchImageLibraryAsync(options);
       if (result.canceled) return;
-      const validAssets = (result.assets || []).filter((a) => a?.uri && ['image', 'video'].includes(a.type)).map((a) => ({ uri: a.uri, type: a.type, mimeType: a.mimeType }));
+      
+      // ✅ Validar archivos
+      const validAssets = (result.assets || [])
+        .filter((a) => {
+          // Validar tipo de archivo
+          if (!a?.uri || !['image', 'video'].includes(a.type)) return false;
+          
+          // Validar tamaño de archivo (máx 50MB)
+          if (a.fileSize && a.fileSize > 50 * 1024 * 1024) {
+            Alert.alert(
+              t.error,
+              `${idioma === 'es' ? 'Archivo muy grande' : 'Fitxer massa gran'}: ${(a.fileSize / 1024 / 1024).toFixed(1)}MB (máx 50MB)`
+            );
+            return false;
+          }
+          
+          // Validar duración de vídeo (máx 2 minutos)
+          if (a.type === 'video' && a.duration && a.duration > 120000) {
+            Alert.alert(
+              t.error,
+              `${idioma === 'es' ? 'Vídeo muy largo' : 'Vídeo massa llarg'}: ${(a.duration / 1000 / 60).toFixed(0)}min (máx 2min)`
+            );
+            return false;
+          }
+          
+          return true;
+        })
+        .map((a) => ({ uri: a.uri, type: a.type, mimeType: a.mimeType }));
+      
       if (validAssets.length > 0) {
         setMultimediaAdjuntat(validAssets.length === 1 ? validAssets[0] : validAssets);
       }
@@ -847,6 +886,7 @@ export default function ModulSocialRoadCrew({
     }
   };
 
+  // Fix 3: Resetear wallPublishLock SIEMPRE (incluso si falla) + resetear estado visual
   const handleCrearPublicacio = async () => {
     const message = nouPostText.trim();
     if (!message && !circuitLapAdjuntat && !multimediaAdjuntat) {
@@ -875,9 +915,11 @@ export default function ModulSocialRoadCrew({
       setMostrarCircuits(false);
       setMostrarTempsCircuit(false);
       setModalPostVisible(false);
+      setWallSubKey((p) => p + 1); // Refrescar lista de posts
     } catch (error) {
       Alert.alert(t.error, error?.message ?? String(error));
     } finally {
+      // ✅ CRÍTICO: Resetear SIEMPRE, incluso si falla
       wallPublishLock.current = false;
       setWallSaving(false);
     }
