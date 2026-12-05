@@ -1,7 +1,7 @@
 import { UNIVERSAL_MOTOR_EVENTS_CATALOG } from './universalMotorEventsCatalog';
 import { OFFICIAL_TRACKDAYS_CATALOG } from './trackdaysCatalog';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { addDoc, collection, getFirestore, onSnapshot, orderBy, query, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, getFirestore, onSnapshot, orderBy, query, serverTimestamp, setDoc, doc } from 'firebase/firestore';
 import { ensureFirebaseUser } from './firebaseAuth';
 import { initializeFirebase } from './firebaseConfig';
 
@@ -128,7 +128,9 @@ export async function autoSyncUpcomingMotorEventsIfNeeded(onInstantItems) {
       try {
         const cached = JSON.parse(cachedRaw);
         if (Array.isArray(cached) && cached.length > 0) onInstantItems(cached);
-      } catch {}
+      } catch (err) {
+        console.warn('Failed to parse cached GitHub events:', err);
+      }
     }
     const res = await fetch(`${GITHUB_AGENDA_URL}?t=${Date.now()}`);
     if (res.ok) {
@@ -155,7 +157,9 @@ export async function autoSyncUpcomingMotorEventsIfNeeded(onInstantItems) {
         return;
       }
     }
-  } catch {}
+  } catch (err) {
+    console.warn('Failed to fetch GitHub motor events:', err);
+  }
   try {
     const today = new Date().toISOString().slice(0, 10);
     const cachedRaw = await AsyncStorage.getItem('roadcrew_github_agenda_cache').catch(() => null);
@@ -163,7 +167,9 @@ export async function autoSyncUpcomingMotorEventsIfNeeded(onInstantItems) {
       try {
         const cached = JSON.parse(cachedRaw);
         if (Array.isArray(cached) && cached.length > 0) onInstantItems(cached);
-      } catch {}
+      } catch (err) {
+        console.warn('Failed to parse GitHub agenda cache (second attempt):', err);
+      }
     }
     const res = await fetch(`${GITHUB_AGENDA_URL}?t=${Date.now()}`);
     if (res.ok) {
@@ -201,7 +207,7 @@ export async function autoSyncUpcomingMotorEventsIfNeeded(onInstantItems) {
 
     for (const rawUrl of sources) {
       try {
-        const res = await fetch(`https://allorigins.win{encodeURIComponent(rawUrl)}`);
+        const res = await fetch(`https://allorigins.win/?url=${encodeURIComponent(rawUrl)}`);
         const json = await res.json();
         const html = String(json?.contents || '');
         const plain = html.replace(/<[^>]+>/g, ' ');
@@ -230,7 +236,9 @@ export async function autoSyncUpcomingMotorEventsIfNeeded(onInstantItems) {
             });
           }
         }
-      } catch {}
+      } catch (err) {
+        console.warn('Failed to parse todocircuito events:', err);
+      }
     }
 
     found.sort((a, b) => a.dateStr.localeCompare(b.dateStr));
@@ -239,8 +247,12 @@ export async function autoSyncUpcomingMotorEventsIfNeeded(onInstantItems) {
     }
     await ensureFirebaseUser();
     const db = getFirestore(initializeFirebase());
-    for (const item of found.slice(0, 30)) {
-      setDoc(doc(db, 'motor_events', item.id), { ...item, authorName: 'RoadCrew Agenda' }, { merge: true }).catch(() => {});
-    }
-  } catch {}
+    await Promise.all(found.slice(0, 30).map(item => 
+      setDoc(doc(db, 'motor_events', item.id), { ...item, authorName: 'RoadCrew Agenda' }, { merge: true }).catch((err) => {
+        console.warn('Failed to save motor event:', item.id, err);
+      })
+    ));
+  } catch (err) {
+    console.error('Motor POI sync failed:', err);
+  }
 }

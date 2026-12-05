@@ -51,7 +51,7 @@ export async function searchNearbyRestaurantsOSM(coords, queryText = '', radiusK
   const q = queryText.trim().toLowerCase();
   const overpassQuery = `[out:json][timeout:12];(node["amenity"~"^(restaurant|bar|cafe|pub)$"](around:${radiusM},${lat},${lon});way["amenity"~"^(restaurant|bar|cafe|pub)$"](around:${radiusM},${lat},${lon}););out center 45;`;
   try {
-    const res = await fetch('https://overpass-api.de', {
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'RoadCrewApp/1.0' },
       body: `data=${encodeURIComponent(overpassQuery)}`,

@@ -108,6 +108,10 @@ export async function enviarPushRemota(targetUids = [], { title, body, data = {}
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify(messages),
-    }).catch(() => {});
-  } catch {}
+    }).catch((err) => {
+      console.warn('Failed to send push notification:', err);
+    });
+  } catch (err) {
+    console.error('Push notification service error:', err);
+  }
 }

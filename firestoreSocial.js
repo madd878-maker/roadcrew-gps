@@ -11,21 +11,48 @@ function database() {
 
 function readWallMedia(uri) {
   return new Promise((resolve, reject) => {
+    // Validar URI
+    if (!uri || typeof uri !== 'string') {
+      reject(new Error('Invalid media URI'));
+      return;
+    }
+    
     const request = new XMLHttpRequest();
     request.open('GET', uri, true);
     request.responseType = 'blob';
+    request.timeout = 30000; // 30 segundo timeout
     request.onload = () => {
       const blob = request.response;
       const localSuccess = request.status === 0 && !/^https?:/i.test(uri);
+      
+      // Validar MIME type
+      const mimeType = blob?.type || request.getResponseHeader('content-type') || '';
+      const allowedMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4', 'video/quicktime'];
+      const isValidMime = allowedMimes.some(mime => mimeType.includes(mime));
+      
+      // Validar tamaño (max 100MB para media)
+      const maxSize = 100 * 1024 * 1024;
+      if (blob && blob.size > maxSize) {
+        blob?.close?.();
+        reject(new Error(`Media file too large (${(blob.size / 1024 / 1024).toFixed(2)}MB). Maximum size is ${maxSize / 1024 / 1024}MB.`));
+        return;
+      }
+      
       if ((!localSuccess && (request.status < 200 || request.status >= 300)) || !blob) {
         blob?.close?.();
         reject(new Error(`Failed to read wall media (status ${request.status}). Select the file again and retry.`));
         return;
       }
+      
+      if (!isValidMime && /^https?:/i.test(uri)) {
+        console.warn('Warning: Unexpected MIME type for media:', mimeType);
+      }
+      
       resolve(blob);
     };
     request.onerror = () => reject(new Error('Failed to read wall media. Select the file again and retry.'));
     request.onabort = () => reject(new Error('Reading wall media was cancelled.'));
+    request.ontimeout = () => reject(new Error('Media request timed out. Check your connection and try again.'));
     request.send();
   });
 }
