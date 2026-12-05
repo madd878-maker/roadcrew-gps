@@ -487,18 +487,28 @@ function RoadCrewApp() {
       currentUserUidRef.current = uid;
     });
     let stopCC = () => {};
-    subscribeCollection(['community_circuits'], (items) => setCommunityCircuits(items || [])).then((s) => { stopCC = s; }).catch(() => {});
+    subscribeCollection(['community_circuits'], (items) => setCommunityCircuits(items || [])).then((s) => { stopCC = s; }).catch((err) => {
+      console.warn('Failed to subscribe to community circuits:', err);
+    });
     let stopLR = () => {}; let stopCR = () => {};
-    subscribeCollection(['circuit_lap_records'], (items) => setGlobalLapRecords(items || [])).then((s) => { stopLR = s; }).catch(() => {});
-    subscribeCollection(['circuit_reviews'], (items) => setCircuitReviews(items || [])).then((s) => { stopCR = s; }).catch(() => {});
+    subscribeCollection(['circuit_lap_records'], (items) => setGlobalLapRecords(items || [])).then((s) => { stopLR = s; }).catch((err) => {
+      console.warn('Failed to subscribe to lap records:', err);
+    });
+    subscribeCollection(['circuit_reviews'], (items) => setCircuitReviews(items || [])).then((s) => { stopCR = s; }).catch((err) => {
+      console.warn('Failed to subscribe to circuit reviews:', err);
+    });
     let stopFr = () => {}; let stopArg = () => {};
     ensureAuthenticatedUid().then((uid) => {
       if (!uid) return;
-      subscribeCollection(['users', uid, 'friends'], (items) => setMyOnlineFriends(items || [])).then((s) => { stopFr = s; }).catch(() => {});
+      subscribeCollection(['users', uid, 'friends'], (items) => setMyOnlineFriends(items || [])).then((s) => { stopFr = s; }).catch((err) => {
+        console.warn('Failed to subscribe to friends:', err);
+      });
       subscribeCollection(['active_route_groups'], (items) => {
         const inv = (items || []).find((g) => g.active && g.hostId !== uid && Array.isArray(g.invitedUids) && g.invitedUids.includes(uid));
         setIncomingRouteInvite(inv || null);
-      }).then((s) => { stopArg = s; }).catch(() => {});
+      }).then((s) => { stopArg = s; }).catch((err) => {
+        console.warn('Failed to subscribe to active route groups:', err);
+      });
     });
     return () => {
       if (riderLabelTimeoutRef.current) clearTimeout(riderLabelTimeoutRef.current);
@@ -576,7 +586,9 @@ function RoadCrewApp() {
         if (pairs[1][1] === 'menu') { setSubSeccio('principal'); setMenuVisible(true); }
         else if (pairs[1][1] === 'mur') { setSocialInitialTab('mur'); setSubSeccio('mural'); setMenuVisible(true); }
       }
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn('Failed to load default start screen:', err);
+    });
   }, []);
   const [legalAccepted, setLegalAccepted] = useState(true);
   const [legalCheckChecked, setLegalCheckChecked] = useState(false);
@@ -590,7 +602,7 @@ function RoadCrewApp() {
   const [routeNameDialog, setRouteNameDialog] = useState(null);
   const [routeHistoryStatus, setRouteHistoryStatus] = useState('loading');
   const recordingRef = useRef(null);
-  const recordingSaveLock = useRef(false);
+  const recordingSaveLockRef = useRef(Promise.resolve());
   const routeHistoryVersion = useRef(0);
   const publishingRouteLock = useRef(false);
   const [gpsReady, setGpsReady] = useState(false);
@@ -852,7 +864,9 @@ function RoadCrewApp() {
     };
     Notifications.getLastNotificationResponseAsync().then((resp) => {
       if (resp?.notification?.request?.content?.data) handleNotifPayload(resp.notification.request.content.data);
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn('Failed to get last notification response:', err);
+    });
     const subscriptionResponse = Notifications.addNotificationResponseReceivedListener((resp) => {
       handleNotifPayload(resp?.notification?.request?.content?.data);
     });
@@ -954,7 +968,7 @@ function RoadCrewApp() {
         aspect: Array.of(1, 1),
         quality: 0.7,
       });
-      if (result.canceled || !result.assets && result.assets.at(0)?.uri) return;
+      if (result.canceled || !result.assets || !result.assets.at(0)?.uri) return;
       const localUri = result.assets.at(0).uri;
       setDriverAvatarUrl(localUri);
       setAvatarUploading(true);
@@ -1296,7 +1310,9 @@ function RoadCrewApp() {
         if (parsedRoute?.destination) {
           handleLoadSharedRouteFromSocial(parsedRoute);
         }
-      } catch {}
+      } catch (e) {
+        console.warn('Failed to parse shared route URL:', e);
+      }
       return;
     }
 
@@ -1461,7 +1477,9 @@ function RoadCrewApp() {
         maxSpeedKmh: maxSpeed,
         avgSpeedKmh: avgSpeed,
       };
-      if (!circuit.isDemo) { publishCircuitLapRecord({ circuitKey: matchCircuitKey(circuit.name), circuitName: circuit.name, timeMs: lapTime, driverName: lapRecord.driverName, vehicle: vehicleLabel }).catch(() => {}); }
+      if (!circuit.isDemo) { publishCircuitLapRecord({ circuitKey: matchCircuitKey(circuit.name), circuitName: circuit.name, timeMs: lapTime, driverName: lapRecord.driverName, vehicle: vehicleLabel }).catch((err) => {
+        console.warn('Failed to publish circuit lap record:', err);
+      }); }
       const topLaps = [...(circuit.topLaps ?? []), lapRecord]
         .sort((a, b) => a.timeMs - b.timeMs)
         .slice(0, 10);
@@ -1507,7 +1525,9 @@ function RoadCrewApp() {
         setCircuitDetail((prev) =>
           prev?.id === latestCircuit.id ? enrichedCircuits.find((c) => c.id === latestCircuit.id) ?? prev : prev,
         );
-        AsyncStorage.setItem(CIRCUIT_HISTORY_STORAGE_KEY, JSON.stringify(enrichedCircuits)).catch(() => {});
+        AsyncStorage.setItem(CIRCUIT_HISTORY_STORAGE_KEY, JSON.stringify(enrichedCircuits)).catch((err) => {
+          console.warn('Failed to save circuit history:', err);
+        });
       });
       return latestCircuit;
     },
@@ -1791,7 +1811,9 @@ function RoadCrewApp() {
       await saveOrRateBikerSpot({ existingSpotId: selectedFoodSpot?.id, name: finalName, latitude: refPt.latitude, longitude: refPt.longitude, rating: newSpotRating, comment: newSpotComment, authorName: driverName.trim() || "Rider", photoUrl: uploadedUrl });
       if (shareSpotToWall) {
         const stars = "★".repeat(newSpotRating) + "☆".repeat(5 - newSpotRating);
-        await createWallPost({ text: `🍽️ ${finalName} (${stars})${newSpotComment.trim() ? `\n${newSpotComment.trim()}` : ""}`, authorName: driverName.trim() || "Rider", vehicleName: (vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.name || "", multimedia: uploadedUrl ? { uri: uploadedUrl, type: "image" } : null }).catch(() => {});
+        await createWallPost({ text: `🍽️ ${finalName} (${stars})${newSpotComment.trim() ? `\n${newSpotComment.trim()}` : ""}`, authorName: driverName.trim() || "Rider", vehicleName: (vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.name || "", multimedia: uploadedUrl ? { uri: uploadedUrl, type: "image" } : null }).catch((err) => {
+          console.warn('Failed to publish food spot to wall:', err);
+        });
       }
       setNewSpotName(""); setNewSpotComment(""); setNewSpotPhotoUri(""); setSelectedFoodSpot(null); setFoodModalVisible(false);
     } finally { setSavingFoodSpot(false); }
@@ -2396,7 +2418,9 @@ function RoadCrewApp() {
     AsyncStorage.multiGet(['roadcrew_tts_volume', 'roadcrew_tts_voice']).then((pairs) => {
       if (pairs[0]?.[1] !== null && pairs[0]?.[1] !== undefined) setTtsVolume(Math.round(Number(pairs[0][1]) * 100));
       if (pairs[1]?.[1]) setSelectedTtsVoice(pairs[1][1]);
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn('Failed to load TTS preferences:', err);
+    });
   }, []);
 
   useEffect(() => {
@@ -3009,7 +3033,9 @@ function RoadCrewApp() {
       multimedia: snap,
       multimediaList: snap ? [snap] : [],
       sharedRoute: payload.routeData,
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn('Failed to create wall post from timed segment:', err);
+    });
     setSocialInitialTab('mur');
     setSubSeccio('mural');
     setMenuVisible(true);
@@ -3302,7 +3328,9 @@ function RoadCrewApp() {
       setSavedCircuits(nextCircuits);
       if (circuitVisibility === 'public' && !circuitIsDemo) {
         const sc = CIRCUIT_COUNTRIES.find((c) => c.code === circuitCountryCode) || CIRCUIT_COUNTRIES[0];
-        await publishCommunityCircuit({ name, countryCode: sc.code, countryFlag: sc.flag, countryLabel: sc.label, distanceKm, coordinates: circuitTrack, authorName: driverName.trim() || 'Pilot' }).catch(() => {});
+        await publishCommunityCircuit({ name, countryCode: sc.code, countryFlag: sc.flag, countryLabel: sc.label, distanceKm, coordinates: circuitTrack, authorName: driverName.trim() || 'Pilot' }).catch((err) => {
+          console.warn('Failed to publish community circuit:', err);
+        });
       }
       setCircuitVisibility('public');
       setCircuitSaveVisible(false);
@@ -3482,42 +3510,47 @@ function RoadCrewApp() {
 
   const saveRecordedRoute = async () => {
     const recording = recordingRef.current;
-    if (!recording || recordingSaveLock.current) return;
-    if (recording.coordinates.length < 2) {
+    if (!recording || recording.coordinates.length < 2) {
+      if (!recording) return;
       setConfirmDialog({ title: recordingText.name, message: recordingText.short, confirmText: 'OK', hideCancel: true });
       return;
     }
-    recording.active = false;
-    recording.endedAt ??= Date.now();
-    recordingSaveLock.current = true;
+    
     setRecordingStatus('saving');
-    try {
-      const { route, errors } = await buildRecordedRoute({
-        ...recording,
-        name: `${recordingText.name} · ${new Date(recording.startedAt).toLocaleString(languageCode)}`,
-      }, Location.reverseGeocodeAsync);
-      const existing = await readRouteHistory();
-      const next = [route, ...existing.filter((item) => String(item.id) !== String(route.id))];
-      routeHistoryVersion.current += 1;
-      await AsyncStorage.setItem(ROUTES_HISTORY_STORAGE_KEY, JSON.stringify(next));
-      currentRouteSavedRef.current = true;
-      setSavedRoutes(next);
-      setRouteHistoryStatus('ready');
-      setRecordedRoute(route);
-      recordingRef.current = null;
-      setRecordingStatus('complete');
-      if (errors.length) {
-        errors.forEach((error) => console.warn('Route reverse geocoding failed:', error));
-        setConfirmDialog({ title: recordingText.saved, message: recordingText.names, confirmText: 'OK', hideCancel: true });
+    recordingSaveLockRef.current = recordingSaveLockRef.current.then(async () => {
+      try {
+        recording.active = false;
+        recording.endedAt ??= Date.now();
+        const locale = typeof languageCode === 'string' && languageCode.length > 0 ? languageCode : 'ca-ES';
+        const { route, errors } = await buildRecordedRoute({
+          ...recording,
+          name: `${recordingText.name} · ${new Date(recording.startedAt).toLocaleString(locale)}`,
+        }, Location.reverseGeocodeAsync);
+        const existing = await readRouteHistory();
+        const next = [route, ...existing.filter((item) => String(item.id) !== String(route.id))];
+        routeHistoryVersion.current += 1;
+        await AsyncStorage.setItem(ROUTES_HISTORY_STORAGE_KEY, JSON.stringify(next));
+        currentRouteSavedRef.current = true;
+        setSavedRoutes(next);
+        setRouteHistoryStatus('ready');
+        setRecordedRoute(route);
+        recordingRef.current = null;
+        setRecordingStatus('complete');
+        if (errors.length) {
+          errors.forEach((error) => console.warn('Route reverse geocoding failed:', error));
+          setConfirmDialog({ title: recordingText.saved, message: recordingText.names, confirmText: 'OK', hideCancel: true });
+        }
+      } catch (error) {
+        console.error('Recorded route save failed:', error);
+        setRecordingStatus('error');
+        setRouteHistoryStatus('error');
+        setConfirmDialog({ title: recordingText.failure, message: error instanceof Error ? error.message : String(error), confirmText: 'OK', hideCancel: true });
       }
-    } catch (error) {
-      console.error('Recorded route save failed:', error);
+    }).catch((e) => {
+      console.error('Unexpected error in saveRecordedRoute:', e);
       setRecordingStatus('error');
       setRouteHistoryStatus('error');
-      setConfirmDialog({ title: recordingText.failure, message: error instanceof Error ? error.message : String(error), confirmText: 'OK', hideCancel: true });
-    } finally {
-      recordingSaveLock.current = false;
-    }
+    });
   };
 
   const discardRouteRecording = () => {
@@ -3566,7 +3599,8 @@ function RoadCrewApp() {
   const commitSaveRouteWithTitle = async (coords, durationMs, customTitle) => {
     const isEs = languageCode === 'es';
     const now = Date.now();
-    const routeTitle = (customTitle || '').trim() || `${recordingText.name} · ${new Date(now).toLocaleDateString(languageCode)}`;
+    const locale = typeof languageCode === 'string' && languageCode.length > 0 ? languageCode : 'ca-ES';
+    const routeTitle = (customTitle || '').trim() || `${recordingText.name} · ${new Date(now).toLocaleDateString(locale)}`;
     try {
       const { route } = await buildRecordedRoute(
         { id: `${now}-${Math.random().toString(36).slice(2, 10)}`, name: routeTitle, coordinates: coords, startedAt: now - durationMs, endedAt: now },
@@ -3616,9 +3650,10 @@ function RoadCrewApp() {
     const durSec = snapshot?.durationSeconds ?? routeInfo?.durationSeconds;
     const durationMs = Number.isFinite(durSec) ? durSec * 1000 : 0;
     const baseLabel = (snapshot?.label ?? destinationLabel ?? '').trim();
+    const locale = typeof languageCode === 'string' && languageCode.length > 0 ? languageCode : 'ca-ES';
     const suggestedTitle = baseLabel
-      ? `${baseLabel} · ${new Date(now).toLocaleDateString(languageCode)}`
-      : `${recordingText.name} · ${new Date(now).toLocaleDateString(languageCode)}`;
+      ? `${baseLabel} · ${new Date(now).toLocaleDateString(locale)}`
+      : `${recordingText.name} · ${new Date(now).toLocaleDateString(locale)}`;
     setRouteNameDialog({
       title: isEs ? 'Nombre de la ruta' : 'Nom de la ruta',
       value: suggestedTitle,
@@ -3865,7 +3900,9 @@ function RoadCrewApp() {
     setAlertaActiva(false);
     setEmergencyFlash(false);
     setDismissedEmergencyIds([]);
-    clearRouteEmergencyAlert(activeRouteGroupIdRef.current || activeRouteGroupId || 'global').catch(() => {});
+    clearRouteEmergencyAlert(activeRouteGroupIdRef.current || activeRouteGroupId || 'global').catch((err) => {
+      console.warn('Failed to clear emergency alert:', err);
+    });
   };
 
   const handleEmergencyAlert = () => {
@@ -4098,7 +4135,7 @@ function RoadCrewApp() {
                   <Text style={styles.savedCircuitName}>{circuit.name}</Text>
                   <Text style={styles.savedCircuitMeta}>
                     {Number(circuit.distanceKm).toFixed(2)} km ·{' '}
-                    {new Date(circuit.createdAt).toLocaleDateString()}
+                    {new Date(circuit.createdAt).toLocaleDateString(typeof languageCode === 'string' && languageCode.length > 0 ? languageCode : 'ca-ES')}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color="#ff8533" />
@@ -4188,7 +4225,7 @@ useEffect(() => {
               ) : (
                 circuitDetail.topLaps.map((lap, index) => {
   const isExpanded = expandedLapId === lap.id;
-  const formattedDate = lap.createdAt ? new Date(lap.createdAt).toLocaleString(languageCode) : '--';
+  const formattedDate = lap.createdAt ? new Date(lap.createdAt).toLocaleString(typeof languageCode === 'string' && languageCode.length > 0 ? languageCode : 'ca-ES') : '--';
   return (
 <View key={lap.id}><TouchableOpacity activeOpacity={0.75} style={[styles.rankRow, isExpanded && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderColor: '#00E676' }]} onPress={() => setExpandedLapId(isExpanded ? null : lap.id)}><Text style={styles.rankPosition}>{index + 1}</Text><View style={styles.rankDriverDetails}><Text style={styles.rankDriverName}>{lap.driverName}</Text><Text style={styles.rankVehicleName}>{lap.vehicle}</Text></View><Text style={styles.rankLapTime}>{formatTime(lap.timeMs)}</Text><Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color='#8A94A6' style={{ marginHorizontal: 6 }} /><TouchableOpacity accessibilityRole='button' accessibilityLabel={`${t.shareLap}: ${circuitDetail.name}`} style={styles.lapShareButton} onPress={() => handleShareCircuitLap(lap, circuitDetail.name)}><Ionicons name='share-outline' size={18} color='#00E676' /></TouchableOpacity></TouchableOpacity>{isExpanded && (<View style={styles.rankTelemetryCard}><View style={styles.rankTelemetryRow}><View style={styles.rankTelemetryItem}><Ionicons name='calendar-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Fecha' : 'Data'}</Text><Text style={styles.rankTelemetryValue}>{formattedDate}</Text></View></View><View style={styles.rankTelemetryItem}><Ionicons name='partly-sunny-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Meteo' : 'Temps'}</Text><Text style={styles.rankTelemetryValue}>{formatWeatherSummary(lap.weatherCode, lap.temperatureC, languageCode)}</Text></View></View></View><View style={styles.rankTelemetryRow}><View style={styles.rankTelemetryItem}><Ionicons name='speedometer-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Vel. Máxima' : 'Vel. Màxima'}</Text><Text style={styles.rankTelemetryValue}>{lap.maxSpeedKmh ? `${lap.maxSpeedKmh} km/h` : '--'}</Text></View></View><View style={styles.rankTelemetryItem}><Ionicons name='analytics-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Vel. Media' : 'Vel. Mitjana'}</Text><Text style={styles.rankTelemetryValue}>{lap.avgSpeedKmh ? `${lap.avgSpeedKmh} km/h` : '--'}</Text></View></View></View></View>)}</View>
   );
@@ -5932,17 +5969,19 @@ useEffect(() => {
                       const wallText = isEs
                         ? `🏍️ ¡Ey! ${rider} ha publicado una ruta nueva en la Comunidad: "${finalName}"${metaSuffix}. ¡Ya la podéis cargar en el mapa!`
                         : `🏍️ Ei! ${rider} ha publicat una ruta nova a la Comunitat: "${finalName}"${metaSuffix}. Ja la podeu carregar al mapa!`;
+                      const photoArray = Array.isArray(publishRouteModal.photos) ? publishRouteModal.photos : [];
+                      const coordArray = Array.isArray(payload.coordinates) ? payload.coordinates : [];
                       await createWallPost({
                         text: wallText,
                         authorName: rider,
                         vehicleName: vehicleLabel,
-                        multimedia: publishRouteModal.photos?.at(0) || null,
-                        multimediaList: Array.isArray(publishRouteModal.photos) ? publishRouteModal.photos : [],
+                        multimedia: photoArray.length > 0 ? photoArray[0] : null,
+                        multimediaList: photoArray,
                         sharedRoute: {
                           name: finalName,
                           destinationLabel: finalName,
-                          destination: payload.coordinates.at(-1),
-                          coordinates: payload.coordinates,
+                          destination: coordArray.length > 0 ? coordArray[coordArray.length - 1] : undefined,
+                          coordinates: coordArray,
                           places: payload.places,
                         },
                         participants: Array.isArray(publishRouteModal.participants) ? publishRouteModal.participants : [],
@@ -6307,7 +6346,7 @@ useEffect(() => {
               ) : (
                 rankedTimedSegmentRecords.map((record, index) => {
   const isExpanded = expandedSegmentRecordId === record.id;
-  const formattedDate = record.createdAt ? new Date(record.createdAt).toLocaleString(languageCode) : '--';
+  const formattedDate = record.createdAt ? new Date(record.createdAt).toLocaleString(typeof languageCode === 'string' && languageCode.length > 0 ? languageCode : 'ca-ES') : '--';
   return (
 <View key={record.id}><TouchableOpacity activeOpacity={0.75} style={[styles.rankRow, isExpanded && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderColor: '#00E676' }]} onPress={() => setExpandedSegmentRecordId(isExpanded ? null : record.id)}><Text style={styles.rankPosition}>{index + 1}</Text><View style={styles.rankDriverDetails}><Text style={styles.rankVehicleName}>{record.vehicle}</Text>{record.isLocal && (<Text style={styles.localTimeLabel}>{t.myTime}</Text>)}</View><Text style={styles.rankLapTime}>{formatTime(record.timeMs)}</Text><Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color='#8A94A6' style={{ marginLeft: 8 }} /></TouchableOpacity>{isExpanded && (<View style={styles.rankTelemetryCard}><View style={styles.rankTelemetryRow}><View style={styles.rankTelemetryItem}><Ionicons name='calendar-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Fecha' : 'Data'}</Text><Text style={styles.rankTelemetryValue}>{formattedDate}</Text></View></View><View style={styles.rankTelemetryItem}><Ionicons name='partly-sunny-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Meteo' : 'Temps'}</Text><Text style={styles.rankTelemetryValue}>{formatWeatherSummary(record.weatherCode, record.temperatureC, languageCode)}</Text></View></View></View><View style={styles.rankTelemetryRow}><View style={styles.rankTelemetryItem}><Ionicons name='speedometer-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Vel. Máxima' : 'Vel. Màxima'}</Text><Text style={styles.rankTelemetryValue}>{record.maxSpeedKmh ? `${record.maxSpeedKmh} km/h` : '--'}</Text></View></View><View style={styles.rankTelemetryItem}><Ionicons name='analytics-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Vel. Media' : 'Vel. Mitjana'}</Text><Text style={styles.rankTelemetryValue}>{record.avgSpeedKmh ? `${record.avgSpeedKmh} km/h` : '--'}</Text></View></View></View></View>)}</View>
   );
