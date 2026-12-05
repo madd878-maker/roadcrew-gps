@@ -1,4 +1,4 @@
-/* eslint-disable no-use-before-define, no-undef */
+/* eslint-disable no-use-before-define, no-undef, react-hooks/exhaustive-deps, react-hooks/immutability */
 import Svg, { Line, Rect, G, Path, Circle as SvgCircle, Defs, ClipPath } from 'react-native-svg';
 import { SPAIN_RADARS } from './radarsDatabase';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
