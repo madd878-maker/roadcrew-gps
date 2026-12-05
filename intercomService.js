@@ -17,6 +17,7 @@ function codeCandidate() {
 
 export async function connectIntercom({ code, create, name, live, onParticipants, onSignal, onError }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = getFirestore(initializeFirebase());
   const sessionId = doc(collection(db, 'intercom_sessions')).id;
   const participant = { uid: user.uid, name: name.trim() || 'Rider', live, isSpeaking: false, isAudioOpen: false };

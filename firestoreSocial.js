@@ -66,6 +66,7 @@ export async function subscribeCollection(path, onData, onError) {
 
 export async function createWallPost({ text, authorName, vehicleName, circuitLap, circuitOficial, multimedia, multimediaList, sharedRoute, participants, meetupId, visibility = 'public' }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const message = text.trim();
   const mediaItems = Array.isArray(multimediaList) && multimediaList.length > 0 ? multimediaList : (multimedia ? [multimedia] : []);
   if (!message && !circuitLap && mediaItems.length === 0) throw new Error('Empty post');
@@ -114,6 +115,7 @@ export async function createWallPost({ text, authorName, vehicleName, circuitLap
 
 export async function createComment(parent, parentId, text, authorName) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const value = text.trim();
   if (!value || value.length > (parent === 'wall_posts' ? 500 : 1000)) throw new Error('Invalid comment');
   return addDoc(collection(database(), parent, parentId, 'comments'), {
@@ -123,12 +125,14 @@ export async function createComment(parent, parentId, text, authorName) {
 
 export async function deleteComment(parent, parentId, commentId, authorId) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   if (user.uid !== authorId) throw new Error('Not the comment author');
   return deleteDoc(doc(database(), parent, parentId, 'comments', commentId));
 }
 
 export async function deleteWallPost(postId, authorId) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   if (user.uid !== authorId) throw new Error('Not the post author');
   const db = database();
   const comments = await getDocs(collection(db, 'wall_posts', postId, 'comments'));
@@ -142,6 +146,7 @@ export async function deleteWallPost(postId, authorId) {
 
 export async function setWallLike(postId, liked) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   return updateDoc(doc(database(), 'wall_posts', postId), {
     likedBy: liked ? arrayUnion(user.uid) : arrayRemove(user.uid),
   });
@@ -149,6 +154,7 @@ export async function setWallLike(postId, liked) {
 
 export async function publishOnlineRoute(route) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   if (!validRoute(route)) throw new Error('Route has no valid saved geometry');
   const data = {
     authorId: user.uid, sourceId: String(route.id), name: route.name,
@@ -163,6 +169,7 @@ export async function publishOnlineRoute(route) {
 
 export async function rateOnlineRoute(routeId, value) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   if (!Number.isInteger(value) || value < 1 || value > 5) throw new Error('Invalid rating');
   const parent = await getDoc(doc(database(), 'community_routes', routeId));
   if (!parent.exists()) throw new Error('Route not found');
@@ -174,6 +181,7 @@ export async function rateOnlineRoute(routeId, value) {
 
 export async function backupSavedRoutesToCloud(localRoutes) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   if (!Array.isArray(localRoutes)) return;
   
   const db = database();
@@ -195,6 +203,7 @@ export async function backupSavedRoutesToCloud(localRoutes) {
 
 export async function restoreSavedRoutesFromCloud() {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   
   try {
@@ -214,6 +223,7 @@ export async function restoreSavedRoutesFromCloud() {
 
 export async function subscribeToSavedRoutesSync(onRoutesChanged, onError) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   
   return onSnapshot(
@@ -240,6 +250,7 @@ export function normalizePhoneDigits(raw) {
 
 export async function syncUserProfile({ name, vehicle, phone }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const cleanName = (name || 'Rider').trim();
   const cleanVehicle = (vehicle || 'RoadCrew Rider').trim();
   const friendCode = user.uid.slice(0, 6).toUpperCase();
@@ -261,6 +272,7 @@ export async function syncUserProfile({ name, vehicle, phone }) {
 
 export async function setProfilePrivacy(isPrivate) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   await setDoc(doc(database(), 'users', user.uid), {
     isPrivate: Boolean(isPrivate),
     updatedAt: serverTimestamp(),
@@ -269,6 +281,7 @@ export async function setProfilePrivacy(isPrivate) {
 
 export async function toggleCloseFriend(friendUid, isClose) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   if (!friendUid || friendUid === user.uid) return;
   await setDoc(doc(database(), 'users', user.uid, 'close_friends', friendUid), {
     uid: friendUid,
@@ -279,6 +292,7 @@ export async function toggleCloseFriend(friendUid, isClose) {
 
 export async function blockOnlineUser(targetUser) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   if (!targetUser?.uid || targetUser.uid === user.uid) return;
   await Promise.all([
     setDoc(doc(database(), 'users', user.uid, 'blocked_users', targetUser.uid), {
@@ -293,12 +307,14 @@ export async function blockOnlineUser(targetUser) {
 
 export async function unblockOnlineUser(targetUid) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   if (!targetUid) return;
   await deleteDoc(doc(database(), 'users', user.uid, 'blocked_users', targetUid));
 }
 
 export async function respondFriendRequest(fromUser, accept, myProfile = {}) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   if (!fromUser?.uid) return;
   const reqRef = doc(database(), 'users', user.uid, 'friend_requests', fromUser.uid);
   await deleteDoc(reqRef);
@@ -309,6 +325,7 @@ export async function respondFriendRequest(fromUser, accept, myProfile = {}) {
 
 export async function addOnlineFriend(friendUser, myProfile = {}) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   if (!friendUser?.uid || friendUser.uid === user.uid) {
     throw new Error('No et pots afegir a tu mateix.');
   }
@@ -356,6 +373,7 @@ export async function addOnlineFriend(friendUser, myProfile = {}) {
 
 export async function removeOnlineFriend(friendUid) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   await Promise.all([
     deleteDoc(doc(database(), 'users', user.uid, 'friends', friendUid)),
     deleteDoc(doc(database(), 'users', friendUid, 'friends', user.uid)),
@@ -364,6 +382,7 @@ export async function removeOnlineFriend(friendUid) {
 
 export async function createOnlineMeetup(meetup, organizerName) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   return addDoc(collection(database(), 'meetups'), {
     ...meetup,
     organizerId: user.uid,
@@ -376,6 +395,7 @@ export async function createOnlineMeetup(meetup, organizerName) {
 
 export async function joinOnlineMeetup(meetup, userName) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const meetupRef = doc(database(), 'meetups', meetup.id);
   const participant = { uid: user.uid, name: userName || 'Rider' };
   if (meetup.requereixAprovacio) {
@@ -403,6 +423,7 @@ export async function joinOnlineMeetup(meetup, userName) {
 }
 
 export async function approveMeetupRequest(meetup, applicant) {
+  if (!applicant?.uid) throw new Error('Invalid applicant');
   await ensureFirebaseUser();
   const meetupRef = doc(database(), 'meetups', meetup.id);
   const updatedPending = (meetup.pendingRequests || []).filter((p) => p.uid !== applicant.uid);
@@ -426,6 +447,7 @@ export async function rejectMeetupRequest(meetup, applicantUid) {
 
 export async function leaveOnlineMeetup(meetup) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const meetupRef = doc(database(), 'meetups', meetup.id);
   const updatedAttendees = (meetup.attendees || []).filter((a) => a.uid !== user.uid);
   const updatedPending = (meetup.pendingRequests || []).filter((p) => p.uid !== user.uid);
@@ -439,6 +461,7 @@ export async function deleteOnlineMeetup(meetupId) {
 
 export async function uploadChatAttachment(chatId, uri, kind = 'media', mimeType = '') {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const blob = await readWallMedia(uri);
   try {
     const ext = (mimeType.split('/')[1] || (kind === 'audio' ? 'm4a' : kind === 'video' ? 'mp4' : 'jpg')).replace(/[^a-z0-9]/gi, '') || 'bin';
@@ -453,6 +476,7 @@ export async function uploadChatAttachment(chatId, uri, kind = 'media', mimeType
 
 export async function ensureOnlineChat({ chatId, name, isGroup = false, memberIds = [] }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const uniqueMembers = Array.from(new Set([user.uid, ...memberIds.filter(Boolean)]));
   const targetRef = chatId
     ? doc(database(), 'chats', chatId)
@@ -482,12 +506,14 @@ export async function markOnlineChatRead(chatId) {
   if (!chatId) return;
   try {
     const user = await ensureFirebaseUser();
+    if (!user?.uid) throw new Error('User not authenticated');
     await updateDoc(doc(database(), 'chats', String(chatId)), { [`readBy.${user.uid}`]: serverTimestamp() });
   } catch {}
 }
 
 export async function sendOnlineChatMessage(chatId, text, senderName, extra = {}) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const cleanText = (text || '').trim();
   if (!cleanText && !extra.circuitLap && !extra.forwardedPost && !extra.sharedRoute && !extra.media && !extra.audio && !extra.document) return;
   const db = database();
@@ -524,6 +550,7 @@ export async function sendOnlineChatMessage(chatId, text, senderName, extra = {}
 
 export async function addGroupMembers(chatId, newUids = []) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   
   // Fix 5: Validar UIDs antes de agregar
   const clean = newUids.filter((uid) => {
@@ -554,6 +581,7 @@ export async function addGroupMembers(chatId, newUids = []) {
 
 export async function removeGroupMember(chatId, targetUid) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   
   // Fix 5: Validar que targetUid sea válido
   if (!targetUid || typeof targetUid !== 'string') {
@@ -581,6 +609,7 @@ export async function removeGroupMember(chatId, targetUid) {
 
 export async function promoteGroupAdmin(chatId, newAdminUid) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const chatRef = doc(database(), 'chats', chatId);
   const snap = await getDoc(chatRef);
   if (!snap.exists()) return;
@@ -591,6 +620,7 @@ export async function promoteGroupAdmin(chatId, newAdminUid) {
 
 export async function leaveOnlineChat(chatId) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const chatRef = doc(database(), 'chats', chatId);
   const snap = await getDoc(chatRef);
   if (!snap.exists()) return;
@@ -614,6 +644,7 @@ export async function leaveOnlineChat(chatId) {
 
 export async function clearOnlineChatMessages(chatId) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   
   // Fix 6: Verificar que sea admin antes de borrar todos los mensajes
@@ -735,11 +766,13 @@ export const subscribeLiveRiders = (onData, options = {}) => {
 };
 export const ensureAuthenticatedUid = async () => {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   return user?.uid ?? null;
 };
 
 export async function setRouteEmergencyAlert({ groupId, driverName, latitude, longitude }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   const docId = `${groupId || 'global'}_${user.uid}`;
   await setDoc(doc(db, 'route_emergencies', docId), {
@@ -756,6 +789,7 @@ export async function setRouteEmergencyAlert({ groupId, driverName, latitude, lo
 
 export async function clearRouteEmergencyAlert(groupId) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   const docId = `${groupId || 'global'}_${user.uid}`;
   await setDoc(doc(db, 'route_emergencies', docId), {
@@ -766,6 +800,7 @@ export async function clearRouteEmergencyAlert(groupId) {
 
 export async function setRouteFuelStop({ groupId, station, requestedBy }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   await setDoc(doc(db, 'route_fuel_stops', groupId), {
     groupId,
@@ -788,6 +823,7 @@ export async function clearRouteFuelStop(groupId) {
 
 export async function publishRouteHazard({ groupId, driverName, latitude, longitude, label }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   const hazardId = `${groupId || 'global'}_${user.uid}_${Date.now()}`;
   await setDoc(doc(db, 'route_hazards', hazardId), {
@@ -816,6 +852,7 @@ export async function removeRouteHazard(hazardId) {
 export async function deleteOnlineRoute(routeId) {
   if (!routeId) return;
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   
   const routeDoc = await getDoc(doc(db, 'community_routes', String(routeId)));
@@ -833,6 +870,7 @@ export async function clearAllCommunityRoutes() {
 
 export async function publishCommunityCircuit({ name, countryCode = 'ES', countryFlag = '🇪🇸', countryLabel = 'España', distanceKm = 0, coordinates = [], authorName = 'Pilot' }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   const cleanCoords = (Array.isArray(coordinates) ? coordinates : []).map((p) => ({ latitude: Number(p.latitude), longitude: Number(p.longitude) })).filter((p) => Number.isFinite(p.latitude) && Number.isFinite(p.longitude));
   const docRef = await addDoc(collection(db, 'community_circuits'), {
@@ -848,6 +886,7 @@ export async function publishCommunityCircuit({ name, countryCode = 'ES', countr
 export async function verifyCommunityCircuit(circuitId) {
   if (!circuitId) return;
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const ref = doc(database(), 'community_circuits', String(circuitId));
   const snap = await getDoc(ref);
   if (!snap.exists()) return;
@@ -860,6 +899,7 @@ export async function verifyCommunityCircuit(circuitId) {
 export async function reportFakeCommunityCircuit(circuitId) {
   if (!circuitId) return;
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const ref = doc(database(), 'community_circuits', String(circuitId));
   const snap = await getDoc(ref);
   if (!snap.exists()) return;
@@ -876,6 +916,7 @@ export async function reportFakeCommunityCircuit(circuitId) {
 export async function publishCircuitLapRecord({ circuitKey, circuitName, timeMs, driverName, vehicle }) {
   if (!circuitKey || !timeMs || timeMs <= 0) return;
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   await addDoc(collection(database(), 'circuit_lap_records'), {
     circuitKey: String(circuitKey),
     circuitName: String(circuitName || ''),
@@ -891,6 +932,7 @@ export async function publishCircuitLapRecord({ circuitKey, circuitName, timeMs,
 export async function addCircuitReview({ circuitKey, rating, comment, authorName }) {
   if (!circuitKey || !rating) return;
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   await setDoc(doc(database(), 'circuit_reviews', `${circuitKey}_${user.uid}`), {
     circuitKey: String(circuitKey),
     authorId: user.uid,
@@ -903,6 +945,7 @@ export async function addCircuitReview({ circuitKey, rating, comment, authorName
 
 export async function inviteFriendsToActiveRoute({ groupId, hostName, routeData, invitedUids = [] }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   const cleanInvited = Array.from(new Set((invitedUids || []).filter((uid) => uid && uid !== user.uid)));
   const memberIds = Array.from(new Set([user.uid, ...cleanInvited]));
@@ -930,6 +973,7 @@ export async function inviteFriendsToActiveRoute({ groupId, hostName, routeData,
 export async function leaveActiveRouteGroup(groupId) {
   if (!groupId) return;
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const ref = doc(database(), 'active_route_groups', String(groupId));
   const snap = await getDoc(ref).catch(() => null);
   if (!snap?.exists?.()) return;
@@ -947,6 +991,7 @@ export async function leaveActiveRouteGroup(groupId) {
 export async function uploadUserAvatar(localUri) {
   if (!localUri) return null;
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const blob = await readWallMedia(localUri);
   try {
     const storage = getStorage(initializeFirebase());
@@ -968,6 +1013,7 @@ export async function uploadUserAvatar(localUri) {
 export async function syncRouteNavigationStart({ groupId, route, destination, routeInfo }) {
   if (!groupId) return;
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   await setDoc(doc(db, 'route_navigation', groupId), {
     groupId,
@@ -994,6 +1040,7 @@ export async function syncRouteNavigationStop(groupId) {
 export async function syncRoutePauseState({ groupId, paused }) {
   if (!groupId) return;
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   await setDoc(doc(db, 'route_navigation', groupId), {
     routePaused: Boolean(paused),
@@ -1017,6 +1064,7 @@ export async function syncNextStepIndex({ groupId, stepIndex, totalSteps }) {
 export async function syncRouteReroute({ groupId, newRoute, reason }) {
   if (!groupId) return;
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
   await setDoc(doc(db, 'route_navigation', groupId), {
     route: newRoute || [],
@@ -1072,6 +1120,7 @@ export const subscribeRouteNavigationState = (groupId, onData) => {
 
 export async function createGroupIntercomRoom({ groupId, creatorName }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = getFirestore(initializeFirebase());
   
   // Generate a code-safe room ID from groupId (take first 4 chars of groupId hash)
@@ -1126,6 +1175,7 @@ export function subscribeToGroupIntercomCode(groupId, onCode) {
 
 export async function updateGroupMemberIntercomStatus({ groupId, memberId, intercomJoined, intercomMuted }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = getFirestore(initializeFirebase());
   
   try {

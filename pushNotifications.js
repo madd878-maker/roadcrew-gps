@@ -76,6 +76,7 @@ export async function inicialitzarNotificacions() {
     const token = await registrarNotificacionsPushAsync();
     if (token) {
       const user = await ensureFirebaseUser();
+      if (!user?.uid) return null;
       const db = getFirestore(initializeFirebase());
       await setDoc(doc(db, 'users', user.uid), { expoPushToken: token }, { merge: true });
     }
@@ -88,6 +89,7 @@ export async function inicialitzarNotificacions() {
 export async function enviarPushRemota(targetUids = [], { title, body, data = {} }) {
   try {
     const me = await ensureFirebaseUser();
+    if (!me?.uid) return;
     const cleanUids = Array.from(new Set((targetUids || []).filter((uid) => uid && uid !== me.uid)));
     if (!cleanUids.length) return;
     const db = getFirestore(initializeFirebase());

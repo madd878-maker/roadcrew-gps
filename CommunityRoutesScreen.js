@@ -141,7 +141,7 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
     (async () => {
       try {
         const user = await ensureFirebaseUser();
-        if (!active) return;
+        if (!active || !user?.uid) return;
         setUserId(user.uid);
         const alreadyCleared = await AsyncStorage.getItem('@roadcrew/community-samples-cleared-v1');
         if (!alreadyCleared) {

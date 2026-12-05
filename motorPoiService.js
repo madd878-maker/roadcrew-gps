@@ -55,6 +55,7 @@ export function subscribeMotorEvents(onUpdate) {
 
 export async function createMotorEvent({ title, dateStr, locationName, description, url, vehicleType, organizer, latitude, longitude, category, authorName }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = getFirestore(initializeFirebase());
   await addDoc(collection(db, 'motor_events'), {
     title: (title || 'Esdeveniment Motor').trim(),
@@ -76,6 +77,7 @@ export async function createMotorEvent({ title, dateStr, locationName, descripti
 
 export async function createMotorPoi({ name, type, description, latitude, longitude, authorName }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = getFirestore(initializeFirebase());
   await addDoc(collection(db, 'motor_pois'), {
     name: (name || 'Lloc del Motor').trim(),

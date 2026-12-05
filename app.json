@@ -46,7 +46,7 @@
         "android.permission.WRITE_CONTACTS"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#00E676",
+        "backgroundColor": "#505050",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "config": {

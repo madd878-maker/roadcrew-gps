@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Alert, Image } from 'react-native';
 import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import Svg, { Polyline, Circle } from 'react-native-svg';
+
+import { verifyCommunityCircuit, reportFakeCommunityCircuit, addCircuitReview } from './firestoreSocial';
 const LOCAL_TRACK_IMGS = {
   c_montmelo: require('./assets/circuits/c_montmelo.png'),
   c_castelloli: require('./assets/circuits/c_castelloli.png'),
@@ -35,8 +37,6 @@ export function CircuitSiluetaSVG({ circuit, size = 72, accent = '#00E676' }) {
   }
   return null;
 }
-
-import { verifyCommunityCircuit, reportFakeCommunityCircuit, addCircuitReview } from './firestoreSocial';
 
 export const CIRCUIT_COUNTRIES = [
   { code: 'ES', flag: '🇪🇸', label: 'España' },

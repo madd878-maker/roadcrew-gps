@@ -1,4 +1,4 @@
-/* eslint-disable no-use-before-define, no-undef, react-hooks/exhaustive-deps, react-hooks/immutability */
+/* eslint-disable no-undef, react-hooks/exhaustive-deps, react-hooks/immutability */
 import Svg, { Line, Rect, G, Path, Circle as SvgCircle, Defs, ClipPath } from 'react-native-svg';
 import { SPAIN_RADARS } from './radarsDatabase';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -253,20 +253,20 @@ function formatWeatherCompact(weatherCode, temperatureC) {
   return `🌤️${tempText}`;
 }
 
-function formatWeatherSummary(weatherCode, temperatureC, lang) {
+function formatWeatherSummary(weatherCode, temperatureC, lang, t) {
   const isEs = lang === 'es';
   const tempText = Number.isFinite(temperatureC) ? ` · ${Math.round(temperatureC)}°C` : '';
   if (!Number.isFinite(weatherCode)) {
-    return Number.isFinite(temperatureC) ? `🌡️ ${Math.round(temperatureC)}°C` : (isEs ? 'Sin datos' : 'Sense dades');
+    return Number.isFinite(temperatureC) ? `🌡️ ${Math.round(temperatureC)}°C` : (t?.noDataWeather || 'No data');
   }
-  if (weatherCode === 0) return `☀️ ${isEs ? 'Sol' : 'Sol'}${tempText}`;
-  if (weatherCode >= 1 && weatherCode <= 2) return `⛅ ${isEs ? 'Poco nublado' : 'Poc ennuvolat'}${tempText}`;
-  if (weatherCode === 3) return `☁️ ${isEs ? 'Nublado' : 'Ennuvolat'}${tempText}`;
-  if (weatherCode >= 45 && weatherCode <= 48) return `🌫️ ${isEs ? 'Niebla' : 'Boira'}${tempText}`;
-  if (weatherCode >= 51 && weatherCode <= 57) return `🌦️ ${isEs ? 'Llovizna' : 'Plugim'}${tempText}`;
-  if ((weatherCode >= 61 && weatherCode <= 67) || (weatherCode >= 80 && weatherCode <= 82)) return `🌧️ ${isEs ? 'Lluvia' : 'Pluja'}${tempText}`;
-  if ((weatherCode >= 71 && weatherCode <= 77) || (weatherCode >= 85 && weatherCode <= 86)) return `❄️ ${isEs ? 'Nieve' : 'Neu'}${tempText}`;
-  if (weatherCode >= 95 && weatherCode <= 99) return `⛈️ ${isEs ? 'Tormenta' : 'Tempesta'}${tempText}`;
+  if (weatherCode === 0) return `☀️ ${t?.sunWeather || 'Sun'}${tempText}`;
+  if (weatherCode >= 1 && weatherCode <= 2) return `⛅ ${t?.partlyCloudyWeather || 'Partly cloudy'}${tempText}`;
+  if (weatherCode === 3) return `☁️ ${t?.cloudyWeather || 'Cloudy'}${tempText}`;
+  if (weatherCode >= 45 && weatherCode <= 48) return `🌫️ ${t?.fogWeather || 'Foggy'}${tempText}`;
+  if (weatherCode >= 51 && weatherCode <= 57) return `🌦️ ${t?.drizzleWeather || 'Drizzle'}${tempText}`;
+  if ((weatherCode >= 61 && weatherCode <= 67) || (weatherCode >= 80 && weatherCode <= 82)) return `🌧️ ${t?.rainWeather || 'Rain'}${tempText}`;
+  if ((weatherCode >= 71 && weatherCode <= 77) || (weatherCode >= 85 && weatherCode <= 86)) return `❄️ ${t?.snowWeather || 'Snow'}${tempText}`;
+  if (weatherCode >= 95 && weatherCode <= 99) return `⛈️ ${t?.stormWeather || 'Stormy'}${tempText}`;
   return `🌤️${tempText || ' --'}`;
 }
 
@@ -647,7 +647,7 @@ function RoadCrewApp() {
   const [socialInitialTab, setSocialInitialTab] = useState('mur');
   const [addMotorPoiVisible, setAddMotorPoiVisible] = useState(false);
   const [newPoiName, setNewPoiName] = useState('');
-  const [newPoiType, setNewPoiType] = useState('Port històric');
+  const [newPoiType, setNewPoiType] = useState(languageCode === 'es' ? 'Puerto histórico' : languageCode === 'en' ? t.historicPortPoi : 'Port històric');
   const [newPoiDesc, setNewPoiDesc] = useState('');
   const [savingPoi, setSavingPoi] = useState(false);
   const [bikerSpots, setBikerSpots] = useState([]);
@@ -694,7 +694,7 @@ function RoadCrewApp() {
     }
     const unsub = subscribeLiveRiders(
       (riders) => {
-        setLiveRiders(riders.filter((r) => r.uid !== currentUserUidRef.current));
+        setLiveRiders(riders.filter((r) => (r.uid || r.id) !== currentUserUidRef.current));
       },
       { groupId: activeRouteGroupId },
     );
@@ -722,7 +722,7 @@ function RoadCrewApp() {
         if (!code) {
           code = await createGroupIntercomRoom({
             groupId: activeRouteGroupId,
-            creatorName: driverName.trim() || 'Rider',
+            creatorName: driverName.trim() || t.defaultRiderName,
           });
         }
         
@@ -776,7 +776,7 @@ function RoadCrewApp() {
 
   // Sync saved routes with cloud
   useEffect(() => {
-    if (!uid) return;
+    if (!currentUserUidRef.current) return;
     
     let isMounted = true;
     
@@ -829,7 +829,7 @@ function RoadCrewApp() {
       isMounted = false;
       unsubscribe?.();
     };
-  }, [uid]);
+  }, [currentUserUidRef.current]);
 
   const [routeEmergencies, setRouteEmergencies] = useState([]);
   const [dismissedEmergencyIds, setDismissedEmergencyIds] = useState([]);
@@ -1090,7 +1090,7 @@ function RoadCrewApp() {
       const remoteUrl = await uploadUserAvatar(localUri);
       if (remoteUrl) setDriverAvatarUrl(remoteUrl);
     } catch (err) {
-      Alert.alert('RoadCrew', err instanceof Error ? err.message : String(err));
+      Alert.alert(t.gpsError, err instanceof Error ? err.message : String(err));
     } finally {
       setAvatarUploading(false);
     }
@@ -1796,20 +1796,17 @@ function RoadCrewApp() {
     const already = await hasDownloadedZoneNear(targetCoord, 55);
     if (already) return;
     askedRadarZonesRef.current.add(zoneKey);
-    const isEs = languageCode === "es";
     setConfirmDialog({
-      title: isEs ? "Radares de la zona 📷" : "Radars de la zona 📷",
-      message: isEs
-        ? "¿Quieres descargar los radares de esta zona en local para tener avisos offline?"
-        : "Vols descarregar els radars d’aquesta zona en local per tenir avisos offline?",
-      cancelText: isEs ? "Ahora no" : "Ara no",
-      confirmText: isEs ? "Sí, descargar" : "Sí, descarregar",
+      title: t.radarZoneTitle,
+      message: t.radarZonePrompt,
+      cancelText: t.radarZoneLater,
+      confirmText: t.radarZoneDownload,
       onConfirm: async () => {
         const res = await downloadAndMergeZoneRadars(targetCoord, setRadarsSincronitzats);
         if (res.ok) {
           Alert.alert(
-            isEs ? "Radares guardados" : "Radars desats",
-            isEs ? `Se han guardado ${res.count} radares de esta zona en tu dispositivo.` : `S’han desat ${res.count} radars d’aquesta zona al teu dispositiu.`
+            t.radarZoneSaved,
+            t.radarZoneSavedMsg.replace('{count}', res.count)
           );
         }
       },
@@ -1966,8 +1963,8 @@ function RoadCrewApp() {
         alertedFixedRadarsRef.current.add(fixedNear.id);
         const limTxt = fixedNear.limit ? (languageCode === "es" ? `, límite ${fixedNear.limit}` : languageCode === "en" ? `, limit ${fixedNear.limit}` : `, límit ${fixedNear.limit}`) : "";
         const camMsg = radarLegalMode === "danger_zone"
-          ? (languageCode === "es" ? "Atención, zona de peligro o control" : languageCode === "en" ? "Caution, danger zone ahead" : "Atenció, zona de perill o control")
-          : (languageCode === "es" ? `Atención, radar fijo${limTxt}` : languageCode === "en" ? `Speed camera ahead${limTxt}` : `Atenció, radar fix${limTxt}`);
+          ? t.dangerZoneWarning
+          : `${t.fixedRadarWarning}`.replace('{limit}', limTxt);
         enqueueSpeech(camMsg, { interrupt: true });
       }
       let matchedRadar = null;
@@ -2016,9 +2013,10 @@ function RoadCrewApp() {
         };
         const roadLabel = matchedRadar.road ? ` en ${matchedRadar.road}` : "";
         const roadLabelCa = matchedRadar.road ? ` a ${matchedRadar.road}` : "";
-        const entryMsg = isMidJoin
-          ? (languageCode === "es" ? `Radar de tramo${roadLabel}, límite ${matchedRadar.limit}` : languageCode === "en" ? `Average speed zone, limit ${matchedRadar.limit}` : `Radar de tram${roadLabelCa}, límit ${matchedRadar.limit}`)
-          : (languageCode === "es" ? `Inicio radar de tramo${roadLabel}, límite ${matchedRadar.limit}` : languageCode === "en" ? `Average speed zone, limit ${matchedRadar.limit}` : `Inici radar de tram${roadLabelCa}, límit ${matchedRadar.limit}`);
+        const tKey = isMidJoin ? 'radarSectionWarning' : 'radarSectionStartWarning';
+        const entryMsg = isMidJoin 
+          ? t[tKey].replace('{road}', roadLabel).replace('{limit}', matchedRadar.limit)
+          : t[tKey].replace('{road}', roadLabelCa).replace('{limit}', matchedRadar.limit);
         enqueueSpeech(entryMsg, { interrupt: true });
         setSectionRadarStatus({
           road: matchedRadar.road || "Tram",
@@ -3138,7 +3136,7 @@ function RoadCrewApp() {
   };
   const handleInviteSelectedFriendsNow = async () => {
     if (!destination) {
-      Alert.alert(languageCode === 'es' ? 'Ruta en grupo' : 'Ruta en grup', languageCode === 'es' ? 'Primero marca un destino en el mapa.' : 'Primer marca un destí al mapa.');
+      Alert.alert(t.groupRouteTitle, t.groupRouteSelectDest);
       return;
     }
     if (selectedInviteFriendUids.length === 0) return;
@@ -3146,17 +3144,15 @@ function RoadCrewApp() {
     const gid = payload.routeData.groupId;
     await inviteFriendsToActiveRoute({
       groupId: gid,
-      hostName: driverName.trim() || 'Pilot',
+      hostName: driverName.trim() || t.defaultPilotName,
       routeData: { ...payload.routeData, coordinates: routeCoordinates },
       invitedUids: selectedInviteFriendUids,
     });
     setInviteFriendsPickerOpen(false);
     setRouteMenuVisible(false);
     Alert.alert(
-      languageCode === 'es' ? 'Ruta compartida al momento' : 'Ruta compartida al moment',
-      languageCode === 'es'
-        ? `Has invitado a ${selectedInviteFriendUids.length} amigo(s). Compartís trazado, ubicación, audio y avisos en vivo.`
-        : `Has convidat ${selectedInviteFriendUids.length} amic(s). Compartiu traçat, ubicació, àudio i avisos en viu.`,
+      t.groupRouteShared,
+      t.groupRouteInvited.replace('{count}', selectedInviteFriendUids.length),
     );
   };
 
@@ -4241,7 +4237,7 @@ function RoadCrewApp() {
       const shared = items.find((item) => item.groupId === activeRouteGroupId);
       if (!shared) return;
       if (shared.active && shared.station && destination) {
-        const stop = { ...shared.station, requestedBy: shared.requestedBy, uid: shared.uid };
+        const stop = { ...shared.station, requestedBy: shared.requestedBy, uid: shared.uid || shared.id };
         setGasMarker((prev) => {
           if (prev?.latitude === stop.latitude && prev?.longitude === stop.longitude) return prev;
           return stop;
@@ -4487,7 +4483,7 @@ useEffect(() => {
   const isExpanded = expandedLapId === lap.id;
   const formattedDate = lap.createdAt ? new Date(lap.createdAt).toLocaleString(typeof languageCode === 'string' && languageCode.length > 0 ? languageCode : 'ca-ES') : '--';
   return (
-<View key={lap.id}><TouchableOpacity activeOpacity={0.75} style={[styles.rankRow, isExpanded && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderColor: '#00E676' }]} onPress={() => setExpandedLapId(isExpanded ? null : lap.id)}><Text style={styles.rankPosition}>{index + 1}</Text><View style={styles.rankDriverDetails}><Text style={styles.rankDriverName}>{lap.driverName}</Text><Text style={styles.rankVehicleName}>{lap.vehicle}</Text></View><Text style={styles.rankLapTime}>{formatTime(lap.timeMs)}</Text><Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color='#8A94A6' style={{ marginHorizontal: 6 }} /><TouchableOpacity accessibilityRole='button' accessibilityLabel={`${t.shareLap}: ${circuitDetail.name}`} style={styles.lapShareButton} onPress={() => handleShareCircuitLap(lap, circuitDetail.name)}><Ionicons name='share-outline' size={18} color='#00E676' /></TouchableOpacity></TouchableOpacity>{isExpanded && (<View style={styles.rankTelemetryCard}><View style={styles.rankTelemetryRow}><View style={styles.rankTelemetryItem}><Ionicons name='calendar-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Fecha' : 'Data'}</Text><Text style={styles.rankTelemetryValue}>{formattedDate}</Text></View></View><View style={styles.rankTelemetryItem}><Ionicons name='partly-sunny-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Meteo' : 'Temps'}</Text><Text style={styles.rankTelemetryValue}>{formatWeatherSummary(lap.weatherCode, lap.temperatureC, languageCode)}</Text></View></View></View><View style={styles.rankTelemetryRow}><View style={styles.rankTelemetryItem}><Ionicons name='speedometer-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Vel. Máxima' : 'Vel. Màxima'}</Text><Text style={styles.rankTelemetryValue}>{lap.maxSpeedKmh ? `${lap.maxSpeedKmh} km/h` : '--'}</Text></View></View><View style={styles.rankTelemetryItem}><Ionicons name='analytics-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Vel. Media' : 'Vel. Mitjana'}</Text><Text style={styles.rankTelemetryValue}>{lap.avgSpeedKmh ? `${lap.avgSpeedKmh} km/h` : '--'}</Text></View></View></View></View>)}</View>
+<View key={lap.id}><TouchableOpacity activeOpacity={0.75} style={[styles.rankRow, isExpanded && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderColor: '#00E676' }]} onPress={() => setExpandedLapId(isExpanded ? null : lap.id)}><Text style={styles.rankPosition}>{index + 1}</Text><View style={styles.rankDriverDetails}><Text style={styles.rankDriverName}>{lap.driverName}</Text><Text style={styles.rankVehicleName}>{lap.vehicle}</Text></View><Text style={styles.rankLapTime}>{formatTime(lap.timeMs)}</Text><Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color='#8A94A6' style={{ marginHorizontal: 6 }} /><TouchableOpacity accessibilityRole='button' accessibilityLabel={`${t.shareLap}: ${circuitDetail.name}`} style={styles.lapShareButton} onPress={() => handleShareCircuitLap(lap, circuitDetail.name)}><Ionicons name='share-outline' size={18} color='#00E676' /></TouchableOpacity></TouchableOpacity>{isExpanded && (<View style={styles.rankTelemetryCard}><View style={styles.rankTelemetryRow}><View style={styles.rankTelemetryItem}><Ionicons name='calendar-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Fecha' : 'Data'}</Text><Text style={styles.rankTelemetryValue}>{formattedDate}</Text></View></View><View style={styles.rankTelemetryItem}><Ionicons name='partly-sunny-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Meteo' : 'Temps'}</Text><Text style={styles.rankTelemetryValue}>{formatWeatherSummary(lap.weatherCode, lap.temperatureC, languageCode, t)}</Text></View></View></View><View style={styles.rankTelemetryRow}><View style={styles.rankTelemetryItem}><Ionicons name='speedometer-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Vel. Máxima' : 'Vel. Màxima'}</Text><Text style={styles.rankTelemetryValue}>{lap.maxSpeedKmh ? `${lap.maxSpeedKmh} km/h` : '--'}</Text></View></View><View style={styles.rankTelemetryItem}><Ionicons name='analytics-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Vel. Media' : 'Vel. Mitjana'}</Text><Text style={styles.rankTelemetryValue}>{lap.avgSpeedKmh ? `${lap.avgSpeedKmh} km/h` : '--'}</Text></View></View></View></View>)}</View>
   );
 })
               )}
@@ -5098,10 +5094,11 @@ useEffect(() => {
           </Marker>
         )}
     {liveRiders.map((rider) => {
-          const showLabel = selectedRiderLabel?.uid === rider.uid;
+          const riderId = rider.uid || rider.id;
+          const showLabel = selectedRiderLabel?.uid === riderId || selectedRiderLabel?.id === riderId;
           return (
             <Marker
-              key={`live-rider-${rider.uid}`}
+              key={`live-rider-${riderId}`}
               coordinate={{ latitude: rider.latitude, longitude: rider.longitude }}
               anchor={{ x: 0.5, y: 0.5 }}
               tracksViewChanges={showLabel}
@@ -6111,7 +6108,7 @@ useEffect(() => {
               <TextInput value={publishRouteModal?.destinationName || ''} onChangeText={(v) => setPublishRouteModal((p) => p ? { ...p, destinationName: v } : p)} placeholder={languageCode === 'es' ? 'Ej: Santa Fe del Montseny' : 'Ex: Santa Fe del Montseny'} placeholderTextColor="#8A94A6" style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 10, color: '#FFFFFF', paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, marginBottom: 10 }} />
               <Text style={{ color: '#B0BEC5', fontSize: 12, fontWeight: '700', marginBottom: 6 }}>{languageCode === 'es' ? 'Recorrido' : 'Traçat'}</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-                {[{ value: false, label: languageCode === 'es' ? 'Punto a punto' : 'Punt a punt' }, { value: true, label: 'Circular' }].map((opt) => {
+                {[{ value: false, label: t.pointToPointLabel }, { value: true, label: t.circularLabel }].map((opt) => {
                   const sel = Boolean(publishRouteModal?.isCircular) === opt.value;
                   return (
                     <TouchableOpacity key={String(opt.value)} onPress={() => setPublishRouteModal((p) => p ? { ...p, isCircular: opt.value } : p)} style={{ flex: 1, minHeight: 40, borderRadius: 10, backgroundColor: '#0B0D10', borderWidth: 1.5, borderColor: sel ? '#00E676' : '#252C3A', alignItems: 'center', justifyContent: 'center' }}>
@@ -6625,7 +6622,7 @@ useEffect(() => {
   const isExpanded = expandedSegmentRecordId === record.id;
   const formattedDate = record.createdAt ? new Date(record.createdAt).toLocaleString(typeof languageCode === 'string' && languageCode.length > 0 ? languageCode : 'ca-ES') : '--';
   return (
-<View key={record.id}><TouchableOpacity activeOpacity={0.75} style={[styles.rankRow, isExpanded && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderColor: '#00E676' }]} onPress={() => setExpandedSegmentRecordId(isExpanded ? null : record.id)}><Text style={styles.rankPosition}>{index + 1}</Text><View style={styles.rankDriverDetails}><Text style={styles.rankVehicleName}>{record.vehicle}</Text>{record.isLocal && (<Text style={styles.localTimeLabel}>{t.myTime}</Text>)}</View><Text style={styles.rankLapTime}>{formatTime(record.timeMs)}</Text><Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color='#8A94A6' style={{ marginLeft: 8 }} /></TouchableOpacity>{isExpanded && (<View style={styles.rankTelemetryCard}><View style={styles.rankTelemetryRow}><View style={styles.rankTelemetryItem}><Ionicons name='calendar-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Fecha' : 'Data'}</Text><Text style={styles.rankTelemetryValue}>{formattedDate}</Text></View></View><View style={styles.rankTelemetryItem}><Ionicons name='partly-sunny-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Meteo' : 'Temps'}</Text><Text style={styles.rankTelemetryValue}>{formatWeatherSummary(record.weatherCode, record.temperatureC, languageCode)}</Text></View></View></View><View style={styles.rankTelemetryRow}><View style={styles.rankTelemetryItem}><Ionicons name='speedometer-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Vel. Máxima' : 'Vel. Màxima'}</Text><Text style={styles.rankTelemetryValue}>{record.maxSpeedKmh ? `${record.maxSpeedKmh} km/h` : '--'}</Text></View></View><View style={styles.rankTelemetryItem}><Ionicons name='analytics-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Vel. Media' : 'Vel. Mitjana'}</Text><Text style={styles.rankTelemetryValue}>{record.avgSpeedKmh ? `${record.avgSpeedKmh} km/h` : '--'}</Text></View></View></View></View>)}</View>
+<View key={record.id}><TouchableOpacity activeOpacity={0.75} style={[styles.rankRow, isExpanded && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderColor: '#00E676' }]} onPress={() => setExpandedSegmentRecordId(isExpanded ? null : record.id)}><Text style={styles.rankPosition}>{index + 1}</Text><View style={styles.rankDriverDetails}><Text style={styles.rankVehicleName}>{record.vehicle}</Text>{record.isLocal && (<Text style={styles.localTimeLabel}>{t.myTime}</Text>)}</View><Text style={styles.rankLapTime}>{formatTime(record.timeMs)}</Text><Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color='#8A94A6' style={{ marginLeft: 8 }} /></TouchableOpacity>{isExpanded && (<View style={styles.rankTelemetryCard}><View style={styles.rankTelemetryRow}><View style={styles.rankTelemetryItem}><Ionicons name='calendar-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Fecha' : 'Data'}</Text><Text style={styles.rankTelemetryValue}>{formattedDate}</Text></View></View><View style={styles.rankTelemetryItem}><Ionicons name='partly-sunny-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Meteo' : 'Temps'}</Text><Text style={styles.rankTelemetryValue}>{formatWeatherSummary(record.weatherCode, record.temperatureC, languageCode, t)}</Text></View></View></View><View style={styles.rankTelemetryRow}><View style={styles.rankTelemetryItem}><Ionicons name='speedometer-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Vel. Máxima' : 'Vel. Màxima'}</Text><Text style={styles.rankTelemetryValue}>{record.maxSpeedKmh ? `${record.maxSpeedKmh} km/h` : '--'}</Text></View></View><View style={styles.rankTelemetryItem}><Ionicons name='analytics-outline' size={15} color='#00E676' /><View><Text style={styles.rankTelemetryLabel}>{languageCode === 'es' ? 'Vel. Media' : 'Vel. Mitjana'}</Text><Text style={styles.rankTelemetryValue}>{record.avgSpeedKmh ? `${record.avgSpeedKmh} km/h` : '--'}</Text></View></View></View></View>)}</View>
   );
 })
               )}

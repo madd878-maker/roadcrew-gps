@@ -5,6 +5,7 @@ import { initializeFirebase } from './firebaseConfig';
 
 let authInstance;
 let signInPromise;
+let cachedUser = null;
 
 export function getFirebaseAuth() {
   if (authInstance) return authInstance;
@@ -25,14 +26,30 @@ export function getFirebaseAuth() {
 }
 
 export function ensureFirebaseUser() {
+  if (cachedUser && cachedUser.uid) {
+    return Promise.resolve(cachedUser);
+  }
   if (!signInPromise) {
     signInPromise = (async () => {
       const auth = getFirebaseAuth();
       await auth.authStateReady();
-      if (auth.currentUser) return auth.currentUser;
-      const credential = await signInAnonymously(auth);
-      return credential.user;
-    })().finally(() => {
+      let user = auth.currentUser;
+      if (!user) {
+        const credential = await signInAnonymously(auth);
+        user = credential?.user;
+      }
+      if (!user) {
+        throw new Error('Failed to get authenticated user: user is null');
+      }
+      if (typeof user.uid !== 'string' || !user.uid) {
+        throw new Error(`Invalid user object: uid is ${typeof user.uid} (value: ${user.uid})`);
+      }
+      cachedUser = user;
+      return user;
+    })().catch((error) => {
+      signInPromise = undefined;
+      throw error;
+    }).finally(() => {
       signInPromise = undefined;
     });
   }

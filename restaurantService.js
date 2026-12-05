@@ -4,9 +4,9 @@ import { addDoc, arrayUnion, collection, doc, getFirestore, onSnapshot, serverTi
 import { ensureFirebaseUser } from './firebaseAuth';
 import { initializeFirebase } from './firebaseConfig';
 
-const STORAGE_KEY = 'roadcrew_downloaded_biker_spots_v1';
-
 import { RAW_BIKER_SPOTS_CATALOG, dedupeBikerSpots } from './bikerSpotsCatalog';
+
+const STORAGE_KEY = 'roadcrew_downloaded_biker_spots_v1';
 
 export const SEED_BIKER_SPOTS = dedupeBikerSpots(RAW_BIKER_SPOTS_CATALOG.filter((p) => ['ES', 'AD'].includes(p.country)));
 
@@ -76,6 +76,7 @@ export async function searchNearbyRestaurantsOSM(coords, queryText = '', radiusK
 
 export async function saveOrRateBikerSpot({ existingSpotId, name, latitude, longitude, country, category, rating, comment, authorName, photoUrl }) {
   const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
   const db = getFirestore(initializeFirebase());
   const cleanRating = Math.max(1, Math.min(5, Number(rating) || 5));
   const review = { uid: user.uid, authorName: authorName || 'Rider', rating: cleanRating, comment: (comment || '').trim(), photoUrl: photoUrl || '', createdAt: Date.now() };

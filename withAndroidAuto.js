@@ -103,4 +103,6 @@ module.exports = function withAndroidAuto(config) {
 
     return cfg;
   });
+
+  return config;
 };
