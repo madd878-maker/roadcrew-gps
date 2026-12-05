@@ -407,6 +407,7 @@ function getClosestPathProgress(point, path) {
   let traversedDistance = 0;
   let closestDistance = Infinity;
   let closestProgress = null;
+  let traveledMetersAtClosest = 0;
   path.slice(1).forEach((coordinate, index) => {
     const previous = path[index];
     const startX = (previous.longitude - point.longitude) * metersPerLongitudeDegree;
@@ -421,11 +422,12 @@ function getClosestPathProgress(point, path) {
     if (distance < closestDistance) {
       closestDistance = distance;
       closestProgress = (traversedDistance + distances[index] * fraction) / totalDistance;
+      traveledMetersAtClosest = traversedDistance + distances[index] * fraction;
     }
     traversedDistance += distances[index];
   });
 
-  return { distanceMeters: closestDistance, progress: closestProgress };
+  return { distanceMeters: closestDistance, progress: closestProgress, traveledMeters: traveledMetersAtClosest, totalLengthMeters: totalDistance };
 }
 
 function normalizeSearchText(value) {
@@ -1866,18 +1868,26 @@ function RoadCrewApp() {
         if ((sectionRadarCooldownRef.current[item.id] || 0) > now) continue;
         const roadPath = sectionRadarPathsRef.current[item.id] || [item.start, item.end];
         const prog = getClosestPathProgress(coordinates, roadPath);
-        if (!prog || prog.distanceMeters > 38) continue;
-        const segIdx = Math.max(0, Math.min(roadPath.length - 2, prog.segmentIndex));
+        if (!prog) continue;
+        // Use progress instead of distanceMeters to avoid false exits when crossing bridges
+        const isNearSection = prog.progress >= 0 && prog.progress <= 1 && prog.distanceMeters <= 50;
+        const isWayTooFar = prog.progress < -0.1 || prog.progress > 1.1 || prog.distanceMeters > 200;
+        if (isWayTooFar) continue;
+        if (!isNearSection && !(-0.05 <= prog.progress && prog.progress <= 1.05)) continue;
+        
+        const segIdx = Math.max(0, Math.min(roadPath.length - 2, Math.floor(prog.progress * (roadPath.length - 1))));
         const roadBearing = computeSegmentBearing(roadPath[segIdx], roadPath[segIdx + 1]);
-        if (myHeading !== null && roadBearing !== null && angleDiffDeg(myHeading, roadBearing) > 35) continue;
+        if (myHeading !== null && roadBearing !== null && angleDiffDeg(myHeading, roadBearing) > 50) continue;
+        
         const totalKm = Math.max(0.1, prog.totalLengthMeters / 1000);
-        const ratio = prog.traveledMeters / Math.max(1, prog.totalLengthMeters);
-        if (ratio > 0.85) continue;
+        const ratio = prog.progress;
+        if (ratio > 0.95) continue;
+        
         matchedRadar = item;
         matchedRoadPath = roadPath;
         matchedTotalKm = totalKm;
-        matchedRemainingKm = Math.max(0.05, (prog.totalLengthMeters - prog.traveledMeters) / 1000);
-        isMidJoin = ratio > 0.12;
+        matchedRemainingKm = Math.max(0.05, (1 - ratio) * totalKm);
+        isMidJoin = ratio > 0.08;
         break;
       }
 
@@ -1914,19 +1924,22 @@ function RoadCrewApp() {
     const progNow = getClosestPathProgress(coordinates, roadPath);
     const distToEndKm = getDistanceKm(coordinates, active.radar.end);
     const remainingKm = progNow
-      ? Math.max(0, (progNow.totalLengthMeters - progNow.traveledMeters) / 1000)
+      ? Math.max(0, (1 - progNow.progress) * progNow.totalLengthMeters / 1000)
       : distToEndKm;
-    const progressRatio = progNow ? progNow.traveledMeters / Math.max(1, progNow.totalLengthMeters) : 0;
+    // Use progress for better reliability - bridges won't cause false exits
+    const progressRatio = progNow ? Math.max(0, progNow.progress) : 0;
     const elapsedHours = (now - active.startedAt) / 3600000;
     const averageKmh = elapsedHours > 0 ? active.traveledKm / elapsedHours : 0;
 
+    // Exit conditions: reached 95% progress, went beyond 1.1 progress, or timeout
+    const hasLeftRadar = progNow && (progNow.progress >= 0.95 || progNow.progress > 1.1);
     if (
       distToEndKm <= 0.065 ||
-      progressRatio >= 0.97 ||
-      (progNow && progNow.distanceMeters > 180) ||
+      progressRatio >= 0.95 ||
+      hasLeftRadar ||
       now - active.startedAt > SECTION_RADAR_MAX_DURATION_MS
     ) {
-      sectionRadarCooldownRef.current[active.radar.id] = now + 90000;
+      sectionRadarCooldownRef.current[active.radar.id] = now + 60000;
       const finalAvg = Math.round(averageKmh);
       const exitMsg = languageCode === "es"
         ? `Fin radar de tramo. Media: ${finalAvg}`
