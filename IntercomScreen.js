@@ -47,7 +47,7 @@ function PilotRow({ person, text, compact }) {
   );
 }
 
-export default function IntercomScreen({ ref, language, driverName, onClose, onControlChange }) {
+export default function IntercomScreen({ ref, language, driverName, onClose, onControlChange, groupIntercomCode, groupMembersIntercomStatus }) {
   const text = translations[language] ?? translations.en;
   const compact = compactTexts[language] ?? compactTexts.en;
   const [code, setCode] = useState('');
@@ -83,6 +83,19 @@ export default function IntercomScreen({ ref, language, driverName, onClose, onC
       } catch {}
     })();
   }, [language]);
+
+  // Auto-join group intercom if code is provided
+  useEffect(() => {
+    if (!groupIntercomCode || room) return; // Already in a room or no code
+    
+    // Auto-join the group intercom room
+    const autoJoin = async () => {
+      setCode(groupIntercomCode);
+      await new Promise(resolve => setTimeout(resolve, 300)); // Small delay to ensure state is updated
+    };
+    
+    autoJoin();
+  }, [groupIntercomCode, room]);
 
   const updateGpsVolume = async (val) => {
     setGpsVoiceVolume(val);

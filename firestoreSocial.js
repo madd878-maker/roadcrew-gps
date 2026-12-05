@@ -999,3 +999,100 @@ export const subscribeRouteNavigationState = (groupId, onData) => {
     unsub();
   };
 }
+
+// ============================================================================
+// INTERCOM GROUP INTEGRATION
+// ============================================================================
+
+export async function createGroupIntercomRoom({ groupId, creatorName }) {
+  const user = await ensureFirebaseUser();
+  const db = getFirestore(initializeFirebase());
+  
+  // Generate a code-safe room ID from groupId (take first 4 chars of groupId hash)
+  const roomCode = groupId.substring(0, 4).toUpperCase().replace(/[^A-Z0-9]/g, 'A');
+  
+  try {
+    await setDoc(doc(db, 'groups', groupId), {
+      intercomRoomCode: roomCode,
+      intercomRoomCreatedAt: serverTimestamp(),
+      intercomRoomCreatedBy: user.uid,
+      intercomRoomCreatorName: creatorName,
+    }, { merge: true });
+    
+    return roomCode;
+  } catch (error) {
+    console.error('Error creating group intercom room:', error.message);
+    throw error;
+  }
+}
+
+export async function getGroupIntercomCode(groupId) {
+  const db = getFirestore(initializeFirebase());
+  
+  try {
+    const groupDoc = await getDoc(doc(db, 'groups', groupId));
+    if (groupDoc.exists() && groupDoc.data().intercomRoomCode) {
+      return groupDoc.data().intercomRoomCode;
+    }
+    return null;
+  } catch (error) {
+    console.error('Error getting group intercom code:', error.message);
+    return null;
+  }
+}
+
+export function subscribeToGroupIntercomCode(groupId, onCode) {
+  const db = getFirestore(initializeFirebase());
+  
+  return onSnapshot(
+    doc(db, 'groups', groupId),
+    (snapshot) => {
+      if (snapshot.exists()) {
+        onCode(snapshot.data().intercomRoomCode || null);
+      }
+    },
+    (error) => {
+      console.warn('Error subscribing to group intercom code:', error.message);
+      onCode(null);
+    }
+  );
+}
+
+export async function updateGroupMemberIntercomStatus({ groupId, memberId, intercomJoined, intercomMuted }) {
+  const user = await ensureFirebaseUser();
+  const db = getFirestore(initializeFirebase());
+  
+  try {
+    const memberRef = doc(db, 'groups', groupId, 'members', memberId || user.uid);
+    await setDoc(memberRef, {
+      intercomJoined: intercomJoined,
+      intercomMuted: intercomMuted ?? null,
+      intercomStatusUpdatedAt: serverTimestamp(),
+    }, { merge: true });
+  } catch (error) {
+    console.warn('Error updating member intercom status:', error.message);
+  }
+}
+
+export function subscribeToGroupMembersIntercomStatus(groupId, onMembers) {
+  const db = getFirestore(initializeFirebase());
+  
+  return onSnapshot(
+    collection(db, 'groups', groupId, 'members'),
+    (snapshot) => {
+      const members = {};
+      snapshot.docs.forEach((doc) => {
+        const data = doc.data();
+        members[doc.id] = {
+          intercomJoined: data.intercomJoined ?? false,
+          intercomMuted: data.intercomMuted ?? null,
+        };
+      });
+      onMembers(members);
+    },
+    (error) => {
+      console.warn('Error subscribing to group members intercom status:', error.message);
+      onMembers({});
+    }
+  );
+}

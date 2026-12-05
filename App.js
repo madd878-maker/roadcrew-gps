@@ -33,7 +33,7 @@ import SocialCrew from './ModulSocialRoadCrew';
 import CommunityRoutesScreen, { getCommunityRouteTexts } from './CommunityRoutesScreen';
 import IntercomScreen from './IntercomScreen';
 import { buildRecordedRoute, validCoordinate, validRoute as validCommunityRoute } from './communityRoutes';
-import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, publishOnlineRoute, publishRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation, syncRouteNavigationStart, syncRouteNavigationStop, syncRoutePauseState, syncNextStepIndex, syncRouteReroute, subscribeRouteNavigationState } from './firestoreSocial';
+import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, publishOnlineRoute, publishRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation, syncRouteNavigationStart, syncRouteNavigationStop, syncRoutePauseState, syncNextStepIndex, syncRouteReroute, subscribeRouteNavigationState, createGroupIntercomRoom, getGroupIntercomCode, subscribeToGroupIntercomCode, updateGroupMemberIntercomStatus, subscribeToGroupMembersIntercomStatus } from './firestoreSocial';
 import { inicialitzarNotificacions, dispararNotificacioLocal } from './pushNotifications';
 import { carService } from './carService';
 import { fetchOsrmRoute } from './osrm';
@@ -576,6 +576,9 @@ function RoadCrewApp() {
   const [intercomStarted, setIntercomStarted] = useState(false);
   const [intercomVisible, setIntercomVisible] = useState(false);
   const [intercomControl, setIntercomControl] = useState({ muted: true, available: false });
+  const [groupIntercomCode, setGroupIntercomCode] = useState(null);
+  const [groupMembersIntercomStatus, setGroupMembersIntercomStatus] = useState({});
+  const [groupIntercomAutoJoined, setGroupIntercomAutoJoined] = useState(false);
   const intercomRef = useRef(null);
   const [subSeccio, setSubSeccio] = useState('principal');
   const [groupCode, setGroupCode] = useState('');
@@ -694,9 +697,80 @@ function RoadCrewApp() {
     );
     return () => unsub();
   }, [activeRouteGroupId]);
+
+  // Auto-create/join group intercom room when group route is active
+  useEffect(() => {
+    if (!activeRouteGroupId) {
+      setGroupIntercomCode(null);
+      setGroupIntercomAutoJoined(false);
+      return;
+    }
+
+    let isMounted = true;
+    let codeUnsub = null;
+    let statusUnsub = null;
+
+    (async () => {
+      try {
+        // Try to get existing intercom code
+        let code = await getGroupIntercomCode(activeRouteGroupId);
+        
+        // If no code exists, create one
+        if (!code) {
+          code = await createGroupIntercomRoom({
+            groupId: activeRouteGroupId,
+            creatorName: driverName.trim() || 'Rider',
+          });
+        }
+        
+        if (isMounted) {
+          setGroupIntercomCode(code);
+          setGroupIntercomAutoJoined(true);
+        }
+      } catch (error) {
+        console.warn('Error setting up group intercom:', error.message);
+      }
+    })();
+
+    // Subscribe to code changes in case another member creates/changes the room
+    codeUnsub = subscribeToGroupIntercomCode(activeRouteGroupId, (code) => {
+      if (isMounted) {
+        setGroupIntercomCode(code);
+        if (code && !groupIntercomAutoJoined) {
+          setGroupIntercomAutoJoined(true);
+        }
+      }
+    });
+
+    // Subscribe to members' intercom status
+    statusUnsub = subscribeToGroupMembersIntercomStatus(activeRouteGroupId, (members) => {
+      if (isMounted) {
+        setGroupMembersIntercomStatus(members);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      codeUnsub?.();
+      statusUnsub?.();
+    };
+  }, [activeRouteGroupId, driverName]);
+
   useEffect(() => {
     shareLocationInGroupRef.current = shareLocationInGroup;
   }, [shareLocationInGroup]);
+
+  // Sync intercom control status to group when it changes
+  useEffect(() => {
+    if (!activeRouteGroupId) return;
+    
+    updateGroupMemberIntercomStatus({
+      groupId: activeRouteGroupId,
+      intercomJoined: groupIntercomAutoJoined,
+      intercomMuted: intercomControl.muted,
+    }).catch((err) => console.warn('Error syncing intercom status:', err.message));
+  }, [activeRouteGroupId, groupIntercomAutoJoined, intercomControl.muted]);
+
   const [routeEmergencies, setRouteEmergencies] = useState([]);
   const [dismissedEmergencyIds, setDismissedEmergencyIds] = useState([]);
   const [myEmergencyUid, setMyEmergencyUid] = useState(null);
@@ -5875,6 +5949,23 @@ useEffect(() => {
                 <Text style={[styles.menuOptionText, { color: '#FF5252' }]}>{languageCode === 'es' ? 'Salir de la ruta en grupo' : 'Sortir de la ruta en grup'}</Text>
               </TouchableOpacity>
             )}
+            {groupIntercomCode && (
+              <View style={[styles.menuOptionItem, { marginBottom: 12, borderColor: '#00E676', borderWidth: 1, flexDirection: 'column' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                  <Ionicons name="mic-outline" size={20} color="#00E676" style={styles.optionIcon} />
+                  <Text style={[styles.menuOptionText, { color: '#00E676', flex: 1 }]}>
+                    {languageCode === 'es' ? 'Intercomunicador del Grupo' : 'Intercomunicador del Grup'}
+                  </Text>
+                </View>
+                <Text style={[styles.menuOptionText, { fontSize: 12, color: '#B0BEC5', marginLeft: 28 }]}>
+                  {languageCode === 'es' ? 'Sala: ' : 'Sala: '}{groupIntercomCode}
+                </Text>
+                <Text style={[styles.menuOptionText, { fontSize: 11, color: '#90A4AE', marginLeft: 28, marginTop: 4 }]}>
+                  {languageCode === 'es' ? 'Conectados: ' : 'Connectats: '}
+                  {Object.values(groupMembersIntercomStatus).filter((m) => m.intercomJoined).length}
+                </Text>
+              </View>
+            )}
             <Text style={[styles.audioSettingLabel, { marginBottom: 8 }]}>{t.shareRouteHeader}</Text>
             <TouchableOpacity style={[styles.menuOptionItem, { marginBottom: 8 }]} onPress={handleShareRouteInAppChat}>
               <Ionicons name="chatbubbles-outline" size={20} color="#00E676" style={styles.optionIcon} />
@@ -6813,6 +6904,8 @@ useEffect(() => {
                   ref={intercomRef}
                   language={languageCode}
                   driverName={driverName.trim() || 'Rider'}
+                  groupIntercomCode={groupIntercomCode}
+                  groupMembersIntercomStatus={groupMembersIntercomStatus}
                   onControlChange={setIntercomControl}
                   onClose={() => setSubSeccio('principal')}
                 />
