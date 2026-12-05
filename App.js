@@ -33,7 +33,7 @@ import SocialCrew from './ModulSocialRoadCrew';
 import CommunityRoutesScreen, { getCommunityRouteTexts } from './CommunityRoutesScreen';
 import IntercomScreen from './IntercomScreen';
 import { buildRecordedRoute, validCoordinate, validRoute as validCommunityRoute } from './communityRoutes';
-import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, publishOnlineRoute, publishRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation } from './firestoreSocial';
+import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, publishOnlineRoute, publishRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation, syncRouteNavigationStart, syncRouteNavigationStop, syncRoutePauseState, syncNextStepIndex, syncRouteReroute, subscribeRouteNavigationState } from './firestoreSocial';
 import { inicialitzarNotificacions, dispararNotificacioLocal } from './pushNotifications';
 import { carService } from './carService';
 import { fetchOsrmRoute } from './osrm';
@@ -2556,6 +2556,17 @@ function RoadCrewApp() {
     setFollowUser(true);
     setNextStepIndex(0);
     setNavigationRoute(routeCoordinates);
+    
+    // Sync with group if in active group route
+    if (activeRouteGroupId) {
+      syncRouteNavigationStart({
+        groupId: activeRouteGroupId,
+        route: routeCoordinates,
+        destination: destination,
+        routeInfo: routeInfo,
+      }).catch((err) => console.warn('Error syncing route start:', err.message));
+    }
+    
     mapRef.current?.animateCamera(
       {
         center: location,
@@ -2577,7 +2588,26 @@ function RoadCrewApp() {
     try { Speech.stop(); } catch {}
     setNavigationRoute(null);
     lastSpokenThresholdRef.current = { stepIndex: -1, bucket: null };
+    
+    // Sync with group if in active group route
+    if (activeRouteGroupId) {
+      syncRouteNavigationStop(activeRouteGroupId).catch((err) => console.warn('Error syncing route stop:', err.message));
+    }
+    
     mapRef.current?.animateCamera({ center: location, heading: headingUpRef.current ? (headingRef.current ?? 0) : 0, pitch: headingUpRef.current ? 35 : 0, zoom: 15 }, { duration: 500 });
+  };
+
+  const handleTogglePauseRoute = () => {
+    const newPausedState = !routePaused;
+    setRoutePaused(newPausedState);
+    
+    // Sync with group if in active group route
+    if (activeRouteGroupId) {
+      syncRoutePauseState({
+        groupId: activeRouteGroupId,
+        paused: newPausedState,
+      }).catch((err) => console.warn('Error syncing pause state:', err.message));
+    }
   };
 
   useEffect(() => {
@@ -2669,6 +2699,16 @@ function RoadCrewApp() {
           const nextIdx = closestStepIdx >= 0 ? closestStepIdx : currentStepIndex;
           setNextStepIndex(nextIdx);
           lastSpokenThresholdRef.current = { stepIndex: nextIdx, bucket: 'reroute' };
+          
+          // Sync reroute with group if in active group route
+          if (activeRouteGroupId) {
+            syncRouteReroute({
+              groupId: activeRouteGroupId,
+              newRoute: newRoute,
+              currentStepIndex: nextIdx,
+              position: position,
+            }).catch((err) => console.warn('Error syncing reroute:', err.message));
+          }
         });
       }
     };
@@ -2677,6 +2717,38 @@ function RoadCrewApp() {
       setMissileExploding, navKeepAlivePlayer, handleSaveCurrentRouteToHistory, 
       setFollowUser, planRoute]);
 
+  // Sync next step index with group when it changes during active navigation
+  useEffect(() => {
+    if (!navigationActive || !activeRouteGroupId || nextStepIndex < 0) return;
+    
+    syncNextStepIndex({
+      groupId: activeRouteGroupId,
+      stepIndex: nextStepIndex,
+    }).catch((err) => console.warn('Error syncing next step index:', err.message));
+  }, [navigationActive, activeRouteGroupId, nextStepIndex]);
+
+  // Subscribe to route navigation state changes from group members
+  useEffect(() => {
+    if (!activeRouteGroupId || !navigationActive) return;
+    
+    const unsubscribe = subscribeRouteNavigationState(activeRouteGroupId, (navState) => {
+      // Handle navigation state updates from group members
+      if (navState?.paused !== undefined && navState.paused !== routePaused) {
+        setRoutePaused(navState.paused);
+      }
+      if (navState?.currentStep !== undefined && navState.currentStep !== nextStepIndex) {
+        setNextStepIndex(navState.currentStep);
+      }
+      if (navState?.route && navState.route !== navigationRoute) {
+        setNavigationRoute(navState.route);
+        setRouteCoordinates(navState.route);
+      }
+    });
+    
+    return () => {
+      unsubscribe?.();
+    };
+  }, [activeRouteGroupId, navigationActive, routePaused, nextStepIndex, navigationRoute]);
 
   const promptToTimeRouteSegment = (path) => {
     timedSegmentTrackerRef.current.phase = 'idle';
@@ -5413,7 +5485,7 @@ useEffect(() => {
                   accessibilityRole="button"
                   accessibilityLabel="Pausar ruta"
                   style={[styles.navStopButton, { backgroundColor: routePaused ? "#00E676" : "#151921", borderWidth: 1.5, borderColor: "#00E676", marginRight: 6 }]}
-                  onPress={() => setRoutePaused((p) => !p)}
+                  onPress={handleTogglePauseRoute}
                 >
                   <Ionicons name={routePaused ? "play" : "pause"} size={20} color={routePaused ? "#0B0D10" : "#00E676"} />
                 </TouchableOpacity>

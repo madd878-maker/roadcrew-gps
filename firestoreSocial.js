@@ -897,3 +897,105 @@ export async function uploadUserAvatar(localUri) {
     blob?.close?.();
   }
 }
+
+// 🗺️ ROUTE NAVIGATION STATE SYNC - Share navigation state with group
+export async function syncRouteNavigationStart({ groupId, route, destination, routeInfo }) {
+  if (!groupId) return;
+  const user = await ensureFirebaseUser();
+  const db = database();
+  await setDoc(doc(db, 'route_navigation', groupId), {
+    groupId,
+    navigationActive: true,
+    navigationStartedBy: user.uid,
+    navigationStartedAt: serverTimestamp(),
+    route: route || [],
+    destination: destination || null,
+    routeInfo: routeInfo || {},
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function syncRouteNavigationStop(groupId) {
+  if (!groupId) return;
+  const db = database();
+  await setDoc(doc(db, 'route_navigation', groupId), {
+    navigationActive: false,
+    navigationStoppedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function syncRoutePauseState({ groupId, paused }) {
+  if (!groupId) return;
+  const user = await ensureFirebaseUser();
+  const db = database();
+  await setDoc(doc(db, 'route_navigation', groupId), {
+    routePaused: Boolean(paused),
+    pausedBy: paused ? user.uid : null,
+    pausedAt: paused ? serverTimestamp() : null,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function syncNextStepIndex({ groupId, stepIndex, totalSteps }) {
+  if (!groupId) return;
+  const db = database();
+  await setDoc(doc(db, 'route_navigation', groupId), {
+    nextStepIndex: stepIndex || 0,
+    totalSteps: totalSteps || 0,
+    stepUpdatedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function syncRouteReroute({ groupId, newRoute, reason }) {
+  if (!groupId) return;
+  const user = await ensureFirebaseUser();
+  const db = database();
+  await setDoc(doc(db, 'route_navigation', groupId), {
+    route: newRoute || [],
+    reroute: {
+      rerouteAt: serverTimestamp(),
+      rerouteBy: user.uid,
+      reason: reason || 'off_route',
+    },
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export const subscribeRouteNavigationState = (groupId, onData) => {
+  if (!groupId) {
+    onData(null);
+    return () => {};
+  }
+  let active = true;
+  let unsub = () => {};
+  ensureFirebaseUser()
+    .then(() => {
+      if (!active) return;
+      unsub = onSnapshot(
+        doc(database(), 'route_navigation', groupId),
+        (snapshot) => {
+          if (!active) return;
+          if (snapshot.exists()) {
+            onData(snapshot.data());
+          } else {
+            onData(null);
+          }
+        },
+        (error) => {
+          console.warn('Error subscribing to route navigation state:', error.message);
+          if (active) onData(null);
+        }
+      );
+    })
+    .catch((err) => {
+      console.warn('Error ensuring Firebase user for route nav subscription:', err.message);
+      if (active) onData(null);
+    });
+  
+  return () => {
+    active = false;
+    unsub();
+  };
+}
