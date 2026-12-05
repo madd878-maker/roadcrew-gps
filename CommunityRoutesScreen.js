@@ -6,6 +6,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { clearAllCommunityRoutes, createComment, deleteComment, deleteOnlineRoute, publishOnlineRoute, rateOnlineRoute, subscribeCollection } from './firestoreSocial';
 import { ensureFirebaseUser } from './firebaseAuth';
 
+export const ROUTES_HISTORY_STORAGE_KEY = '@roadcrew/routes-history-v1';
+
 const onlineTexts = {
   ca: { notice: 'Rutes públiques compartides a Firestore.', empty: 'Encara no hi ha rutes publicades.', error: 'No s’han pogut carregar o desar les rutes.', add: 'Publicar ruta', confirmation: 'La ruta i els punts de sortida i arribada seran públics.', added: 'Publicada', rating: 'No pots votar la teva pròpia ruta.', commentNotice: 'Els comentaris són públics.', best: 'Millor valorades', original: 'Ordre original' },
   es: { notice: 'Rutas públicas compartidas en Firestore.', empty: 'Todavía no hay rutas publicadas.', error: 'No se pudieron cargar o guardar las rutas.', add: 'Publicar ruta', confirmation: 'La ruta y los puntos de salida y llegada serán públicos.', added: 'Publicada', rating: 'No puedes votar tu propia ruta.', commentNotice: 'Los comentarios son públicos.', best: 'Mejor valoradas', original: 'Orden original' },
@@ -31,6 +33,7 @@ const translations = {
     star: 'Estrelles', best: 'Millor valorades (pendent)', send: 'Desar comentari', delete: 'Esborrar',
     commentPlaceholder: 'Comenta l’estat de la ruta', commentNotice: 'Comentaris locals, visibles només en aquest dispositiu.',
     commentError: 'No s’ha pogut desar o esborrar el comentari.', close: 'Tancar comentaris',
+    copyToMy: 'Copiar a les meves rutes', copySuccess: 'Ruta copiada a Mis Rutas', copyError: 'No s\'ha pogut copiar la ruta',
     chips: ['Bon asfalt', 'Vistes increïbles', 'Moltes corbes', 'Compte grava'],
   },
   es: {
@@ -49,6 +52,7 @@ const translations = {
     star: 'Estrellas', best: 'Mejor valoradas (pendiente)', send: 'Guardar comentario', delete: 'Eliminar',
     commentPlaceholder: 'Comenta el estado de la ruta', commentNotice: 'Comentarios locales, visibles solo en este dispositivo.',
     commentError: 'No se pudo guardar o eliminar el comentario.', close: 'Cerrar comentarios',
+    copyToMy: 'Copiar a mis rutas', copySuccess: 'Ruta copiada a Mis Rutas', copyError: 'No se pudo copiar la ruta',
     chips: ['Buen asfalto', 'Vistas increíbles', 'Muchas curvas', 'Cuidado con la grava'],
   },
   en: {
@@ -67,6 +71,7 @@ const translations = {
     star: 'Stars', best: 'Top rated (unavailable)', send: 'Save comment', delete: 'Delete',
     commentPlaceholder: 'Comment on road conditions', commentNotice: 'Local comments are visible only on this device.',
     commentError: 'Could not save or delete the comment.', close: 'Close comments',
+    copyToMy: 'Copy to my routes', copySuccess: 'Route copied to My Routes', copyError: 'Could not copy the route',
     chips: ['Good asphalt', 'Amazing views', 'Many curves', 'Watch for gravel'],
   },
   fr: {
@@ -85,6 +90,7 @@ const translations = {
     star: 'Étoiles', best: 'Mieux notés (indisponible)', send: 'Enregistrer', delete: 'Supprimer',
     commentPlaceholder: 'Commentez l’état de la route', commentNotice: 'Commentaires locaux visibles uniquement sur cet appareil.',
     commentError: 'Impossible d’enregistrer ou supprimer le commentaire.', close: 'Fermer les commentaires',
+    copyToMy: 'Copier dans mes itinéraires', copySuccess: 'Itinéraire copié dans Mes itinéraires', copyError: 'Impossible de copier l\'itinéraire',
     chips: ['Bon revêtement', 'Vues incroyables', 'Beaucoup de virages', 'Attention aux graviers'],
   },
   de: {
@@ -103,6 +109,7 @@ const translations = {
     star: 'Sterne', best: 'Bestbewertet (nicht verfügbar)', send: 'Kommentar speichern', delete: 'Löschen',
     commentPlaceholder: 'Straßenzustand kommentieren', commentNotice: 'Lokale Kommentare sind nur auf diesem Gerät sichtbar.',
     commentError: 'Kommentar konnte nicht gespeichert oder gelöscht werden.', close: 'Kommentare schließen',
+    copyToMy: 'Zu meinen Routen kopieren', copySuccess: 'Route zu Meine Routen kopiert', copyError: 'Route konnte nicht kopiert werden',
     chips: ['Guter Asphalt', 'Tolle Aussicht', 'Viele Kurven', 'Achtung Schotter'],
   },
 };
@@ -111,7 +118,7 @@ export function getCommunityRouteTexts(language) {
   return { ...(translations[language] ?? translations.en), ...(onlineTexts[language] ?? onlineTexts.en) };
 }
 
-export default function CommunityRoutesScreen({ language, savedRoutes, historyStatus, onLoadRoute, driverName = 'Rider' }) {
+export default function CommunityRoutesScreen({ language, savedRoutes, historyStatus, onLoadRoute, onCopyRoute, driverName = 'Rider' }) {
   const text = getCommunityRouteTexts(language);
   const [query, setQuery] = useState('');
   const [routes, setRoutes] = useState([]);
@@ -197,6 +204,43 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
         }
       },
     });
+  };
+
+  const handleCopyRoute = async (route) => {
+    try {
+      if (!validRoute(route)) {
+        Alert.alert(text.copyError);
+        return;
+      }
+
+      // Create new route with unique ID and timestamp
+      const copiedRoute = {
+        ...route,
+        id: `${route.id}-copy-${Date.now()}`,
+        name: `${route.name} (copia)`,
+        createdAt: new Date().toISOString(),
+      };
+
+      // Get existing routes
+      const existing = await AsyncStorage.getItem(ROUTES_HISTORY_STORAGE_KEY);
+      const routes = existing ? JSON.parse(existing) : [];
+
+      // Add copied route to the beginning
+      const updated = [copiedRoute, ...routes];
+
+      // Save to AsyncStorage
+      await AsyncStorage.setItem(ROUTES_HISTORY_STORAGE_KEY, JSON.stringify(updated));
+
+      Alert.alert(text.copySuccess);
+
+      // Notify parent if callback provided
+      if (onCopyRoute) {
+        onCopyRoute(copiedRoute, updated);
+      }
+    } catch (error) {
+      console.warn('Copy route failed:', error);
+      Alert.alert(text.copyError);
+    }
   };
 
   const score = (id) => {
@@ -288,7 +332,13 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
                       }}>
                       <Text style={styles.buttonText}>{isOpen ? text.close : text.opinions}</Text>
                     </TouchableOpacity>
-
+                    {!ownRoute && (
+                      <TouchableOpacity accessibilityRole="button" accessibilityLabel={text.copyToMy}
+                        disabled={commentSaving} style={[styles.button, { flex: 1, marginTop: 0, backgroundColor: '#1B5E20' }]}
+                        onPress={() => handleCopyRoute(route)}>
+                        <Text style={styles.buttonText}>{text.copyToMy}</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                   {isOpen && (
                     <View>

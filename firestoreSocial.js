@@ -171,6 +171,68 @@ export async function rateOnlineRoute(routeId, value) {
     authorId: user.uid, value, updatedAt: serverTimestamp(),
   });
 }
+
+export async function backupSavedRoutesToCloud(localRoutes) {
+  const user = await ensureFirebaseUser();
+  if (!Array.isArray(localRoutes)) return;
+  
+  const db = database();
+  const batch = writeBatch(db);
+  
+  for (const route of localRoutes) {
+    if (route && route.id) {
+      const docRef = doc(db, 'users', user.uid, 'saved_routes', String(route.id));
+      batch.set(docRef, {
+        ...route,
+        backupAt: serverTimestamp(),
+        deviceBackup: true,
+      }, { merge: true });
+    }
+  }
+  
+  await batch.commit();
+}
+
+export async function restoreSavedRoutesFromCloud() {
+  const user = await ensureFirebaseUser();
+  const db = database();
+  
+  try {
+    const snapshot = await getDocs(collection(db, 'users', user.uid, 'saved_routes'));
+    const routes = snapshot.docs.map((doc) => {
+      const data = doc.data();
+      const { backupAt, deviceBackup, ...routeData } = data;
+      return routeData;
+    });
+    
+    return routes;
+  } catch (error) {
+    console.error('Error restoring routes from cloud:', error);
+    return null;
+  }
+}
+
+export async function subscribeToSavedRoutesSync(onRoutesChanged, onError) {
+  const user = await ensureFirebaseUser();
+  const db = database();
+  
+  return onSnapshot(
+    collection(db, 'users', user.uid, 'saved_routes'),
+    (snapshot) => {
+      const routes = snapshot.docs.map((doc) => {
+        const data = doc.data();
+        const { backupAt, deviceBackup, ...routeData } = data;
+        return routeData;
+      });
+      onRoutesChanged(routes);
+    },
+    (error) => {
+      console.error('Error syncing routes:', error);
+      onError?.(error);
+    }
+  );
+}
+
 export function normalizePhoneDigits(raw) {
   const digits = String(raw || '').replace(/\D/g, '');
   return digits.length >= 9 ? digits.slice(-9) : digits;

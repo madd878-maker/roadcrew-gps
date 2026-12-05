@@ -32,8 +32,8 @@ import { sincronitzarRadarsAutomaticament, hasDownloadedZoneNear, downloadAndMer
 import SocialCrew from './ModulSocialRoadCrew';
 import CommunityRoutesScreen, { getCommunityRouteTexts } from './CommunityRoutesScreen';
 import IntercomScreen from './IntercomScreen';
-import { buildRecordedRoute, validCoordinate, validRoute as validCommunityRoute } from './communityRoutes';
-import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, publishOnlineRoute, publishRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation, syncRouteNavigationStart, syncRouteNavigationStop, syncRoutePauseState, syncNextStepIndex, syncRouteReroute, subscribeRouteNavigationState, createGroupIntercomRoom, getGroupIntercomCode, subscribeToGroupIntercomCode, updateGroupMemberIntercomStatus, subscribeToGroupMembersIntercomStatus } from './firestoreSocial';
+import { buildRecordedRoute, validCoordinate, validRoute as validCommunityRoute, matchesRoute } from './communityRoutes';
+import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, publishOnlineRoute, publishRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation, syncRouteNavigationStart, syncRouteNavigationStop, syncRoutePauseState, syncNextStepIndex, syncRouteReroute, subscribeRouteNavigationState, createGroupIntercomRoom, getGroupIntercomCode, subscribeToGroupIntercomCode, updateGroupMemberIntercomStatus, subscribeToGroupMembersIntercomStatus, backupSavedRoutesToCloud, restoreSavedRoutesFromCloud, subscribeToSavedRoutesSync } from './firestoreSocial';
 import { inicialitzarNotificacions, dispararNotificacioLocal } from './pushNotifications';
 import { carService } from './carService';
 import { fetchOsrmRoute } from './osrm';
@@ -585,10 +585,13 @@ function RoadCrewApp() {
   const [savedRoutes, setSavedRoutes] = useState([]);
   const [routeNameDialog, setRouteNameDialog] = useState(null);
   const [routeHistoryStatus, setRouteHistoryStatus] = useState('loading');
+  const [routesSyncStatus, setRoutesSyncStatus] = useState('idle'); // 'idle', 'syncing', 'synced'
+  const [routeSearchText, setRouteSearchText] = useState('');
   const recordingRef = useRef(null);
   const recordingSaveLockRef = useRef(Promise.resolve());
   const routeHistoryVersion = useRef(0);
   const publishingRouteLock = useRef(false);
+  const routesSyncUnsubscribeRef = useRef(null);
   const [gpsReady, setGpsReady] = useState(false);
   const [recordingStatus, setRecordingStatus] = useState('idle');
   const [recordedRoute, setRecordedRoute] = useState(null);
@@ -770,6 +773,63 @@ function RoadCrewApp() {
       intercomMuted: intercomControl.muted,
     }).catch((err) => console.warn('Error syncing intercom status:', err.message));
   }, [activeRouteGroupId, groupIntercomAutoJoined, intercomControl.muted]);
+
+  // Sync saved routes with cloud
+  useEffect(() => {
+    if (!uid) return;
+    
+    let isMounted = true;
+    
+    // Try to restore routes from cloud on first load
+    if (routeHistoryStatus === 'loading' && savedRoutes.length === 0) {
+      restoreSavedRoutesFromCloud()
+        .then((cloudRoutes) => {
+          if (!isMounted) return;
+          if (cloudRoutes && cloudRoutes.length > 0) {
+            // Merge cloud routes with local (local takes priority)
+            const existing = savedRoutes;
+            const existing_ids = new Set(existing.map((r) => String(r.id)));
+            const merged = [
+              ...existing,
+              ...cloudRoutes.filter((r) => !existing_ids.has(String(r.id))),
+            ];
+            setSavedRoutes(merged);
+            routeHistoryVersion.current += 1;
+          }
+        })
+        .catch((err) => console.warn('Route cloud restore failed:', err));
+    }
+    
+    // Subscribe to real-time changes from cloud
+    const unsubscribe = subscribeToSavedRoutesSync(
+      (cloudRoutes) => {
+        if (!isMounted) return;
+        // Update local if cloud has new routes
+        const existing = savedRoutes;
+        const existing_ids = new Set(existing.map((r) => String(r.id)));
+        const hasNew = cloudRoutes.some((r) => !existing_ids.has(String(r.id)));
+        if (hasNew) {
+          const merged = [
+            ...existing,
+            ...cloudRoutes.filter((r) => !existing_ids.has(String(r.id))),
+          ];
+          setSavedRoutes(merged);
+          setRoutesSyncStatus('synced');
+        }
+      },
+      (err) => {
+        console.warn('Route sync error:', err);
+        setRoutesSyncStatus('idle');
+      }
+    );
+    
+    routesSyncUnsubscribeRef.current = unsubscribe;
+    
+    return () => {
+      isMounted = false;
+      unsubscribe?.();
+    };
+  }, [uid]);
 
   const [routeEmergencies, setRouteEmergencies] = useState([]);
   const [dismissedEmergencyIds, setDismissedEmergencyIds] = useState([]);
@@ -3665,6 +3725,19 @@ function RoadCrewApp() {
     }
   };
 
+  const handleCopyRouteToMyRoutes = async (copiedRoute, updatedRoutes) => {
+    setSavedRoutes(updatedRoutes);
+    if (uid) {
+      setRoutesSyncStatus('syncing');
+      backupSavedRoutesToCloud(updatedRoutes).then(() => {
+        setRoutesSyncStatus('synced');
+      }).catch((error) => {
+        console.warn('Route cloud backup failed after copy:', error);
+        setRoutesSyncStatus('idle');
+      });
+    }
+  };
+
   const startRouteRecording = () => {
     if (!gpsReady || !validCoordinate(userLocation)) {
       setConfirmDialog({ title: recordingText.name, message: recordingText.gps, confirmText: 'OK', hideCancel: true });
@@ -3711,6 +3784,18 @@ function RoadCrewApp() {
         setRecordedRoute(route);
         recordingRef.current = null;
         setRecordingStatus('complete');
+        
+        // Backup to cloud (non-blocking)
+        if (uid) {
+          setRoutesSyncStatus('syncing');
+          backupSavedRoutesToCloud(next).then(() => {
+            setRoutesSyncStatus('synced');
+          }).catch((error) => {
+            console.warn('Route cloud backup failed:', error);
+            setRoutesSyncStatus('idle');
+          });
+        }
+        
         if (errors.length) {
           errors.forEach((error) => console.warn('Route reverse geocoding failed:', error));
           setConfirmDialog({ title: recordingText.saved, message: recordingText.names, confirmText: 'OK', hideCancel: true });
@@ -6848,7 +6933,7 @@ useEffect(() => {
 
             {subSeccio === 'communityRoutes' ? (
               <CommunityRoutesScreen language={languageCode} driverName={driverName.trim() || 'Rider'} savedRoutes={[]}
-                historyStatus={routeHistoryStatus} onLoadRoute={handleLoadCommunityRoute} />
+                historyStatus={routeHistoryStatus} onLoadRoute={handleLoadCommunityRoute} onCopyRoute={handleCopyRouteToMyRoutes} />
               ) : subSeccio === 'configuracio' ? (
   <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 90 }}>
     <Text style={styles.menuSectionHeader}>{{ca:'ÀUDIO I COMUNICACIÓ',es:'AUDIO Y COMUNICACIÓN',en:'AUDIO & COMMUNICATION',fr:'AUDIO & COMMUNICATION',de:'AUDIO & KOMMUNIKATION'}[languageCode] || 'AUDIO'}</Text>
@@ -7338,7 +7423,25 @@ useEffect(() => {
                       </TouchableOpacity>
                     </>
                   ) : (
-                                       savedRoutes.map((route) => (
+                    <>
+                      <TextInput
+                        placeholder={languageCode === 'es' ? 'Buscar rutas...' : 'Cercar rutes...'}
+                        placeholderTextColor="#8A94A6"
+                        value={routeSearchText}
+                        onChangeText={setRouteSearchText}
+                        style={{
+                          backgroundColor: '#0B0D10',
+                          borderWidth: 1,
+                          borderColor: '#252C3A',
+                          borderRadius: 10,
+                          color: '#FFFFFF',
+                          paddingHorizontal: 12,
+                          paddingVertical: 10,
+                          fontSize: 14,
+                          marginBottom: 14,
+                        }}
+                      />
+                      {savedRoutes.filter((route) => matchesRoute(route, routeSearchText)).map((route) => (
                       <View key={String(route.id)} style={{ backgroundColor: '#151921', borderRadius: 14, borderWidth: 1, borderColor: '#252C3A', padding: 10, marginBottom: 14 }}>
                         <View style={[styles.menuOptionItem, { flexDirection: 'row', alignItems: 'center', marginBottom: 0, borderWidth: 0, paddingHorizontal: 4 }]}>
                           <TouchableOpacity
@@ -7387,8 +7490,8 @@ useEffect(() => {
                           </TouchableOpacity>
                         )}
                       </View>
-                    ))
-
+                    ))}
+                    </>
                   )}
                 </View>
                            ) : subSeccio === 'compartir' ? (
