@@ -2675,7 +2675,7 @@ function RoadCrewApp() {
   }, [navigationActive, destination, guidanceSteps, nextStepIndex, routeCoordinates, routeNodes, 
       navTexts, enqueueSpeech, languageCode, speakStep, navKeepAlivePlayer, pointerIcon, 
       setMissileExploding, navKeepAlivePlayer, handleSaveCurrentRouteToHistory, 
-      setFollowUser, planRoute, locationRef]);
+      setFollowUser, planRoute]);
 
 
   const promptToTimeRouteSegment = (path) => {
