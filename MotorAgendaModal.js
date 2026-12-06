@@ -72,13 +72,7 @@ export default function MotorAgendaModal({ visible, onClose, languageCode, motor
       <View style={{ flex: 1, backgroundColor: '#0B0D10', paddingTop: 46, paddingHorizontal: 16, paddingBottom: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '900' }}>📅 Agenda del Motor</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <TouchableOpacity onPress={() => { setActiveTab("events"); setCreating((v) => !v); }} style={{ backgroundColor: "#FF6600", paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Ionicons name="add-circle" size={16} color="#FFF" />
-              <Text style={{ color: "#FFF", fontWeight: "900", fontSize: 12 }}>{isEs ? "Añadir" : "Afegir"}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={onClose}><Ionicons name="close" size={28} color="#00E676" /></TouchableOpacity>
-          </View>
+          <TouchableOpacity onPress={onClose}><Ionicons name="close" size={28} color="#00E676" /></TouchableOpacity>
         </View>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
           <TouchableOpacity style={{ flex: 1, backgroundColor: activeTab === 'trackday' ? '#00E676' : '#151921', borderRadius: 10, paddingVertical: 10, alignItems: 'center' }} onPress={() => setActiveTab('trackday')}>
