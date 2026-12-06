@@ -631,6 +631,9 @@ function RoadCrewApp() {
   const [telemetrySensorsEnabled, setTelemetrySensorsEnabled] = useState(true);
   useEffect(() => { AsyncStorage.getItem('roadcrew_sensors_enabled').then((v) => { if (v === 'false') setTelemetrySensorsEnabled(false); }).catch(() => {}); }, []);
   const handleToggleTelemetrySensors = (val) => { setTelemetrySensorsEnabled(val); AsyncStorage.setItem('roadcrew_sensors_enabled', String(val)).catch(() => {}); };
+  const [obdPanelEnabled, setObdPanelEnabled] = useState(true);
+  useEffect(() => { AsyncStorage.getItem('roadcrew_obd_panel_enabled').then((v) => { if (v === 'false') setObdPanelEnabled(false); }).catch(() => {}); }, []);
+  const handleToggleObdPanel = (val) => { setObdPanelEnabled(val); AsyncStorage.setItem('roadcrew_obd_panel_enabled', String(val)).catch(() => {}); };
   const [driverName, setDriverName] = useState('');
   const [driverAvatarUrl, setDriverAvatarUrl] = useState('');
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -4557,7 +4560,7 @@ useEffect(() => {
           activeCircuit={activeCircuit} isLandscape={isLandscape} t={t} styles={styles} formatTime={formatTime} languageCode={languageCode}
           circuitLapRunning={circuitLapRunning} circuitLapCount={circuitLapCount} currentCircuitLapMs={currentCircuitLapMs} currentCircuitSplits={currentCircuitSplits}
           activeSplitIndex={activeSplitIndex} splitCount={CIRCUIT_SPLIT_COUNT} vehicleType={(vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto'}
-          gpsHz={gpsHz} lapSensorResetKey={lapSensorResetKey} telemetrySensorsEnabled={telemetrySensorsEnabled} onToggleTelemetrySensors={handleToggleTelemetrySensors}
+          gpsHz={gpsHz} lapSensorResetKey={lapSensorResetKey} telemetrySensorsEnabled={telemetrySensorsEnabled} onToggleTelemetrySensors={handleToggleTelemetrySensors} obdPanelEnabled={obdPanelEnabled} onToggleObdPanel={handleToggleObdPanel}
           onStatsChange={(st) => { sensorStatsRef.current = st; }} lapListTab={lapListTab} setLapListTab={setLapListTab}
           onExit={() => handleExitCircuitScreen(true)} onShareLap={handleShareCircuitLap}
         />
@@ -7265,7 +7268,7 @@ useEffect(() => {
                       return isLandscape ? [bRecord, bCircuit, bTimedSeg, bCreateSeg] : [bRecord, bCreateSeg, bCircuit, bTimedSeg];
                     })()}
 
-                    <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '32.2%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, showPublicCircuits && styles.menuSwitchTileActive]}>
+                    <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '48.8%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, showPublicCircuits && styles.menuSwitchTileActive]}>
                       <View style={[styles.menuSwitchTileTop, { flex: 1 }]}>
                         <Ionicons name="flag-outline" size={20} color="#00E676" />
                         <Text style={[styles.menuSwitchTileText, { flexShrink: 1 }]} numberOfLines={2}>{t.showPublicCircuits}</Text>
@@ -7273,7 +7276,7 @@ useEffect(() => {
                       <Switch accessibilityLabel={t.showPublicCircuits} trackColor={{ false: '#252C3A', true: '#00C853' }} thumbColor={showPublicCircuits ? '#FFFFFF' : '#8A94A6'} value={showPublicCircuits} onValueChange={setShowPublicCircuits} />
                     </View>
 
-                    <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '32.2%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, showPublicSegments && styles.menuSwitchTileActive]}>
+                    <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '48.8%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, showPublicSegments && styles.menuSwitchTileActive]}>
                       <View style={[styles.menuSwitchTileTop, { flex: 1 }]}>
                         <Ionicons name="git-commit-outline" size={20} color="#00E676" />
                         <Text style={[styles.menuSwitchTileText, { flexShrink: 1 }]} numberOfLines={2}>{t.showPublicSegments}</Text>
@@ -7281,7 +7284,17 @@ useEffect(() => {
                       <Switch accessibilityLabel={t.showPublicSegments} trackColor={{ false: '#252C3A', true: '#00C853' }} thumbColor={showPublicSegments ? '#FFFFFF' : '#8A94A6'} value={showPublicSegments} onValueChange={setShowPublicSegments} />
                     </View>
 
-                    <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '32.2%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, telemetrySensorsEnabled && styles.menuSwitchTileActive]}>
+                    <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '48.8%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, obdPanelEnabled && styles.menuSwitchTileActive]}>
+                      <View style={[styles.menuSwitchTileTop, { flex: 1 }]}>
+                        <Ionicons name="hardware-chip-outline" size={20} color="#00E676" />
+                        <Text style={[styles.menuSwitchTileText, { flexShrink: 1 }]} numberOfLines={2}>
+                          {languageCode === 'es' ? 'Telemetría OBD2' : languageCode === 'en' ? 'OBD2 Telemetry' : languageCode === 'fr' ? 'Télémétrie OBD2' : languageCode === 'de' ? 'OBD2 Telemetrie' : 'Telemetria OBD2'}
+                        </Text>
+                      </View>
+                      <Switch trackColor={{ false: '#252C3A', true: '#00C853' }} thumbColor={obdPanelEnabled ? '#FFFFFF' : '#8A94A6'} value={obdPanelEnabled} onValueChange={handleToggleObdPanel} />
+                    </View>
+
+                    <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '48.8%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, telemetrySensorsEnabled && styles.menuSwitchTileActive]}>
                       <View style={[styles.menuSwitchTileTop, { flex: 1 }]}>
                         <Ionicons name="speedometer-outline" size={20} color="#00E676" />
                         <Text style={[styles.menuSwitchTileText, { flexShrink: 1 }]} numberOfLines={2}>

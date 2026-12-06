@@ -9,7 +9,7 @@ export default function CircuitLapTimerScreen({
   activeCircuit, isLandscape, t, styles, formatTime, languageCode,
   circuitLapRunning, circuitLapCount, currentCircuitLapMs, currentCircuitSplits,
   activeSplitIndex, splitCount, vehicleType, gpsHz, lapSensorResetKey,
-  telemetrySensorsEnabled, onToggleTelemetrySensors, onStatsChange,
+  telemetrySensorsEnabled, onToggleTelemetrySensors, obdPanelEnabled = true, onToggleObdPanel, onStatsChange,
   lapListTab, setLapListTab, onExit, onShareLap,
 }) {
   const deltaBadge = circuitLapRunning && currentCircuitSplits.length > 0 && Array.isArray(activeCircuit.bestSplitsMs) && activeCircuit.bestSplitsMs.length >= currentCircuitSplits.length ? (() => {
@@ -50,6 +50,20 @@ export default function CircuitLapTimerScreen({
   );
 
   const laps = (lapListTab === 'all' ? (activeCircuit.allLaps ?? activeCircuit.topLaps) : activeCircuit.topLaps) ?? [];
+  const hasRightTelemetry = (vehicleType === 'cotxe' && telemetrySensorsEnabled) || obdPanelEnabled;
+  const renderRankings = () => (
+    <View style={[styles.circuitRankPanel, isLandscape && { marginTop: 0, flex: 1 }]}>
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+        <TouchableOpacity onPress={() => setLapListTab('all')} style={{ flex: 1, backgroundColor: lapListTab === 'all' ? '#00E676' : '#0B0D10', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingVertical: 7, alignItems: 'center' }}>
+          <Text style={{ color: lapListTab === 'all' ? '#0B0D10' : '#00E676', fontWeight: '900', fontSize: 11 }}>{(languageCode === 'es' ? 'Todas las vueltas' : languageCode === 'en' ? 'All laps' : languageCode === 'fr' ? 'Tous les tours' : languageCode === 'de' ? 'Alle Runden' : 'Totes les voltes')} ({(activeCircuit.allLaps ?? activeCircuit.topLaps ?? []).length})</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setLapListTab('top10')} style={{ flex: 1, backgroundColor: lapListTab === 'top10' ? '#00E676' : '#0B0D10', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingVertical: 7, alignItems: 'center' }}>
+          <Text style={{ color: lapListTab === 'top10' ? '#0B0D10' : '#00E676', fontWeight: '900', fontSize: 11 }}>{languageCode === 'es' ? 'Top 10 mejores' : languageCode === 'en' ? 'Top 10 best' : languageCode === 'fr' ? 'Top 10 meilleurs' : languageCode === 'de' ? 'Top 10 beste' : 'Top 10 millors'}</Text>
+        </TouchableOpacity>
+      </View>
+      {laps.length === 0 ? <Text style={styles.emptyVehiclesText}>{t.noLapRecords}</Text> : laps.map((lap, i) => <LapAnalysisCard key={lap.id || i} lap={lap} index={i} circuitName={activeCircuit.name} formatTime={formatTime} languageCode={languageCode} onShare={onShareLap} />)}
+    </View>
+  );
 
   return (
     <Modal visible={true} statusBarTranslucent animationType="fade" onRequestClose={onExit}>
@@ -71,8 +85,14 @@ export default function CircuitLapTimerScreen({
               {renderSplits(true)}
             </ScrollView>
             <View style={{ flex: 1 }}>
-              <TelemetrySensorsPanel vehicleType={vehicleType} active={circuitLapRunning} gpsHz={gpsHz} languageCode={languageCode} resetKey={lapSensorResetKey} enabled={telemetrySensorsEnabled} onToggleEnabled={onToggleTelemetrySensors} compact={true} onStatsChange={onStatsChange} />
-              <ObdLivePanel obdData={null} languageCode={languageCode} />
+              {hasRightTelemetry ? (
+                <>
+                  <TelemetrySensorsPanel vehicleType={vehicleType} active={circuitLapRunning} gpsHz={gpsHz} languageCode={languageCode} resetKey={lapSensorResetKey} enabled={telemetrySensorsEnabled} onToggleEnabled={onToggleTelemetrySensors} compact={true} onStatsChange={onStatsChange} />
+                  <ObdLivePanel obdData={null} languageCode={languageCode} enabled={obdPanelEnabled} onToggleEnabled={onToggleObdPanel} />
+                </>
+              ) : (
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false}>{renderRankings()}</ScrollView>
+              )}
             </View>
           </View>
         ) : (
