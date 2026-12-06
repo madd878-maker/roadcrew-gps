@@ -52,10 +52,10 @@ export default function CircuitLapTimerScreen({
   const laps = (lapListTab === 'all' ? (activeCircuit.allLaps ?? activeCircuit.topLaps) : activeCircuit.topLaps) ?? [];
 
   return (
-    <Modal visible={true} animationType="fade" onRequestClose={onExit}>
+    <Modal visible={true} statusBarTranslucent animationType="fade" onRequestClose={onExit}>
       <View style={[styles.circuitScreen, { flex: 1, backgroundColor: '#0B0D10' }]}>
         {isLandscape ? (
-          <View style={{ flex: 1, flexDirection: 'row', paddingTop: 22, paddingHorizontal: 8, paddingBottom: 6, gap: 10 }}>
+          <View style={{ flex: 1, flexDirection: 'row', paddingTop: 8, paddingHorizontal: 8, paddingBottom: 4, gap: 10 }}>
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
               <View style={[styles.lapTimeCard, styles.currentLapCard, { padding: 10, marginBottom: 8 }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>

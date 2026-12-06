@@ -14,7 +14,7 @@ export default function ObdLivePanel({ obdData = null, languageCode = 'ca' }) {
   const connected = Boolean(obdData?.connected);
   return (
     <View style={{ backgroundColor: '#151921', borderRadius: 12, borderWidth: 1, borderColor: connected ? '#00E676' : '#252C3A', padding: 8, flex: 1 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
         <Text style={{ color: connected ? '#00E676' : '#8A94A6', fontSize: 11, fontWeight: '900' }}>🔌 {T.title}</Text>
         <Text style={{ color: connected ? '#00E676' : '#FFB300', fontSize: 9, fontWeight: '800' }}>{connected ? 'LIVE' : T.wait}</Text>
       </View>
@@ -31,7 +31,7 @@ export default function ObdLivePanel({ obdData = null, languageCode = 'ca' }) {
 
 function Cell({ label, val }) {
   return (
-    <View style={{ width: '48%', backgroundColor: '#0B0D10', borderRadius: 8, paddingVertical: 6, paddingHorizontal: 8, alignItems: 'center' }}>
+    <View style={{ width: '48%', backgroundColor: '#0B0D10', borderRadius: 8, paddingVertical: 4, paddingHorizontal: 8, alignItems: 'center' }}>
       <Text style={{ color: '#8A94A6', fontSize: 9, fontWeight: '800' }}>{label}</Text>
       <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900', fontFamily: 'monospace', marginTop: 2 }}>{val}</Text>
     </View>
