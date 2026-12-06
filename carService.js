@@ -65,7 +65,9 @@ function createAndroidAutoAdapter() {
           component: AndroidAutoRoot,
           onStopNavigation: () => { mapTemplate = null; },
         });
-        if (typeof HybridAutoPlay.setRootTemplate === 'function') {
+        if (typeof mapTemplate.setRootTemplate === 'function') {
+          await mapTemplate.setRootTemplate();
+        } else if (typeof HybridAutoPlay.setRootTemplate === 'function') {
           await HybridAutoPlay.setRootTemplate(mapTemplate.id);
         }
       } catch (e) { console.error('Android Auto setup error:', e); }
