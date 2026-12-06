@@ -3676,8 +3676,9 @@ function RoadCrewApp() {
     handleShowSavedCircuit(circuit);
   };
 
-  const handleExitCircuitScreen = () => {
+  const handleExitCircuitScreen = (returnToSelector = true) => {
     setCircuitScreenVisible(false);
+    if (returnToSelector) setCircuitHubVisible(true);
     setCircuitLapRunning(false);
     setActiveCircuit(null);
     setCurrentCircuitLapMs(0);
@@ -3701,7 +3702,7 @@ function RoadCrewApp() {
     });
     setCircuitDetailVisible(false);
     setCircuitDetail(null);
-    if (circuitScreenVisible) handleExitCircuitScreen();
+    if (circuitScreenVisible) handleExitCircuitScreen(false);
     setMenuVisible(true);
     setSubSeccio('mural');
   };
@@ -4549,20 +4550,22 @@ useEffect(() => {
         </View>
       ) : circuitScreenVisible && activeCircuit ? (
         <View style={styles.circuitScreen}>
-          <View style={styles.circuitScreenHeader}>
+          <View style={[styles.circuitScreenHeader, { paddingTop: 46 }]}>
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityLabel={t.close}
               style={styles.circuitBackButton}
-              onPress={handleExitCircuitScreen}
+              onPress={() => handleExitCircuitScreen(true)}
             >
               <Ionicons name="arrow-back" size={22} color="#fff" />
             </TouchableOpacity>
             <View style={styles.circuitScreenTitleWrap}>
               <Text style={styles.circuitScreenTitle}>{activeCircuit.name}</Text>
-              <Text style={styles.circuitScreenSubtitle}>
-                {Number(activeCircuit.distanceKm).toFixed(2)} km
-              </Text>
+              {Number(activeCircuit.distanceKm) > 0 && (
+                <Text style={styles.circuitScreenSubtitle}>
+                  {Number(activeCircuit.distanceKm).toFixed(2)} km
+                </Text>
+              )}
             </View>
             <Ionicons name="flag" size={23} color="#ff8533" />
           </View>
