@@ -259,7 +259,7 @@ export default function RanquingsCircuitsComponent({
 
         {!openedCircuit.isPrivate && (
           <>
-            <Text style={styles.sectionHeader}>⭐ Valoracions i comentaris ({reviewsCircuit.length})</Text>
+            <Text style={styles.sectionHeader}>⭐ {t.circuitReviewsTitle} ({reviewsCircuit.length})</Text>
             <View style={styles.reviewBox}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                 {[1, 2, 3, 4, 5].map((n) => (
@@ -351,7 +351,7 @@ export default function RanquingsCircuitsComponent({
         <TouchableOpacity key={`mybest-${item.id}`} style={styles.myBestRow} onPress={() => onSelectSavedCircuit?.(item.circuit)}>
           <View style={{ flex: 1 }}>
             <Text style={styles.opcioNom}>{item.flag} {item.name} <Text style={{ color: item.isPrivate ? '#888' : '#00E676', fontSize: 11 }}>{item.isPrivate ? '🔒 ' + t.circuitPrivateBadge : '🌐 ' + t.circuitPublicBadge}</Text></Text>
-            <Text style={styles.opcioLocalitzacio}>{item.lapsCount} voltes registrades</Text>
+            <Text style={styles.opcioLocalitzacio}>{item.lapsCount === 1 ? t.circuitOneLapRecorded : `${item.lapsCount} ${t.circuitLapsRecorded}`}</Text>
           </View>
           <Text style={{ color: '#00E676', fontWeight: 'bold', fontFamily: 'monospace', fontSize: 15 }}>{fmtLap(item.bestMs)}</Text>
         </TouchableOpacity>
