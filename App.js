@@ -6655,7 +6655,7 @@ useEffect(() => {
         onRequestClose={() => setTimedSegmentDetail(null)}
       >
         <View style={[styles.modalContainer, isLandscape && { padding: 0, backgroundColor: "#0B0D10" }]}>
-          <View style={[styles.menuCard, isLandscape && { marginTop: 0, marginBottom: 0, borderRadius: 0, borderWidth: 0, paddingTop: 10, paddingBottom: 6 }]}>
+          <View style={[styles.menuCard, isLandscape && { marginTop: 0, marginBottom: 0, borderRadius: 0, borderWidth: 0, paddingTop: 34, paddingBottom: 6 }]}>
             <View style={[styles.menuHeader, isLandscape && { marginBottom: 6, paddingBottom: 6 }]}>
               <Text style={styles.menuTitle}>{timedSegmentDetail?.name}</Text>
               <TouchableOpacity
@@ -6788,7 +6788,7 @@ useEffect(() => {
         onRequestClose={() => setTimedSegmentHubVisible(false)}
       >
         <View style={[styles.modalContainer, isLandscape && { padding: 0, backgroundColor: "#0B0D10" }]}>
-          <View style={[styles.menuCard, isLandscape && { marginTop: 0, marginBottom: 0, borderRadius: 0, borderWidth: 0, paddingTop: 10, paddingBottom: 6 }]}>
+          <View style={[styles.menuCard, isLandscape && { marginTop: 0, marginBottom: 0, borderRadius: 0, borderWidth: 0, paddingTop: 34, paddingBottom: 6 }]}>
             <View style={styles.menuHeader}>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -6874,7 +6874,7 @@ useEffect(() => {
         onRequestClose={() => setCircuitHubVisible(false)}
       >
         <View style={[styles.modalContainer, isLandscape && { padding: 0, backgroundColor: "#0B0D10" }]}>
-          <View style={[styles.menuCard, isLandscape && { marginTop: 0, marginBottom: 0, borderRadius: 0, borderWidth: 0, paddingTop: 10, paddingBottom: 6 }]}>
+          <View style={[styles.menuCard, isLandscape && { marginTop: 0, marginBottom: 0, borderRadius: 0, borderWidth: 0, paddingTop: 34, paddingBottom: 6 }]}>
             <View style={styles.menuHeader}>
               <TouchableOpacity
                 accessibilityRole="button"
