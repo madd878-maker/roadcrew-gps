@@ -42,6 +42,7 @@ import { findNearestGasStation } from './fuelService';
 import FoodStopModal from './FoodStopModal';
 import MotorAgendaModal from './MotorAgendaModal';
 import TrackSetupModal from './TrackSetupModal';
+import { ObdConfigModal } from './ObdLivePanel';
 import TelemetrySensorsPanel from './TelemetrySensorsPanel';
 import CircuitLapTimerScreen from './CircuitLapTimerScreen';
 import { loadLocalBikerSpots, subscribeGlobalBikerSpots, searchNearbyRestaurantsOSM, saveOrRateBikerSpot } from './restaurantService';
