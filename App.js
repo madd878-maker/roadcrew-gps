@@ -35,7 +35,7 @@ import IntercomScreen from './IntercomScreen';
 import { buildRecordedRoute, validCoordinate, validRoute as validCommunityRoute, matchesRoute } from './communityRoutes';
 import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, publishOnlineRoute, publishRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation, syncRouteNavigationStart, syncRouteNavigationStop, syncRoutePauseState, syncNextStepIndex, syncRouteReroute, subscribeRouteNavigationState, createGroupIntercomRoom, getGroupIntercomCode, subscribeToGroupIntercomCode, updateGroupMemberIntercomStatus, subscribeToGroupMembersIntercomStatus, backupSavedRoutesToCloud, restoreSavedRoutesFromCloud, subscribeToSavedRoutesSync } from './firestoreSocial';
 import { inicialitzarNotificacions, dispararNotificacioLocal } from './pushNotifications';
-import { carService } from './carService';
+import { carService, updateAutoState } from './carService';
 import { CatPointerView, MouseDestinationView, DogPointerView, ParkDestinationView, ComicMissileView, CrosshairDestinationView, HudManeuverPointerView, MotoRiderPointerView, RallyDriftPointerView, UfoPointerView, PacRiderPointerView } from './AnimatedPointers';
 import { fetchOsrmRoute } from './osrm';
 import { findNearestGasStation } from './fuelService';
@@ -4430,6 +4430,7 @@ function RoadCrewApp() {
   });
 
   useEffect(() => carService.start(() => carActionsRef.current), []);
+  useEffect(() => { updateAutoState({ speedKmh, destinationLabel: destinationLabel || '', nextInstruction: nextStep?.instruction || '', radarAlert: avísRadar || '' }); }, [speedKmh, destinationLabel, nextStep, avísRadar]);
 
   useEffect(() => {
     if (routeCoordinates.length > 1) carService.setRoute(routeCoordinates);
