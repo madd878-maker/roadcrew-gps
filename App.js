@@ -43,6 +43,7 @@ import FoodStopModal from './FoodStopModal';
 import MotorAgendaModal from './MotorAgendaModal';
 import TrackSetupModal from './TrackSetupModal';
 import TelemetrySensorsPanel from './TelemetrySensorsPanel';
+import LapAnalysisCard from './LapAnalysisCard';
 import { loadLocalBikerSpots, subscribeGlobalBikerSpots, searchNearbyRestaurantsOSM, saveOrRateBikerSpot } from './restaurantService';
 import { subscribeMotorPois, subscribeMotorEvents, createMotorEvent, createMotorPoi, autoSyncUpcomingMotorEventsIfNeeded } from './motorPoiService';
 
@@ -4498,7 +4499,7 @@ useEffect(() => {
       <StatusBar style="light" />
  
       {circuitDetailVisible && circuitDetail ? (
-        <View style={styles.circuitScreen}>
+        <View style={[styles.circuitScreen, { flex: 1 }]}>
           <View style={styles.circuitScreenHeader}>
             <TouchableOpacity
               accessibilityRole="button"
@@ -4571,8 +4572,10 @@ useEffect(() => {
           </View>
 
           <ScrollView
-            style={styles.circuitTimingScroll}
-            contentContainerStyle={styles.circuitTimingContent}
+            style={[styles.circuitTimingScroll, { flex: 1 }]}
+            contentContainerStyle={[styles.circuitTimingContent, { paddingBottom: 95 }]}
+            showsVerticalScrollIndicator={true}
+            nestedScrollEnabled={true}
           >
             {!circuitLapRunning && (
               <View style={styles.circuitStartNotice}>
@@ -4597,10 +4600,25 @@ useEffect(() => {
             <View style={[styles.lapTimeCard, styles.currentLapCard]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                 <Text style={styles.lapTimeLabel}>{t.currentLap}</Text>
-                <View style={{ backgroundColor: '#00E676', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 }}>
-                  <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 12 }}>
-                    {languageCode === 'es' ? `VUELTA ${Math.max(1, circuitLapCount || (circuitLapRunning ? 1 : 0))}` : `VOLTA ${Math.max(1, circuitLapCount || (circuitLapRunning ? 1 : 0))}`}
-                  </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {circuitLapRunning && currentCircuitSplits.length > 0 && Array.isArray(activeCircuit.bestSplitsMs) && activeCircuit.bestSplitsMs.length >= currentCircuitSplits.length && (() => {
+                    const curSum = currentCircuitSplits.reduce((a, b) => a + b, 0);
+                    const bestSum = activeCircuit.bestSplitsMs.slice(0, currentCircuitSplits.length).reduce((a, b) => a + b, 0);
+                    const deltaSec = (curSum - bestSum) / 1000;
+                    const faster = deltaSec <= 0;
+                    return (
+                      <View style={{ backgroundColor: faster ? 'rgba(0,230,118,0.2)' : 'rgba(255,59,48,0.25)', borderWidth: 1, borderColor: faster ? '#00E676' : '#FF3B30', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}>
+                        <Text style={{ color: faster ? '#00E676' : '#FF5252', fontWeight: '900', fontSize: 12, fontFamily: 'monospace' }}>
+                          {`${faster ? '' : '+'}${deltaSec.toFixed(2)}s`}
+                        </Text>
+                      </View>
+                    );
+                  })()}
+                  <View style={{ backgroundColor: '#00E676', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 }}>
+                    <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 12 }}>
+                      {languageCode === 'es' ? `VUELTA ${Math.max(1, circuitLapCount || (circuitLapRunning ? 1 : 0))}` : `VOLTA ${Math.max(1, circuitLapCount || (circuitLapRunning ? 1 : 0))}`}
+                    </Text>
+                  </View>
                 </View>
               </View>
               <Text style={styles.currentLapTime}>
@@ -4687,22 +4705,7 @@ useEffect(() => {
                 <Text style={styles.emptyVehiclesText}>{t.noLapRecords}</Text>
               ) : (
                 (lapListTab === 'all' ? (activeCircuit.allLaps ?? activeCircuit.topLaps) : activeCircuit.topLaps).map((lap, index) => (
-                  <View key={lap.id} style={styles.rankRow}>
-                    <Text style={styles.rankPosition}>{index + 1}</Text>
-                    <View style={styles.rankDriverDetails}>
-                      <Text style={styles.rankDriverName}>{lap.driverName}</Text>
-                      <Text style={styles.rankVehicleName}>{lap.vehicle}</Text>
-                    </View>
-                    <Text style={styles.rankLapTime}>{formatTime(lap.timeMs)}</Text>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t.shareLap}: ${activeCircuit.name}`}
-                      style={styles.lapShareButton}
-                      onPress={() => handleShareCircuitLap(lap, activeCircuit.name)}
-                    >
-                      <Ionicons name="share-outline" size={18} color="#ff8533" />
-                    </TouchableOpacity>
-                  </View>
+                  <LapAnalysisCard key={lap.id || index} lap={lap} index={index} circuitName={activeCircuit.name} formatTime={formatTime} languageCode={languageCode} onShare={handleShareCircuitLap} />
                 ))
               )}
             </View>
