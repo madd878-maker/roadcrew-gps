@@ -103,13 +103,23 @@ export function ComicMissileView({ speedKmh = 0, exploding = false, dark = false
   useEffect(() => { const t = setInterval(() => setTick((v) => (v + 1) % 2), exploding ? 90 : 110); return () => clearInterval(t); }, [exploding]);
 
   if (exploding) {
-    const sc = tick === 0 ? 1 : 0.9;
+    const sc = tick === 0 ? 1.04 : 0.94;
     return (
-      <View style={{ width: 118, height: 118, alignItems: "center", justifyContent: "center" }}>
-        <Svg width={114} height={114} viewBox="0 0 100 100">
-          <Polygon points="50,3 61,24 85,13 76,36 97,50 76,64 85,87 61,76 50,97 39,76 15,87 24,64 3,50 24,36 15,13 39,24" fill="#FF3D00" stroke="#151921" strokeWidth="2.5" transform={`scale(${sc}) translate(${(1 - sc) * 50} ${(1 - sc) * 50})`} />
-          <Polygon points="50,15 58,31 76,23 69,40 85,50 69,60 76,77 58,69 50,85 42,69 24,77 31,60 15,50 31,40 24,23 42,31" fill="#FFAB00" />
-          <Circle cx="50" cy="50" r="18" fill="#FFFDE7" />
+      <View style={{ width: 132, height: 132, alignItems: "center", justifyContent: "center", transform: [{ scale: sc }] }}>
+        <Svg width={128} height={128} viewBox="0 0 120 120">
+          <Defs>
+            <LinearGradient id="boomFire" x1="0" y1="0" x2="0" y2="1"><Stop offset="0%" stopColor="#FFF59D" /><Stop offset="45%" stopColor="#FF9100" /><Stop offset="100%" stopColor="#D50000" /></LinearGradient>
+            <LinearGradient id="boomSmoke" x1="0" y1="0" x2="1" y2="1"><Stop offset="0%" stopColor="#78909C" /><Stop offset="100%" stopColor="#263238" /></LinearGradient>
+          </Defs>
+          <Circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,145,0,0.45)" strokeWidth="3" />
+          <Circle cx="30" cy="34" r="16" fill="url(#boomSmoke)" opacity="0.88" /><Circle cx="90" cy="36" r="15" fill="url(#boomSmoke)" opacity="0.88" />
+          <Circle cx="28" cy="84" r="17" fill="url(#boomSmoke)" opacity="0.9" /><Circle cx="92" cy="82" r="16" fill="url(#boomSmoke)" opacity="0.9" />
+          <Circle cx="60" cy="24" r="15" fill="url(#boomSmoke)" opacity="0.85" /><Circle cx="60" cy="96" r="15" fill="url(#boomSmoke)" opacity="0.85" />
+          <Circle cx="60" cy="60" r="36" fill="url(#boomFire)" />
+          <Circle cx="46" cy="48" r="19" fill="#FFAB00" opacity="0.9" /><Circle cx="74" cy="52" r="18" fill="#FF6D00" opacity="0.9" />
+          <Circle cx="60" cy="60" r="21" fill="#FFFDE7" />
+          <Circle cx="18" cy="60" r="2.8" fill="#FFD600" /><Circle cx="102" cy="58" r="2.8" fill="#FFD600" />
+          <Circle cx="42" cy="14" r="2.5" fill="#FF9100" /><Circle cx="80" cy="105" r="2.5" fill="#FF9100" />
         </Svg>
       </View>
     );
