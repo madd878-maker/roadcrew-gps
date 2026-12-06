@@ -6980,7 +6980,7 @@ useEffect(() => {
                   <View style={styles.menuGrid}>
                     <TouchableOpacity
                       accessibilityRole="button"
-                      style={[styles.menuGridCardFeatured, { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: isLandscape ? 54 : 72, paddingVertical: isLandscape ? 8 : 12, paddingHorizontal: 14, marginBottom: 8 }]}
+                      style={[styles.menuGridCardFeatured, { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: isLandscape ? 64 : 96, paddingVertical: isLandscape ? 10 : 14, paddingHorizontal: 14, marginBottom: 10 }]}
                       onPress={() => { setSocialInitialTab("mur"); setSubSeccio("mural"); }}
                     >
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -6994,7 +6994,7 @@ useEffect(() => {
 
                     <TouchableOpacity
                       accessibilityRole="button"
-                      style={[styles.menuGridCardFeatured, { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: isLandscape ? 74 : 122, paddingVertical: isLandscape ? 10 : 16, paddingHorizontal: 14, marginBottom: 10 }]}
+                      style={[styles.menuGridCardFeatured, { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: isLandscape ? 64 : 96, paddingVertical: isLandscape ? 10 : 14, paddingHorizontal: 14, marginBottom: 10 }]}
                       onPress={() => setSubSeccio("circuits")}
                     >
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -7027,7 +7027,7 @@ useEffect(() => {
                       <View style={styles.menuGridIconBadge}>
                         <Ionicons name="settings-outline" size={24} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{{ca:'Configuració',es:'Configuración',en:'Settings',fr:'Paramètres',de:'Einstellungen'}[languageCode] || 'Settings'}</Text>
+                      <Text style={[styles.menuGridTitle, { fontSize: 13, textAlign: "center" }]} numberOfLines={2}>{{ca:'Configuració',es:'Configuración',en:'Settings',fr:'Paramètres',de:'Einstellungen'}[languageCode] || 'Settings'}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -7041,7 +7041,7 @@ useEffect(() => {
                       <View style={styles.menuGridIconBadge}>
                         <Ionicons name="compass-outline" size={24} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{getCommunityRouteTexts(languageCode).title}</Text>
+                      <Text style={[styles.menuGridTitle, { fontSize: 13, textAlign: "center" }]} numberOfLines={2}>{getCommunityRouteTexts(languageCode).title}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -7054,7 +7054,7 @@ useEffect(() => {
                       <View style={styles.menuGridIconBadge}>
                         <Ionicons name="radio-button-on-outline" size={24} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{recordingText.start}</Text>
+                      <Text style={[styles.menuGridTitle, { fontSize: 13, textAlign: "center" }]} numberOfLines={2}>{recordingText.start}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -7068,7 +7068,7 @@ useEffect(() => {
                       <View style={styles.menuGridIconBadge}>
                         <Ionicons name="map-outline" size={24} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.myRoutes}</Text>
+                      <Text style={[styles.menuGridTitle, { fontSize: 13, textAlign: "center" }]} numberOfLines={2}>{t.myRoutes}</Text>
                     </TouchableOpacity>
 
                   </View>
