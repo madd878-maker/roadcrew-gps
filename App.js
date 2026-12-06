@@ -36,7 +36,7 @@ import { buildRecordedRoute, validCoordinate, validRoute as validCommunityRoute,
 import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, publishOnlineRoute, publishRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation, syncRouteNavigationStart, syncRouteNavigationStop, syncRoutePauseState, syncNextStepIndex, syncRouteReroute, subscribeRouteNavigationState, createGroupIntercomRoom, getGroupIntercomCode, subscribeToGroupIntercomCode, updateGroupMemberIntercomStatus, subscribeToGroupMembersIntercomStatus, backupSavedRoutesToCloud, restoreSavedRoutesFromCloud, subscribeToSavedRoutesSync } from './firestoreSocial';
 import { inicialitzarNotificacions, dispararNotificacioLocal } from './pushNotifications';
 import { carService } from './carService';
-import { CatPointerView, MouseDestinationView, DogPointerView, ParkDestinationView, ComicMissileView, HudManeuverPointerView } from './AnimatedPointers';
+import { CatPointerView, MouseDestinationView, DogPointerView, ParkDestinationView, ComicMissileView, HudManeuverPointerView, MotoRiderPointerView, RallyDriftPointerView, UfoPointerView, PacRiderPointerView } from './AnimatedPointers';
 import { fetchOsrmRoute } from './osrm';
 import { findNearestGasStation } from './fuelService';
 import FoodStopModal from './FoodStopModal';
@@ -434,6 +434,10 @@ const POINTER_OPTIONS = [
   { id: 'dog_walk', custom: 'dog', l: { ca: 'Gos de Passeig', es: 'Perro de Paseo', en: 'Walking Dog', fr: 'Chien en Balade', de: 'Gassi-Hund' } },
   { id: 'hud_neon', custom: 'hud_neon', l: { ca: 'Fletxa HUD Neó', es: 'Flecha HUD Neón', en: 'Neon HUD Arrow', fr: 'Flèche HUD Néon', de: 'Neon-HUD-Pfeil' } },
   { id: 'hud_road', custom: 'hud_road', l: { ca: 'HUD Senyal Ral·li', es: 'HUD Señal Rally', en: 'Rally HUD Sign', fr: 'HUD Panneau Rallye', de: 'Rallye-HUD-Schild' } },
+  { id: 'moto_rider', custom: 'moto_rider', l: { ca: 'Pilotaire Moto', es: 'Piloto Moto', en: 'Moto Rider', fr: 'Pilote Moto', de: 'Moto-Fahrer' } },
+  { id: 'rally_drift', custom: 'rally_drift', l: { ca: 'Cotxe Ral·li Drift', es: 'Coche Rally Drift', en: 'Rally Drift Car', fr: 'Voiture Rallye Drift', de: 'Rallye-Drift-Auto' } },
+  { id: 'ufo_beam', custom: 'ufo_beam', l: { ca: 'OVNI Galàctic', es: 'OVNI Galáctico', en: 'Galactic UFO', fr: 'OVNI Galactique', de: 'Galaktisches UFO' } },
+  { id: 'pac_rider', custom: 'pac_rider', l: { ca: 'Pac-Rider Arcade', es: 'Pac-Rider Arcade', en: 'Pac-Rider Arcade', fr: 'Pac-Rider Arcade', de: 'Pac-Rider Arcade' } },
 ];
 
 export default function App() {
@@ -563,6 +567,7 @@ function RoadCrewApp() {
   const [missileExploding, setMissileExploding] = useState(false);
   const [catCatching, setCatCatching] = useState(false);
   const [dogArriving, setDogArriving] = useState(false);
+  const [funArriving, setFunArriving] = useState(false);
   const missileBoomPlayer = useAudioPlayer(require('./assets/sounds/missile_boom.wav'));
   const [defaultStartScreen, setDefaultStartScreen] = useState('mapa');
 
@@ -2769,6 +2774,8 @@ function RoadCrewApp() {
         const isMissile = pointerIcon.startsWith('missile');
         const isCat = pointerIcon === 'cat_mouse';
         const isDog = pointerIcon === 'dog_walk';
+        const isFun = ['moto_rider', 'rally_drift', 'ufo_beam', 'pac_rider'].includes(pointerIcon);
+        if (isFun) { setFunArriving(true); Vibration.vibrate([0, 90, 50, 140]); setTimeout(() => setFunArriving(false), 2100); }
         if (isDog) { setDogArriving(true); Vibration.vibrate([0, 80, 50, 120]); enqueueSpeech(navTexts.arrived, { interrupt: true }); setTimeout(() => setDogArriving(false), 2300); } else if (isCat) { setCatCatching(true); Vibration.vibrate([0, 90, 50, 140]); enqueueSpeech(navTexts.arrived, { interrupt: true }); setTimeout(() => setCatCatching(false), 2100); } else if (isMissile) {
           setMissileExploding(true);
           Vibration.vibrate([0, 140, 60, 320]);
@@ -2797,7 +2804,7 @@ function RoadCrewApp() {
               onConfirm: () => handleSaveCurrentRouteToHistory(finishedSnapshot),
             });
           };
-          if (isMissile || isCat || isDog) setTimeout(showSavePrompt, 2350);
+          if (isMissile || isCat || isDog || isFun) setTimeout(showSavePrompt, 2350);
           else showSavePrompt();
         }
         return;
@@ -5092,7 +5099,7 @@ useEffect(() => {
             rotation={userHeading}
             tracksViewChanges={pointerIcon.startsWith('missile') || pointerIcon === 'cat_mouse' || pointerIcon === 'dog_walk' || missileExploding || catCatching || dogArriving}
           >
-            {pointerIcon.startsWith('hud_') ? (<HudManeuverPointerView styleType={pointerIcon === 'hud_road' ? 'road' : 'neon'} iconName={nextStep ? getStepIcon(nextStep) : 'navigation'} distanceM={nextStepDistanceM} hasRoute={Boolean(destination && nextStep)} heading={userHeading} size={74} />) : pointerIcon.startsWith('missile') ? (
+            {pointerIcon === 'moto_rider' ? (<MotoRiderPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'rally_drift' ? (<RallyDriftPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'ufo_beam' ? (<UfoPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'pac_rider' ? (<PacRiderPointerView speedKmh={speedKmh} arriving={funArriving} size={66} />) : pointerIcon.startsWith('hud_') ? (<HudManeuverPointerView styleType={pointerIcon === 'hud_road' ? 'road' : 'neon'} iconName={nextStep ? getStepIcon(nextStep) : 'navigation'} distanceM={nextStepDistanceM} hasRoute={Boolean(destination && nextStep)} heading={userHeading} size={74} />) : pointerIcon.startsWith('missile') ? (
               <ComicMissileView speedKmh={speedKmh} exploding={missileExploding} dark={pointerIcon === 'missile_dark'} size={68} />
             ) : pointerIcon === 'dog_walk' ? (<DogPointerView speedKmh={speedKmh} arriving={dogArriving} size={68} />) : pointerIcon === 'cat_mouse' ? (<CatPointerView speedKmh={speedKmh} catching={catCatching} size={68} />) : (
             <View style={{ alignItems: 'center', minHeight: pointerIcon.startsWith('missile') ? 120 : 68, justifyContent: 'flex-start' }}>
@@ -6985,7 +6992,7 @@ useEffect(() => {
             onPress={() => { setPointerIcon(i.id); AsyncStorage.setItem('roadcrew_pointer_icon', i.id).catch(() => {}); }}
             style={[styles.menuGridCard, { width: '31%', minHeight: 102, padding: 10, borderColor: act ? '#00E676' : undefined, borderWidth: act ? 1.5 : undefined }]}
           >
-            {(i.custom === 'hud_neon' || i.custom === 'hud_road') ? (<View style={{ marginBottom: 2 }}><HudManeuverPointerView styleType={i.custom === 'hud_road' ? 'road' : 'neon'} iconName="arrow-top-right-bold" distanceM={120} hasRoute={true} size={52} /></View>) : (i.custom === 'missile' || i.custom === 'missile_dark') ? (<View style={{ marginBottom: -14 }}><ComicMissileView speedKmh={45} dark={i.custom === 'missile_dark'} size={46} /></View>) : i.custom === 'dog' ? (<View style={{ marginBottom: 4 }}><DogPointerView speedKmh={15} size={52} /></View>) : i.custom === 'cat' ? (<View style={{ marginBottom: 4 }}><CatPointerView speedKmh={0} size={52} /></View>) : (<Image source={i.img} style={{ width: (i.id.startsWith('moto_') || i.id.startsWith('missile')) ? 58 : 46, height: (i.id.startsWith('moto_') || i.id.startsWith('missile')) ? 58 : 46, resizeMode: 'contain', marginBottom: 6 }} />)}
+            {i.custom === 'moto_rider' ? (<View style={{ marginBottom: 2 }}><MotoRiderPointerView speedKmh={20} size={50} /></View>) : i.custom === 'rally_drift' ? (<View style={{ marginBottom: 2 }}><RallyDriftPointerView speedKmh={20} size={50} /></View>) : i.custom === 'ufo_beam' ? (<View style={{ marginBottom: 2 }}><UfoPointerView speedKmh={20} size={50} /></View>) : i.custom === 'pac_rider' ? (<View style={{ marginBottom: 2 }}><PacRiderPointerView speedKmh={20} size={48} /></View>) : (i.custom === 'hud_neon' || i.custom === 'hud_road') ? (<View style={{ marginBottom: 2 }}><HudManeuverPointerView styleType={i.custom === 'hud_road' ? 'road' : 'neon'} iconName="arrow-top-right-bold" distanceM={120} hasRoute={true} size={52} /></View>) : (i.custom === 'missile' || i.custom === 'missile_dark') ? (<View style={{ marginBottom: -14 }}><ComicMissileView speedKmh={45} dark={i.custom === 'missile_dark'} size={46} /></View>) : i.custom === 'dog' ? (<View style={{ marginBottom: 4 }}><DogPointerView speedKmh={15} size={52} /></View>) : i.custom === 'cat' ? (<View style={{ marginBottom: 4 }}><CatPointerView speedKmh={0} size={52} /></View>) : (<Image source={i.img} style={{ width: (i.id.startsWith('moto_') || i.id.startsWith('missile')) ? 58 : 46, height: (i.id.startsWith('moto_') || i.id.startsWith('missile')) ? 58 : 46, resizeMode: 'contain', marginBottom: 6 }} />)}
             <Text style={[styles.menuGridTitle, { fontSize: 11, color: act ? '#00E676' : '#FFFFFF' }]}>{i.l[languageCode] || i.l.en}</Text>
           </TouchableOpacity>
         );

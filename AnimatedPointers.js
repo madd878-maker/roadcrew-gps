@@ -260,3 +260,118 @@ export function HudManeuverPointerView({ styleType = "neon", iconName = "arrow-u
     </View>
   );
 }
+
+export function MotoRiderPointerView({ speedKmh = 0, arriving = false, size = 68 }) {
+  const [f, setF] = useState(0);
+  const spd = Number(speedKmh) || 0;
+  useEffect(() => {
+    const t = setInterval(() => setF((v) => (v + 1) % 4), arriving ? 110 : spd > 3 ? 130 : 350);
+    return () => clearInterval(t);
+  }, [arriving, spd > 3]);
+
+  if (arriving) {
+    return (
+      <View style={{ width: 92, height: 92, alignItems: "center", justifyContent: "center" }}>
+        <Svg width={88} height={88} viewBox="0 0 80 80">
+          <Circle cx="20" cy="20" r="3" fill="#00E676" /><Circle cx="62" cy="18" r="3" fill="#FFD600" /><Circle cx="58" cy="55" r="3" fill="#00E5FF" />
+          <Ellipse cx="40" cy="44" rx="8" ry="22" fill="#00E676" stroke="#151921" strokeWidth="2" transform="rotate(-24 40 44)" />
+          <Circle cx="45" cy="30" r="8" fill="#151921" stroke="#00E676" strokeWidth="2" />
+          <Path d="M40 36 Q24 42 18 52" stroke="#FF1744" strokeWidth="4" strokeLinecap="round" fill="none" />
+        </Svg>
+      </View>
+    );
+  }
+  const lean = spd > 45 ? -3 : 0;
+  const scarf = f % 2 === 0 ? -5 : 5;
+  return (
+    <View style={{ width: size, height: size + 12, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={size} height={size + 12} viewBox="0 0 80 90">
+        {spd > 3 && <Path d={`M40 44 Q${40 + scarf} 68 ${40 - scarf} 82`} stroke="#FF1744" strokeWidth="4.5" strokeLinecap="round" fill="none" />}
+        <Ellipse cx="40" cy="64" rx="4.5" ry="9" fill="#263238" /><Ellipse cx="40" cy="22" rx="4" ry="8" fill="#263238" />
+        <Ellipse cx="40" cy="43" rx="9" ry="21" fill="#00E676" stroke="#151921" strokeWidth="2" />
+        <Circle cx="40" cy={34 + lean} r="8" fill="#151921" stroke="#FFFFFF" strokeWidth="1.5" />
+        <Path d={`M34 ${32 + lean} Q40 ${29 + lean} 46 ${32 + lean}`} stroke="#00E5FF" strokeWidth="2.5" fill="none" />
+      </Svg>
+    </View>
+  );
+}
+
+export function RallyDriftPointerView({ speedKmh = 0, arriving = false, size = 68 }) {
+  const [f, setF] = useState(0);
+  const spd = Number(speedKmh) || 0;
+  useEffect(() => {
+    const t = setInterval(() => setF((v) => (v + 1) % 4), spd > 3 ? 130 : 320);
+    return () => clearInterval(t);
+  }, [spd > 3]);
+
+  const drift = spd > 35 ? (f % 2 === 0 ? -7 : 7) : 0;
+  return (
+    <View style={{ width: size + 14, height: size + 14, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={size + 14} height={size + 14} viewBox="0 0 90 90">
+        {arriving && <Path d="M18 14 L72 14 L72 24 L18 24 Z" fill="#FFFFFF" stroke="#151921" strokeWidth="2" />}
+        {spd > 3 ? (
+          <>
+            <Circle cx={32 + (f % 2) * 3} cy="72" r={6 + (f % 2) * 2} fill="rgba(255,255,255,0.75)" />
+            <Circle cx={58 - (f % 2) * 3} cy="72" r={6 + ((f + 1) % 2) * 2} fill="rgba(255,255,255,0.75)" />
+          </>
+        ) : (
+          <Circle cx="36" cy={70 - f * 2} r={3 + f} fill="rgba(200,200,200,0.5)" />
+        )}
+        <Polygon points="30,20 60,20 64,66 26,66" fill="#FF3D00" stroke="#151921" strokeWidth="2.2" transform={`rotate(${drift} 45 45)`} />
+        <Polygon points="33,28 57,28 55,39 35,39" fill="#29B6F6" transform={`rotate(${drift} 45 45)`} />
+        <Polygon points="34,53 56,53 58,61 32,61" fill="#151921" transform={`rotate(${drift} 45 45)`} />
+      </Svg>
+    </View>
+  );
+}
+
+export function UfoPointerView({ speedKmh = 0, arriving = false, size = 68 }) {
+  const [f, setF] = useState(0);
+  const spd = Number(speedKmh) || 0;
+  useEffect(() => {
+    const t = setInterval(() => setF((v) => (v + 1) % 3), 160);
+    return () => clearInterval(t);
+  }, []);
+  const colors = ["#00E676", "#00E5FF", "#FFD600"];
+  return (
+    <View style={{ width: size + 16, height: size + 16, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={size + 16} height={size + 16} viewBox="0 0 90 90">
+        {arriving && <Polygon points="34,50 56,50 72,86 18,86" fill="rgba(0, 229, 255, 0.35)" />}
+        {spd > 3 && !arriving && <Ellipse cx="45" cy="64" rx="12" ry={Math.min(20, 8 + spd / 8)} fill="rgba(0, 230, 118, 0.35)" />}
+        <Ellipse cx="45" cy="45" rx="30" ry="14" fill="#78909C" stroke="#151921" strokeWidth="2.2" />
+        <Ellipse cx="45" cy="39" rx="15" ry="12" fill="#80DEEA" stroke="#151921" strokeWidth="2" />
+        <Circle cx="28" cy="46" r="3.5" fill={colors[f % 3]} />
+        <Circle cx="45" cy="49" r="3.5" fill={colors[(f + 1) % 3]} />
+        <Circle cx="62" cy="46" r="3.5" fill={colors[(f + 2) % 3]} />
+      </Svg>
+    </View>
+  );
+}
+
+export function PacRiderPointerView({ speedKmh = 0, arriving = false, size = 66 }) {
+  const [open, setOpen] = useState(true);
+  const spd = Number(speedKmh) || 0;
+  useEffect(() => {
+    const t = setInterval(() => setOpen((v) => !v), spd > 3 ? 150 : 380);
+    return () => clearInterval(t);
+  }, [spd > 3]);
+  return (
+    <View style={{ width: size, height: size + 18, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={size} height={size + 18} viewBox="0 0 70 88">
+        {arriving ? (
+          <>
+            <Circle cx="30" cy="14" r="5" fill="#FF1744" /><Circle cx="40" cy="16" r="5" fill="#FF1744" />
+            <Path d="M30 10 Q35 2 40 12" stroke="#00E676" strokeWidth="2" fill="none" />
+          </>
+        ) : spd > 3 && (
+          <>
+            <Circle cx="35" cy="14" r="3" fill="#FFF59D" /><Circle cx="35" cy="5" r="2.5" fill="#FFF59D" />
+          </>
+        )}
+        <Circle cx="35" cy="52" r="22" fill="#FFD600" stroke="#151921" strokeWidth="2.2" />
+        {open && <Polygon points="35,52 21,32 49,32" fill="#151921" />}
+        <Circle cx="26" cy="48" r="2.8" fill="#151921" />
+      </Svg>
+    </View>
+  );
+}
