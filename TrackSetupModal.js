@@ -38,11 +38,10 @@ export default function TrackSetupModal({ visible, vehicle, circuitName, weather
             <Text style={{ color: '#00E676', fontWeight: '900', fontSize: 15 }}>🔧 {L.title}</Text>
             <TouchableOpacity onPress={onSkip}><Ionicons name="close" size={24} color="#A9B4C2" /></TouchableOpacity>
           </View>
+          <Text style={{ color: '#FFFFFF', fontWeight: 'bold', fontSize: 13, marginBottom: 4 }} numberOfLines={1}>🏁 {circuitName || 'Circuit'}</Text>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <Text style={{ color: '#FFFFFF', fontWeight: 'bold', fontSize: 13 }} numberOfLines={1}>
-              🏁 {circuitName || 'Circuit'}{typeof weatherTempC === 'number' ? ` · 🌡️ ${weatherTempC.toFixed(1)}°C` : ''}
-            </Text>
-            {!!vehicle?.name && <Text style={{ color: '#00E676', fontWeight: '900', fontSize: 13, marginLeft: 8 }} numberOfLines={1}>{vehicle.name}</Text>}
+            <Text style={{ color: '#00E676', fontWeight: '900', fontSize: 13, flex: 1 }} numberOfLines={1}>{vehicle?.name || ''}</Text>
+            {typeof weatherTempC === 'number' && <Text style={{ color: '#A9B4C2', fontWeight: 'bold', fontSize: 13, marginLeft: 8 }}>🌡️ {weatherTempC.toFixed(1)}°C</Text>}
           </View>
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Text style={{ color: '#00E676', fontSize: 11, fontWeight: '900', marginBottom: 6 }}>{L.tireSec}</Text>
