@@ -54,23 +54,12 @@ export default function CircuitLapTimerScreen({
   return (
     <Modal visible={true} animationType="fade" onRequestClose={onExit}>
       <View style={[styles.circuitScreen, { flex: 1, backgroundColor: '#0B0D10' }]}>
-        <View style={[styles.circuitScreenHeader, { paddingTop: isLandscape ? 24 : 46, paddingVertical: isLandscape ? 4 : 10 }]}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t.close} style={styles.circuitBackButton} onPress={onExit}>
-            <Ionicons name="arrow-back" size={20} color="#fff" />
-          </TouchableOpacity>
-          <View style={styles.circuitScreenTitleWrap}>
-            <Text style={[styles.circuitScreenTitle, isLandscape && { fontSize: 15 }]} numberOfLines={1}>{activeCircuit.name}</Text>
-            {Number(activeCircuit.distanceKm) > 0 && <Text style={styles.circuitScreenSubtitle}>{Number(activeCircuit.distanceKm).toFixed(2)} km</Text>}
-          </View>
-          <Ionicons name="flag" size={20} color="#ff8533" />
-        </View>
-
         {isLandscape ? (
-          <View style={{ flex: 1, flexDirection: 'row', padding: 8, gap: 10 }}>
+          <View style={{ flex: 1, flexDirection: 'row', paddingTop: 22, paddingHorizontal: 8, paddingBottom: 6, gap: 10 }}>
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
               <View style={[styles.lapTimeCard, styles.currentLapCard, { padding: 10, marginBottom: 8 }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
-                  <Text style={styles.lapTimeLabel}>{t.currentLap}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><TouchableOpacity onPress={onExit} style={{ padding: 2 }}><Ionicons name="arrow-back" size={18} color="#00E676" /></TouchableOpacity><Text style={styles.lapTimeLabel}>{t.currentLap}</Text></View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{deltaBadge}<View style={{ backgroundColor: '#00E676', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 11 }}>{lapTag}</Text></View></View>
                 </View>
                 <Text style={[styles.currentLapTime, { fontSize: 30 }]}>{formatTime(currentCircuitLapMs)}</Text>
@@ -87,13 +76,13 @@ export default function CircuitLapTimerScreen({
             </View>
           </View>
         ) : (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, paddingBottom: 110 }} showsVerticalScrollIndicator={true}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 36, paddingHorizontal: 14, paddingBottom: 110 }} showsVerticalScrollIndicator={true}>
             <TelemetrySensorsPanel vehicleType={vehicleType} active={circuitLapRunning} gpsHz={gpsHz} languageCode={languageCode} resetKey={lapSensorResetKey} enabled={telemetrySensorsEnabled} onToggleEnabled={onToggleTelemetrySensors} onStatsChange={onStatsChange} />
             <View style={styles.lapTimeCard}><Text style={styles.lapTimeLabel}>{t.bestLap}</Text><Text style={styles.bestLapTime}>{activeCircuit.bestLapMs ? formatTime(activeCircuit.bestLapMs) : '--:--.--'}</Text></View>
             <View style={styles.lapTimeCard}><Text style={styles.lapTimeLabel}>{t.lastLap}</Text><Text style={styles.lastLapTime}>{activeCircuit.lastLapMs ? formatTime(activeCircuit.lastLapMs) : '--:--.--'}</Text></View>
             <View style={[styles.lapTimeCard, styles.currentLapCard]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <Text style={styles.lapTimeLabel}>{t.currentLap}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><TouchableOpacity onPress={onExit} style={{ padding: 2 }}><Ionicons name="arrow-back" size={18} color="#00E676" /></TouchableOpacity><Text style={styles.lapTimeLabel}>{t.currentLap}</Text></View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{deltaBadge}<View style={{ backgroundColor: '#00E676', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 }}><Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 12 }}>{lapTag}</Text></View></View>
               </View>
               <Text style={styles.currentLapTime}>{formatTime(currentCircuitLapMs)}</Text>
