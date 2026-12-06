@@ -36,7 +36,7 @@ import { buildRecordedRoute, validCoordinate, validRoute as validCommunityRoute,
 import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, publishOnlineRoute, publishRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation, syncRouteNavigationStart, syncRouteNavigationStop, syncRoutePauseState, syncNextStepIndex, syncRouteReroute, subscribeRouteNavigationState, createGroupIntercomRoom, getGroupIntercomCode, subscribeToGroupIntercomCode, updateGroupMemberIntercomStatus, subscribeToGroupMembersIntercomStatus, backupSavedRoutesToCloud, restoreSavedRoutesFromCloud, subscribeToSavedRoutesSync } from './firestoreSocial';
 import { inicialitzarNotificacions, dispararNotificacioLocal } from './pushNotifications';
 import { carService } from './carService';
-import { CatPointerView, MouseDestinationView, DogPointerView, ParkDestinationView } from './AnimatedPointers';
+import { CatPointerView, MouseDestinationView, DogPointerView, ParkDestinationView, ComicMissileView } from './AnimatedPointers';
 import { fetchOsrmRoute } from './osrm';
 import { findNearestGasStation } from './fuelService';
 import FoodStopModal from './FoodStopModal';
@@ -428,8 +428,8 @@ const POINTER_OPTIONS = [
   { id: 'car_yellow', img: require('./assets/pointers/car_yellow.png'), l: { ca: 'Cotxe Groc', es: 'Coche Amarillo', en: 'Yellow Car', fr: 'Auto Jaune', de: 'Auto Gelb' } },
   { id: 'car_blue', img: require('./assets/pointers/car_blue.png'), l: { ca: 'Cotxe Blau', es: 'Coche Azul', en: 'Blue Car', fr: 'Auto Bleu', de: 'Auto Blau' } },
   { id: 'car_red', img: require('./assets/pointers/car_red.png'), l: { ca: 'Cotxe Vermell', es: 'Coche Rojo', en: 'Red Car', fr: 'Auto Rouge', de: 'Auto Rot' } },
-  { id: 'missile', img: require('./assets/pointers/missile.png'), l: { ca: 'Míssil Blanc', es: 'Misil Blanco', en: 'White Missile', fr: 'Missile Blanc', de: 'Weiße Rakete' } },
-  { id: 'missile_dark', img: require('./assets/pointers/missile_dark.png'), l: { ca: 'Míssil Negre', es: 'Misil Negro', en: 'Black Missile', fr: 'Missile Noir', de: 'Schwarze Rakete' } },
+  { id: 'missile', custom: 'missile', l: { ca: 'Coet Còmic', es: 'Cohete Cómic', en: 'Comic Rocket', fr: 'Fusée BD', de: 'Comic-Rakete' } },
+  { id: 'missile_dark', custom: 'missile_dark', l: { ca: 'Coet Fosc', es: 'Cohete Oscuro', en: 'Dark Rocket', fr: 'Fusée Noire', de: 'Dunkle Rakete' } },
   { id: 'cat_mouse', custom: 'cat', l: { ca: 'Gat & Ratolí', es: 'Gato & Ratón', en: 'Cat & Mouse', fr: 'Chat & Souris', de: 'Katze & Maus' } },
   { id: 'dog_walk', custom: 'dog', l: { ca: 'Gos de Passeig', es: 'Perro de Paseo', en: 'Walking Dog', fr: 'Chien en Balade', de: 'Gassi-Hund' } },
 ];
@@ -5090,13 +5090,9 @@ useEffect(() => {
             rotation={userHeading}
             tracksViewChanges={pointerIcon.startsWith('missile') || pointerIcon === 'cat_mouse' || pointerIcon === 'dog_walk' || missileExploding || catCatching || dogArriving}
           >
-            {pointerIcon === 'dog_walk' ? (<DogPointerView speedKmh={speedKmh} arriving={dogArriving} size={68} />) : pointerIcon === 'cat_mouse' ? (<CatPointerView speedKmh={speedKmh} catching={catCatching} size={68} />) : missileExploding ? (
-              <View style={{ width: 112, height: 112, borderRadius: 56, backgroundColor: 'rgba(255, 61, 0, 0.48)', borderWidth: 3, borderColor: '#FFD600', alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ width: 74, height: 74, borderRadius: 37, backgroundColor: 'rgba(255, 145, 0, 0.88)', alignItems: 'center', justifyContent: 'center' }}>
-                  <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFFDE7' }} />
-                </View>
-              </View>
-            ) : (
+            {pointerIcon.startsWith('missile') ? (
+              <ComicMissileView speedKmh={speedKmh} exploding={missileExploding} dark={pointerIcon === 'missile_dark'} size={68} />
+            ) : pointerIcon === 'dog_walk' ? (<DogPointerView speedKmh={speedKmh} arriving={dogArriving} size={68} />) : pointerIcon === 'cat_mouse' ? (<CatPointerView speedKmh={speedKmh} catching={catCatching} size={68} />) : (
             <View style={{ alignItems: 'center', minHeight: pointerIcon.startsWith('missile') ? 120 : 68, justifyContent: 'flex-start' }}>
               <Image
                 source={(POINTER_OPTIONS.find((p) => p.id === pointerIcon) || POINTER_OPTIONS[0]).img}
@@ -6987,7 +6983,7 @@ useEffect(() => {
             onPress={() => { setPointerIcon(i.id); AsyncStorage.setItem('roadcrew_pointer_icon', i.id).catch(() => {}); }}
             style={[styles.menuGridCard, { width: '31%', minHeight: 102, padding: 10, borderColor: act ? '#00E676' : undefined, borderWidth: act ? 1.5 : undefined }]}
           >
-            {i.custom === 'dog' ? (<View style={{ marginBottom: 4 }}><DogPointerView speedKmh={15} size={52} /></View>) : i.custom === 'cat' ? (<View style={{ marginBottom: 4 }}><CatPointerView speedKmh={0} size={52} /></View>) : (<Image source={i.img} style={{ width: (i.id.startsWith('moto_') || i.id.startsWith('missile')) ? 58 : 46, height: (i.id.startsWith('moto_') || i.id.startsWith('missile')) ? 58 : 46, resizeMode: 'contain', marginBottom: 6 }} />)}
+            {(i.custom === 'missile' || i.custom === 'missile_dark') ? (<View style={{ marginBottom: -14 }}><ComicMissileView speedKmh={45} dark={i.custom === 'missile_dark'} size={46} /></View>) : i.custom === 'dog' ? (<View style={{ marginBottom: 4 }}><DogPointerView speedKmh={15} size={52} /></View>) : i.custom === 'cat' ? (<View style={{ marginBottom: 4 }}><CatPointerView speedKmh={0} size={52} /></View>) : (<Image source={i.img} style={{ width: (i.id.startsWith('moto_') || i.id.startsWith('missile')) ? 58 : 46, height: (i.id.startsWith('moto_') || i.id.startsWith('missile')) ? 58 : 46, resizeMode: 'contain', marginBottom: 6 }} />)}
             <Text style={[styles.menuGridTitle, { fontSize: 11, color: act ? '#00E676' : '#FFFFFF' }]}>{i.l[languageCode] || i.l.en}</Text>
           </TouchableOpacity>
         );

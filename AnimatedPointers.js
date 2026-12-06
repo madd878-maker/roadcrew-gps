@@ -181,3 +181,50 @@ export function ParkDestinationView({ size = 48 }) {
     </View>
   );
 }
+
+export function ComicMissileView({ speedKmh = 0, exploding = false, dark = false, size = 68 }) {
+  const [tick, setTick] = useState(0);
+  const spd = Number(speedKmh) || 0;
+  useEffect(() => {
+    const t = setInterval(() => setTick((v) => (v + 1) % 2), exploding ? 90 : 120);
+    return () => clearInterval(t);
+  }, [exploding]);
+
+  if (exploding) {
+    const s = tick === 0 ? 1 : 0.9;
+    return (
+      <View style={{ width: 116, height: 116, alignItems: "center", justifyContent: "center" }}>
+        <Svg width={114} height={114} viewBox="0 0 100 100">
+          <Polygon points="50,3 61,24 85,13 76,36 97,50 76,64 85,87 61,76 50,97 39,76 15,87 24,64 3,50 24,36 15,13 39,24" fill="#FF3D00" stroke="#151921" strokeWidth="2.5" transform={`scale(${s}) translate(${(1 - s) * 50} ${(1 - s) * 50})`} />
+          <Polygon points="50,15 58,31 76,23 69,40 85,50 69,60 76,77 58,69 50,85 42,69 24,77 31,60 15,50 31,40 24,23 42,31" fill="#FFAB00" />
+          <Circle cx="50" cy="50" r="18" fill="#FFFDE7" />
+        </Svg>
+      </View>
+    );
+  }
+
+  const ratio = spd > 2 ? Math.min(1, Math.max(0.12, spd / 130)) : 0;
+  const flameLen = ratio > 0 ? Math.round(12 + ratio * 34 + (tick === 0 ? 3 : -2)) : 0;
+  const bodyColor = dark ? "#37474F" : "#ECEFF1";
+  const noseColor = dark ? "#FF6D00" : "#FF1744";
+
+  return (
+    <View style={{ width: size, height: size + 44, alignItems: "center", justifyContent: "flex-start" }}>
+      <Svg width={size} height={size + 44} viewBox="0 0 80 124">
+        {flameLen > 0 && (
+          <>
+            <Path d={`M31 64 Q40 ${68 + flameLen} 49 64 Q44 ${66 + flameLen * 0.65} 40 ${68 + flameLen} Q36 ${66 + flameLen * 0.65} 31 64 Z`} fill="#FF3D00" stroke="#151921" strokeWidth="1.5" />
+            <Path d={`M34 64 Q40 ${66 + flameLen * 0.72} 46 64 Z`} fill="#FFD600" />
+          </>
+        )}
+        <Polygon points="26,52 14,68 27,63" fill={noseColor} stroke="#151921" strokeWidth="2" />
+        <Polygon points="54,52 66,68 53,63" fill={noseColor} stroke="#151921" strokeWidth="2" />
+        <Polygon points="37,54 43,54 40,68" fill={noseColor} stroke="#151921" strokeWidth="1.8" />
+        <Path d="M27 62 L27 32 Q27 12 40 5 Q53 12 53 32 L53 62 Z" fill={bodyColor} stroke="#151921" strokeWidth="2.2" />
+        <Path d="M29 22 Q40 8 51 22 Z" fill={noseColor} stroke="#151921" strokeWidth="1.8" />
+        <Circle cx="40" cy="36" r="7.5" fill="#29B6F6" stroke="#151921" strokeWidth="2" />
+        <Circle cx="38" cy="34" r="2.2" fill="#FFFFFF" />
+      </Svg>
+    </View>
+  );
+}
