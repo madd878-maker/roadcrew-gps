@@ -55,7 +55,7 @@ export default function CircuitLapTimerScreen({
     <Modal visible={true} statusBarTranslucent animationType="fade" onRequestClose={onExit}>
       <View style={[styles.circuitScreen, { flex: 1, backgroundColor: '#0B0D10' }]}>
         {isLandscape ? (
-          <View style={{ flex: 1, flexDirection: 'row', paddingTop: 8, paddingHorizontal: 8, paddingBottom: 4, gap: 10 }}>
+          <View style={{ flex: 1, flexDirection: 'row', paddingTop: 24, paddingHorizontal: 8, paddingBottom: 4, gap: 10 }}>
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
               <View style={[styles.lapTimeCard, styles.currentLapCard, { padding: 10, marginBottom: 8 }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
