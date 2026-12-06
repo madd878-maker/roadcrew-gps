@@ -4695,22 +4695,31 @@ useEffect(() => {
 
 
       {alertesPlujaActives && mostrarBannerTempesta && (
-        <View style={styles.bannerTempesta}>
-          <View style={styles.bannerHeader}>
-            <MaterialCommunityIcons name="weather-lightning-rain" size={24} color="#00E676" />
-            <Text style={styles.bannerTitle}>{t.stormRouteAlertTitle}</Text>
+        <View style={[styles.bannerTempesta, { top: "auto", bottom: 155, left: 12, right: 12, paddingVertical: 10, paddingHorizontal: 12, zIndex: 1800 }]}>
+          <View style={[styles.bannerHeader, { justifyContent: "space-between", marginBottom: 4 }]}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+              <Ionicons name="thunderstorm" size={20} color="#00E676" />
+              <Text style={[styles.bannerTitle, { fontSize: 13, flex: 1 }]} numberOfLines={1}>{t.stormRouteAlertTitle}</Text>
+            </View>
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => setMostrarBannerTempesta(false)}
+              style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: "#0B0D10", borderWidth: 1, borderColor: "#00E676", alignItems: "center", justifyContent: "center", marginLeft: 8 }}
+            >
+              <Ionicons name="close" size={16} color="#00E676" />
+            </TouchableOpacity>
           </View>
 
           {vehicleSeleccionat === 'cotxe' ? (
-            <Text style={styles.bannerSubtitle}>
+            <Text style={[styles.bannerSubtitle, { fontSize: 12, marginBottom: 0 }]}>
               {t.stormRouteAlertShort}
             </Text>
           ) : (
             <View>
-              <Text style={styles.bannerSubtitle}>
+              <Text style={[styles.bannerSubtitle, { fontSize: 12, marginBottom: 8 }]}>
                 {t.stormRouteAlertBody}
               </Text>
-                      <View style={styles.bannerActions}>
+              <View style={styles.bannerActions}>
                 <TouchableOpacity
                   style={styles.bannerButton}
                   onPress={() => setMostrarBannerTempesta(false)}
@@ -4733,7 +4742,6 @@ useEffect(() => {
                   <Text style={styles.bannerButtonText}>{t.stormFindShelter}</Text>
                 </TouchableOpacity>
               </View>
-
             </View>
           )}
         </View>
@@ -7072,7 +7080,7 @@ useEffect(() => {
                       <View style={styles.menuGridIconBadge}>
                         <Ionicons name="settings-outline" size={24} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle}>{{ca:'Configuració',es:'Configuración',en:'Settings',fr:'Paramètres',de:'Einstellungen'}[languageCode] || 'Settings'}</Text>
+                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{{ca:'Configuració',es:'Configuración',en:'Settings',fr:'Paramètres',de:'Einstellungen'}[languageCode] || 'Settings'}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -7086,7 +7094,7 @@ useEffect(() => {
                       <View style={styles.menuGridIconBadge}>
                         <Ionicons name="compass-outline" size={24} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle}>{getCommunityRouteTexts(languageCode).title}</Text>
+                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{getCommunityRouteTexts(languageCode).title}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -7099,7 +7107,7 @@ useEffect(() => {
                       <View style={styles.menuGridIconBadge}>
                         <Ionicons name="radio-button-on-outline" size={24} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle}>{recordingText.start}</Text>
+                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{recordingText.start}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -7113,12 +7121,12 @@ useEffect(() => {
                       <View style={styles.menuGridIconBadge}>
                         <Ionicons name="map-outline" size={24} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle}>{t.myRoutes}</Text>
+                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.myRoutes}</Text>
                     </TouchableOpacity>
 
                   </View>
 
-                  <Text style={styles.menuSectionHeader}>TELEMETRIA &amp; MAPA</Text>
+                  <Text style={styles.menuSectionHeader}>{{ca:'AJUSTOS DEL MAPA',es:'AJUSTES DEL MAPA',en:'MAP SETTINGS',fr:'PARAMÈTRES DE LA CARTE',de:'KARTENEINSTELLUNGEN'}[languageCode] || 'MAP SETTINGS'}</Text>
                   <View style={[styles.menuSwitchGrid, isLandscape && { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }]}>
                     <View style={[styles.menuSwitchTile, isLandscape && { width: '48.8%', minHeight: 52, paddingVertical: 8, paddingHorizontal: 12 }, modeCorbes && styles.menuSwitchTileActive]}>
                       <View style={styles.menuSwitchTileTop}>
@@ -7300,7 +7308,7 @@ useEffect(() => {
                       <View style={styles.menuGridIconBadge}>
                         <Ionicons name="flag-outline" size={24} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle}>{t.record}</Text>
+                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.record}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -7317,7 +7325,7 @@ useEffect(() => {
                       <View style={styles.menuGridIconBadge}>
                         <Ionicons name="git-commit-outline" size={24} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle}>{t.createTimedSegment}</Text>
+                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.createTimedSegment}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -7328,7 +7336,7 @@ useEffect(() => {
                       <View style={styles.menuGridIconBadge}>
                         <FontAwesome5 name="flag-checkered" size={20} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle}>{t.circuitMode}</Text>
+                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.circuitMode}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -7339,7 +7347,7 @@ useEffect(() => {
                       <View style={styles.menuGridIconBadge}>
                         <Ionicons name="stopwatch-outline" size={24} color="#00E676" />
                       </View>
-                      <Text style={styles.menuGridTitle}>{t.timedSegments}</Text>
+                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.timedSegments}</Text>
                     </TouchableOpacity>
 
                     <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '48.8%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, showPublicCircuits && styles.menuSwitchTileActive]}>
@@ -7538,7 +7546,7 @@ useEffect(() => {
                   {!profileReady && (
                     <Text style={styles.profileLoadingText}>{t.loadingProfile}</Text>
                   )}
-                  <View style={{ alignItems: 'center', marginBottom: 16 }}>
+                  <View style={{ alignItems: 'center', marginTop: 14, marginBottom: 16 }}>
                     <TouchableOpacity
                       accessibilityRole="button"
                       onPress={handlePickProfileAvatar}
@@ -7576,7 +7584,7 @@ useEffect(() => {
                   </View>
 
                   <Text style={styles.menuSectionHeader}>
-                    GARATGE · {t.vehicles} ({vehicles.length}/5)
+                    {{ca:'GARATGE',es:'GARAJE',en:'GARAGE',fr:'GARAGE',de:'GARAGE'}[languageCode] || 'GARAGE'} · {t.vehicles} ({vehicles.length}/5)
                   </Text>
                   {profileReady && vehicles.length === 0 && (
                     <Text style={styles.emptyVehiclesText}>{t.noVehicles}</Text>

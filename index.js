@@ -1,8 +1,12 @@
 import { AppRegistry } from 'react-native';
-import AndroidAutoRoot from './AndroidAutoRoot';
 import { registerRootComponent } from 'expo';
 
+import { Text, TextInput } from 'react-native';
 import App from './App';
+Text.defaultProps = Text.defaultProps || {};
+Text.defaultProps.maxFontSizeMultiplier = 1.1;
+TextInput.defaultProps = TextInput.defaultProps || {};
+TextInput.defaultProps.maxFontSizeMultiplier = 1.1;
 import { ensureFirebaseUser } from './firebaseAuth';
 
 ensureFirebaseUser().catch((error) => {
@@ -14,4 +18,3 @@ ensureFirebaseUser().catch((error) => {
 // the environment is set up appropriately
 registerRootComponent(App);
 
-AppRegistry.registerComponent('AutoPlayRoot', () => AndroidAutoRoot);
