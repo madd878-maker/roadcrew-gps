@@ -4577,12 +4577,6 @@ useEffect(() => {
             contentContainerStyle={{ padding: 14, paddingBottom: 110 }}
             showsVerticalScrollIndicator={true}
           >
-            {!circuitLapRunning && (
-              <View style={styles.circuitStartNotice}>
-                <Ionicons name="navigate-circle-outline" size={21} color="#ffb478" />
-                <Text style={styles.circuitStartNoticeText}>{t.waitingForStartLine}</Text>
-              </View>
-            )}
 
             <TelemetrySensorsPanel vehicleType={(vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto'} active={circuitLapRunning} gpsHz={gpsHz} languageCode={languageCode} resetKey={lapSensorResetKey} onStatsChange={(st) => { sensorStatsRef.current = st; }} />
             <View style={styles.lapTimeCard}>
