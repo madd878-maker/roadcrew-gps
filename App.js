@@ -43,7 +43,7 @@ import FoodStopModal from './FoodStopModal';
 import MotorAgendaModal from './MotorAgendaModal';
 import TrackSetupModal from './TrackSetupModal';
 import TelemetrySensorsPanel from './TelemetrySensorsPanel';
-import LapAnalysisCard from './LapAnalysisCard';
+import CircuitLapTimerScreen from './CircuitLapTimerScreen';
 import { loadLocalBikerSpots, subscribeGlobalBikerSpots, searchNearbyRestaurantsOSM, saveOrRateBikerSpot } from './restaurantService';
 import { subscribeMotorPois, subscribeMotorEvents, createMotorEvent, createMotorPoi, autoSyncUpcomingMotorEventsIfNeeded } from './motorPoiService';
 
@@ -628,6 +628,9 @@ function RoadCrewApp() {
   const [activeTimedSegmentId, setActiveTimedSegmentId] = useState(null);
   const [showPublicCircuits, setShowPublicCircuits] = useState(true);
   const [showPublicSegments, setShowPublicSegments] = useState(true);
+  const [telemetrySensorsEnabled, setTelemetrySensorsEnabled] = useState(true);
+  useEffect(() => { AsyncStorage.getItem('roadcrew_sensors_enabled').then((v) => { if (v === 'false') setTelemetrySensorsEnabled(false); }).catch(() => {}); }, []);
+  const handleToggleTelemetrySensors = (val) => { setTelemetrySensorsEnabled(val); AsyncStorage.setItem('roadcrew_sensors_enabled', String(val)).catch(() => {}); };
   const [driverName, setDriverName] = useState('');
   const [driverAvatarUrl, setDriverAvatarUrl] = useState('');
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -4518,7 +4521,7 @@ useEffect(() => {
             <Ionicons name="flag" size={23} color="#ff8533" />
           </View>
           <ScrollView contentContainerStyle={styles.circuitDetailContent}>
-            <TelemetrySensorsPanel vehicleType={(vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto'} active={circuitLapRunning} gpsHz={gpsHz} languageCode={languageCode} resetKey={lapSensorResetKey} onStatsChange={(st) => { sensorStatsRef.current = st; }} />
+            <TelemetrySensorsPanel enabled={telemetrySensorsEnabled} onToggleEnabled={handleToggleTelemetrySensors} vehicleType={(vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto'} active={circuitLapRunning} gpsHz={gpsHz} languageCode={languageCode} resetKey={lapSensorResetKey} onStatsChange={(st) => { sensorStatsRef.current = st; }} />
             <View style={styles.lapTimeCard}>
               <Text style={styles.lapTimeLabel}>{t.bestLap}</Text>
               <Text style={styles.bestLapTime}>
@@ -4550,162 +4553,14 @@ useEffect(() => {
           </ScrollView>
         </View>
       ) : circuitScreenVisible && activeCircuit ? (
-        <Modal visible={true} animationType="fade" onRequestClose={() => handleExitCircuitScreen(true)}>
-        <View style={[styles.circuitScreen, { flex: 1, backgroundColor: '#0B0D10' }]}>
-          <View style={[styles.circuitScreenHeader, { paddingTop: 46 }]}>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={t.close}
-              style={styles.circuitBackButton}
-              onPress={() => handleExitCircuitScreen(true)}
-            >
-              <Ionicons name="arrow-back" size={22} color="#fff" />
-            </TouchableOpacity>
-            <View style={styles.circuitScreenTitleWrap}>
-              <Text style={styles.circuitScreenTitle}>{activeCircuit.name}</Text>
-              {Number(activeCircuit.distanceKm) > 0 && (
-                <Text style={styles.circuitScreenSubtitle}>
-                  {Number(activeCircuit.distanceKm).toFixed(2)} km
-                </Text>
-              )}
-            </View>
-            <Ionicons name="flag" size={23} color="#ff8533" />
-          </View>
-
-          <ScrollView
-            style={{ flex: 1 }}
-            contentContainerStyle={{ padding: 14, paddingBottom: 110 }}
-            showsVerticalScrollIndicator={true}
-          >
-
-            <TelemetrySensorsPanel vehicleType={(vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto'} active={circuitLapRunning} gpsHz={gpsHz} languageCode={languageCode} resetKey={lapSensorResetKey} onStatsChange={(st) => { sensorStatsRef.current = st; }} />
-            <View style={styles.lapTimeCard}>
-              <Text style={styles.lapTimeLabel}>{t.bestLap}</Text>
-              <Text style={styles.bestLapTime}>
-                {activeCircuit.bestLapMs ? formatTime(activeCircuit.bestLapMs) : '--:--.--'}
-              </Text>
-            </View>
-            <View style={styles.lapTimeCard}>
-              <Text style={styles.lapTimeLabel}>{t.lastLap}</Text>
-              <Text style={styles.lastLapTime}>
-                {activeCircuit.lastLapMs ? formatTime(activeCircuit.lastLapMs) : '--:--.--'}
-              </Text>
-            </View>
-            <View style={[styles.lapTimeCard, styles.currentLapCard]}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <Text style={styles.lapTimeLabel}>{t.currentLap}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  {circuitLapRunning && currentCircuitSplits.length > 0 && Array.isArray(activeCircuit.bestSplitsMs) && activeCircuit.bestSplitsMs.length >= currentCircuitSplits.length && (() => {
-                    const curSum = currentCircuitSplits.reduce((a, b) => a + b, 0);
-                    const bestSum = activeCircuit.bestSplitsMs.slice(0, currentCircuitSplits.length).reduce((a, b) => a + b, 0);
-                    const deltaSec = (curSum - bestSum) / 1000;
-                    const faster = deltaSec <= 0;
-                    return (
-                      <View style={{ backgroundColor: faster ? 'rgba(0,230,118,0.2)' : 'rgba(255,59,48,0.25)', borderWidth: 1, borderColor: faster ? '#00E676' : '#FF3B30', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}>
-                        <Text style={{ color: faster ? '#00E676' : '#FF5252', fontWeight: '900', fontSize: 12, fontFamily: 'monospace' }}>
-                          {`${faster ? '' : '+'}${deltaSec.toFixed(2)}s`}
-                        </Text>
-                      </View>
-                    );
-                  })()}
-                  <View style={{ backgroundColor: '#00E676', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 }}>
-                    <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 12 }}>
-                      {languageCode === 'es' ? `VUELTA ${Math.max(1, circuitLapCount || (circuitLapRunning ? 1 : 0))}` : `VOLTA ${Math.max(1, circuitLapCount || (circuitLapRunning ? 1 : 0))}`}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-              <Text style={styles.currentLapTime}>
-                {formatTime(currentCircuitLapMs)}
-              </Text>
-            </View>
-
-            <View style={styles.circuitSplitsPanel}>
-              <Text style={styles.circuitSplitsTitle}>{t.segment} · {CIRCUIT_SPLIT_COUNT}</Text>
-              <View style={styles.circuitSplitHeader}>
-                <Text style={styles.circuitSplitHeaderSpacer} />
-                <Text style={styles.circuitSplitHeaderCurrent}>{t.currentSegment}</Text>
-                <Text style={styles.circuitSplitHeaderBest}>{t.bestSplit}</Text>
-              </View>
-              {Array.from({ length: CIRCUIT_SPLIT_COUNT }, (_, index) => {
-                const bestSplit = activeCircuit.bestSplitsMs?.[index];
-                let currentSplit = circuitLapRunning
-                  ? currentCircuitSplits[index] ?? null
-                  : activeCircuit.lastSplitsMs?.[index] ?? null;
-                if (circuitLapRunning && index === activeSplitIndex) {
-                  currentSplit = Math.max(
-                    0,
-                    currentCircuitLapMs -
-                      currentCircuitSplits.reduce((sum, split) => sum + split, 0),
-                  );
-                } else if (circuitLapRunning && index > activeSplitIndex) {
-                  currentSplit = null;
-                }
-                const splitColor =
-                  currentSplit === null || !Number.isFinite(bestSplit)
-                    ? '#ddd'
-                    : currentSplit <= bestSplit
-                      ? '#39d98a'
-                      : '#ff5b5b';
-                return (
-                  <View key={`split-${index}`} style={styles.circuitSplitRow}>
-                    <Text style={styles.circuitSplitLabel}>
-                      {t.split} {index + 1}
-                    </Text>
-                    <Text style={[styles.circuitSplitTime, { color: splitColor }]}>
-                      {currentSplit === null ? '--:--.--' : formatTime(currentSplit)}
-                    </Text>
-                    <Text style={styles.circuitSplitBest}>
-                      {bestSplit ? formatTime(bestSplit) : '--:--.--'}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-            <View style={styles.circuitRankPanel}>
-              {activeCircuit.isDemo && (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  style={[
-                    styles.simulateLapButton,
-                    demoLapRunning && styles.simulateLapButtonRunning,
-                  ]}
-                  disabled={demoLapRunning}
-                  onPress={handleStartDemoLap}
-                >
-                  <Ionicons
-                    name={demoLapRunning ? 'hourglass-outline' : 'play-circle-outline'}
-                    size={21}
-                    color="#fff"
-                  />
-                  <Text style={styles.actionText}>
-                    {demoLapRunning ? t.simulatedLapRunning : t.simulateLap}
-                  </Text>
-                </TouchableOpacity>
-              )}
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-                <TouchableOpacity onPress={() => setLapListTab('all')} style={{ flex: 1, backgroundColor: lapListTab === 'all' ? '#00E676' : '#0B0D10', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingVertical: 8, alignItems: 'center' }}>
-                  <Text style={{ color: lapListTab === 'all' ? '#0B0D10' : '#00E676', fontWeight: '900', fontSize: 12 }}>
-                    {(languageCode === 'es' ? 'Todas las vueltas' : languageCode === 'en' ? 'All laps' : languageCode === 'fr' ? 'Tous les tours' : languageCode === 'de' ? 'Alle Runden' : 'Totes les voltes')} ({(activeCircuit.allLaps ?? activeCircuit.topLaps ?? []).length})
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => setLapListTab('top10')} style={{ flex: 1, backgroundColor: lapListTab === 'top10' ? '#00E676' : '#0B0D10', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingVertical: 8, alignItems: 'center' }}>
-                  <Text style={{ color: lapListTab === 'top10' ? '#0B0D10' : '#00E676', fontWeight: '900', fontSize: 12 }}>
-                    {languageCode === 'es' ? 'Top 10 mejores' : languageCode === 'en' ? 'Top 10 best' : languageCode === 'fr' ? 'Top 10 meilleurs' : languageCode === 'de' ? 'Top 10 beste' : 'Top 10 millors'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              {((lapListTab === 'all' ? (activeCircuit.allLaps ?? activeCircuit.topLaps) : activeCircuit.topLaps) ?? []).length === 0 ? (
-                <Text style={styles.emptyVehiclesText}>{t.noLapRecords}</Text>
-              ) : (
-                (lapListTab === 'all' ? (activeCircuit.allLaps ?? activeCircuit.topLaps) : activeCircuit.topLaps).map((lap, index) => (
-                  <LapAnalysisCard key={lap.id || index} lap={lap} index={index} circuitName={activeCircuit.name} formatTime={formatTime} languageCode={languageCode} onShare={handleShareCircuitLap} />
-                ))
-              )}
-            </View>
-          </ScrollView>
-        </View>
-        </Modal>
+        <CircuitLapTimerScreen
+          activeCircuit={activeCircuit} isLandscape={isLandscape} t={t} styles={styles} formatTime={formatTime} languageCode={languageCode}
+          circuitLapRunning={circuitLapRunning} circuitLapCount={circuitLapCount} currentCircuitLapMs={currentCircuitLapMs} currentCircuitSplits={currentCircuitSplits}
+          activeSplitIndex={activeSplitIndex} splitCount={CIRCUIT_SPLIT_COUNT} vehicleType={(vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto'}
+          gpsHz={gpsHz} lapSensorResetKey={lapSensorResetKey} telemetrySensorsEnabled={telemetrySensorsEnabled} onToggleTelemetrySensors={handleToggleTelemetrySensors}
+          onStatsChange={(st) => { sensorStatsRef.current = st; }} lapListTab={lapListTab} setLapListTab={setLapListTab}
+          onExit={() => handleExitCircuitScreen(true)} onShareLap={handleShareCircuitLap}
+        />
       ) : (
         <>
       {alertaActiva && (
@@ -6931,7 +6786,7 @@ useEffect(() => {
         onDismiss={handleMenuDismiss}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.menuContainer, isLandscape && { paddingTop: 10, paddingBottom: 6, paddingHorizontal: 14 }]}>
+          <View style={[styles.menuContainer, isLandscape && { paddingTop: 34, paddingBottom: 6, paddingHorizontal: 14 }]}>
             <View style={styles.menuHeader}>
               {subSeccio !== 'principal' && (
                 <TouchableOpacity
@@ -7380,86 +7235,63 @@ useEffect(() => {
                           ) : subSeccio === 'circuits' ? (
                 <View>
                   <View style={styles.menuGrid}>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      style={[styles.menuGridCardFeatured, isLandscape && { width: '23.8%', minHeight: 74, padding: 10 }]}
-                      onPress={handleStartCircuitMode}
-                    >
-                      <View style={styles.menuGridIconBadge}>
-                        <Ionicons name="flag-outline" size={24} color="#00E676" />
-                      </View>
-                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.record}</Text>
-                    </TouchableOpacity>
+                    {(() => {
+                      const btnStyle = [styles.menuGridCardFeatured, isLandscape && { width: '23.8%', minHeight: 82, padding: 8 }];
+                      const txtStyle = [styles.menuGridTitle, { fontSize: 12, textAlign: 'center' }];
+                      const bRecord = (
+                        <TouchableOpacity key="b-rec" accessibilityRole="button" style={btnStyle} onPress={handleStartCircuitMode}>
+                          <View style={styles.menuGridIconBadge}><Ionicons name="flag-outline" size={24} color="#00E676" /></View>
+                          <Text style={txtStyle} numberOfLines={2}>{t.record}</Text>
+                        </TouchableOpacity>
+                      );
+                      const bCreateSeg = (
+                        <TouchableOpacity key="b-cseg" accessibilityRole="button" accessibilityState={{ disabled: !timedSegmentsReady }} disabled={!timedSegmentsReady} style={[...btnStyle, !timedSegmentsReady && styles.menuGridCardDisabled]} onPress={handleStartTimedSegmentMode}>
+                          <View style={styles.menuGridIconBadge}><Ionicons name="git-commit-outline" size={24} color="#00E676" /></View>
+                          <Text style={txtStyle} numberOfLines={2}>{t.createTimedSegment}</Text>
+                        </TouchableOpacity>
+                      );
+                      const bCircuit = (
+                        <TouchableOpacity key="b-circ" accessibilityRole="button" style={btnStyle} onPress={() => handleOpenMenuHub('circuits')}>
+                          <View style={styles.menuGridIconBadge}><FontAwesome5 name="flag-checkered" size={20} color="#00E676" /></View>
+                          <Text style={txtStyle} numberOfLines={2}>{t.circuitMode}</Text>
+                        </TouchableOpacity>
+                      );
+                      const bTimedSeg = (
+                        <TouchableOpacity key="b-tseg" accessibilityRole="button" style={btnStyle} onPress={() => handleOpenMenuHub('segments')}>
+                          <View style={styles.menuGridIconBadge}><Ionicons name="stopwatch-outline" size={24} color="#00E676" /></View>
+                          <Text style={txtStyle} numberOfLines={2}>{t.timedSegments}</Text>
+                        </TouchableOpacity>
+                      );
+                      return isLandscape ? [bRecord, bCircuit, bTimedSeg, bCreateSeg] : [bRecord, bCreateSeg, bCircuit, bTimedSeg];
+                    })()}
 
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: !timedSegmentsReady }}
-                      disabled={!timedSegmentsReady}
-                      style={[
-                        styles.menuGridCardFeatured,
-                        isLandscape && { width: "23.8%", minHeight: 74, padding: 10 },
-                        !timedSegmentsReady && styles.menuGridCardDisabled,
-                      ]}
-                      onPress={handleStartTimedSegmentMode}
-                    >
-                      <View style={styles.menuGridIconBadge}>
-                        <Ionicons name="git-commit-outline" size={24} color="#00E676" />
+                    <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '32.2%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, showPublicCircuits && styles.menuSwitchTileActive]}>
+                      <View style={[styles.menuSwitchTileTop, { flex: 1 }]}>
+                        <Ionicons name="flag-outline" size={20} color="#00E676" />
+                        <Text style={[styles.menuSwitchTileText, { flexShrink: 1 }]} numberOfLines={2}>{t.showPublicCircuits}</Text>
                       </View>
-                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.createTimedSegment}</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      style={[styles.menuGridCardFeatured, isLandscape && { width: '23.8%', minHeight: 74, padding: 10 }]}
-                      onPress={() => handleOpenMenuHub('circuits')}
-                    >
-                      <View style={styles.menuGridIconBadge}>
-                        <FontAwesome5 name="flag-checkered" size={20} color="#00E676" />
-                      </View>
-                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.circuitMode}</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      style={[styles.menuGridCardFeatured, isLandscape && { width: '23.8%', minHeight: 74, padding: 10 }]}
-                      onPress={() => handleOpenMenuHub('segments')}
-                    >
-                      <View style={styles.menuGridIconBadge}>
-                        <Ionicons name="stopwatch-outline" size={24} color="#00E676" />
-                      </View>
-                      <Text style={styles.menuGridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.timedSegments}</Text>
-                    </TouchableOpacity>
-
-                    <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '48.8%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, showPublicCircuits && styles.menuSwitchTileActive]}>
-                      <View style={styles.menuSwitchTileTop}>
-                        <Ionicons name="flag-outline" size={22} color="#00E676" />
-                        <Text style={styles.menuSwitchTileText}>{t.showPublicCircuits}</Text>
-                      </View>
-                      <Switch
-                          accessibilityLabel={t.showPublicCircuits}
-                          trackColor={{ false: '#252C3A', true: '#00C853' }}
-                          thumbColor={showPublicCircuits ? '#FFFFFF' : '#8A94A6'}
-                          value={showPublicCircuits}
-                          onValueChange={setShowPublicCircuits}
-                        />
+                      <Switch accessibilityLabel={t.showPublicCircuits} trackColor={{ false: '#252C3A', true: '#00C853' }} thumbColor={showPublicCircuits ? '#FFFFFF' : '#8A94A6'} value={showPublicCircuits} onValueChange={setShowPublicCircuits} />
                     </View>
 
-                    <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '48.8%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, showPublicSegments && styles.menuSwitchTileActive]}>
-                      <View style={styles.menuSwitchTileTop}>
-                        <Ionicons name="git-commit-outline" size={22} color="#00E676" />
-                        <Text style={styles.menuSwitchTileText}>{t.showPublicSegments}</Text>
+                    <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '32.2%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, showPublicSegments && styles.menuSwitchTileActive]}>
+                      <View style={[styles.menuSwitchTileTop, { flex: 1 }]}>
+                        <Ionicons name="git-commit-outline" size={20} color="#00E676" />
+                        <Text style={[styles.menuSwitchTileText, { flexShrink: 1 }]} numberOfLines={2}>{t.showPublicSegments}</Text>
                       </View>
-                      <Switch
-                          accessibilityLabel={t.showPublicSegments}
-                          trackColor={{ false: '#252C3A', true: '#00C853' }}
-                          thumbColor={showPublicSegments ? '#FFFFFF' : '#8A94A6'}
-                          value={showPublicSegments}
-                          onValueChange={setShowPublicSegments}
-                        />
+                      <Switch accessibilityLabel={t.showPublicSegments} trackColor={{ false: '#252C3A', true: '#00C853' }} thumbColor={showPublicSegments ? '#FFFFFF' : '#8A94A6'} value={showPublicSegments} onValueChange={setShowPublicSegments} />
+                    </View>
+
+                    <View style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5 }, isLandscape && { width: '32.2%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, telemetrySensorsEnabled && styles.menuSwitchTileActive]}>
+                      <View style={[styles.menuSwitchTileTop, { flex: 1 }]}>
+                        <Ionicons name="speedometer-outline" size={20} color="#00E676" />
+                        <Text style={[styles.menuSwitchTileText, { flexShrink: 1 }]} numberOfLines={2}>
+                          {languageCode === 'es' ? 'Fuerzas G / Inclinación' : languageCode === 'en' ? 'G-Forces / Lean Angle' : languageCode === 'fr' ? 'Forces G / Inclinaison' : languageCode === 'de' ? 'G-Kräfte / Schräglage' : 'Forces G / Inclinació'}
+                        </Text>
+                      </View>
+                      <Switch trackColor={{ false: '#252C3A', true: '#00C853' }} thumbColor={telemetrySensorsEnabled ? '#FFFFFF' : '#8A94A6'} value={telemetrySensorsEnabled} onValueChange={handleToggleTelemetrySensors} />
                     </View>
                   </View>
                 </View>
-
               ) : subSeccio === 'historialCircuits' ? (
                 <View>{circuitHistoryContent}</View>
               ) : subSeccio === 'rankingsCircuits' ? (
