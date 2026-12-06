@@ -886,6 +886,7 @@ function RoadCrewApp() {
   const lastGpsTickRef = useRef(0);
   const sensorStatsRef = useRef(null);
   const [lapSensorResetKey, setLapSensorResetKey] = useState(0);
+  const [lapListTab, setLapListTab] = useState('all');
   const launchCircuitLapTimer = (c, setupData = null) => {
     activeSessionSetupRef.current = setupData;
     const full = c?.coordinates?.length >= 2 ? c : { id: c.localId || Date.now(), name: c.rawName || c.nom, distanceKm: c.distanceKm || 0, coordinates: c.coordinates || [{ latitude: c.latitude, longitude: c.longitude }, { latitude: c.latitude, longitude: c.longitude }], topLaps: c.topLaps || [], bestLapMs: c.bestLapMs || null, lastLapMs: c.lastLapMs || null, bestSplitsMs: [], lastSplitsMs: [] };
@@ -1626,7 +1627,8 @@ function RoadCrewApp() {
       if (!circuit.isDemo) { publishCircuitLapRecord({ circuitKey: matchCircuitKey(circuit.name), circuitName: circuit.name, timeMs: lapTime, driverName: lapRecord.driverName, vehicle: vehicleLabel }).catch((err) => {
         console.warn('Failed to publish circuit lap record:', err);
       }); }
-      const topLaps = [...(circuit.topLaps ?? []), lapRecord]
+      const allLaps = [lapRecord, ...(circuit.allLaps ?? circuit.topLaps ?? [])];
+      const topLaps = [...allLaps]
         .sort((a, b) => a.timeMs - b.timeMs)
         .slice(0, 10);
       const latestCircuit = {
@@ -4665,14 +4667,22 @@ useEffect(() => {
                   </Text>
                 </TouchableOpacity>
               )}
-              <Text style={styles.circuitSplitsTitle}>{t.circuitRankings}</Text>
-              <Text style={styles.rankPrivacyNotice}>
-                {t.personalBestLaps} · {t.localCircuit}
-              </Text>
-              {(activeCircuit.topLaps ?? []).length === 0 ? (
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                <TouchableOpacity onPress={() => setLapListTab('all')} style={{ flex: 1, backgroundColor: lapListTab === 'all' ? '#00E676' : '#0B0D10', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingVertical: 8, alignItems: 'center' }}>
+                  <Text style={{ color: lapListTab === 'all' ? '#0B0D10' : '#00E676', fontWeight: '900', fontSize: 12 }}>
+                    {(languageCode === 'es' ? 'Todas las vueltas' : languageCode === 'en' ? 'All laps' : languageCode === 'fr' ? 'Tous les tours' : languageCode === 'de' ? 'Alle Runden' : 'Totes les voltes')} ({(activeCircuit.allLaps ?? activeCircuit.topLaps ?? []).length})
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setLapListTab('top10')} style={{ flex: 1, backgroundColor: lapListTab === 'top10' ? '#00E676' : '#0B0D10', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingVertical: 8, alignItems: 'center' }}>
+                  <Text style={{ color: lapListTab === 'top10' ? '#0B0D10' : '#00E676', fontWeight: '900', fontSize: 12 }}>
+                    {languageCode === 'es' ? 'Top 10 mejores' : languageCode === 'en' ? 'Top 10 best' : languageCode === 'fr' ? 'Top 10 meilleurs' : languageCode === 'de' ? 'Top 10 beste' : 'Top 10 millors'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              {((lapListTab === 'all' ? (activeCircuit.allLaps ?? activeCircuit.topLaps) : activeCircuit.topLaps) ?? []).length === 0 ? (
                 <Text style={styles.emptyVehiclesText}>{t.noLapRecords}</Text>
               ) : (
-                activeCircuit.topLaps.map((lap, index) => (
+                (lapListTab === 'all' ? (activeCircuit.allLaps ?? activeCircuit.topLaps) : activeCircuit.topLaps).map((lap, index) => (
                   <View key={lap.id} style={styles.rankRow}>
                     <Text style={styles.rankPosition}>{index + 1}</Text>
                     <View style={styles.rankDriverDetails}>
