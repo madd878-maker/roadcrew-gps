@@ -568,6 +568,7 @@ function RoadCrewApp() {
   const [catCatching, setCatCatching] = useState(false);
   const [dogArriving, setDogArriving] = useState(false);
   const [funArriving, setFunArriving] = useState(false);
+  const [pointerPickerOpen, setPointerPickerOpen] = useState(false);
   const missileBoomPlayer = useAudioPlayer(require('./assets/sounds/missile_boom.wav'));
   const [defaultStartScreen, setDefaultStartScreen] = useState('mapa');
 
@@ -6982,9 +6983,9 @@ useEffect(() => {
         <Ionicons name="chevron-forward" size={20} color="#8A94A6" />
       </TouchableOpacity>
     </View>
-    <Text style={styles.menuSectionHeader}>{{ca:'ICONA DEL PUNTER AL MAPA',es:'ICONO DEL PUNTERO EN EL MAPA',en:'MAP POINTER ICON',fr:'ICÔNE DU POINTEUR CARTE',de:'KARTENZEIGER-SYMBOL'}[languageCode] || 'MAP POINTER'}</Text>
-    <View style={[styles.menuGrid, { marginBottom: 14 }]}>
-      {POINTER_OPTIONS.map((i) => {
+    {(() => {
+      const activePtr = POINTER_OPTIONS.find((p) => p.id === pointerIcon) || POINTER_OPTIONS[0];
+      const renderPtrCard = (i) => {
         const act = pointerIcon === i.id;
         return (
           <TouchableOpacity
@@ -6993,11 +6994,36 @@ useEffect(() => {
             style={[styles.menuGridCard, { width: '31%', minHeight: 102, padding: 10, borderColor: act ? '#00E676' : undefined, borderWidth: act ? 1.5 : undefined }]}
           >
             {i.custom === 'moto_rider' ? (<View style={{ marginBottom: 2 }}><MotoRiderPointerView speedKmh={20} size={50} /></View>) : i.custom === 'rally_drift' ? (<View style={{ marginBottom: 2 }}><RallyDriftPointerView speedKmh={20} size={50} /></View>) : i.custom === 'ufo_beam' ? (<View style={{ marginBottom: 2 }}><UfoPointerView speedKmh={20} size={50} /></View>) : i.custom === 'pac_rider' ? (<View style={{ marginBottom: 2 }}><PacRiderPointerView speedKmh={20} size={48} /></View>) : (i.custom === 'hud_neon' || i.custom === 'hud_road') ? (<View style={{ marginBottom: 2 }}><HudManeuverPointerView styleType={i.custom === 'hud_road' ? 'road' : 'neon'} iconName="arrow-top-right-bold" distanceM={120} hasRoute={true} size={52} /></View>) : (i.custom === 'missile' || i.custom === 'missile_dark') ? (<View style={{ marginBottom: -14 }}><ComicMissileView speedKmh={45} dark={i.custom === 'missile_dark'} size={46} /></View>) : i.custom === 'dog' ? (<View style={{ marginBottom: 4 }}><DogPointerView speedKmh={15} size={52} /></View>) : i.custom === 'cat' ? (<View style={{ marginBottom: 4 }}><CatPointerView speedKmh={0} size={52} /></View>) : (<Image source={i.img} style={{ width: (i.id.startsWith('moto_') || i.id.startsWith('missile')) ? 58 : 46, height: (i.id.startsWith('moto_') || i.id.startsWith('missile')) ? 58 : 46, resizeMode: 'contain', marginBottom: 6 }} />)}
-            <Text style={[styles.menuGridTitle, { fontSize: 11, color: act ? '#00E676' : '#FFFFFF' }]}>{i.l[languageCode] || i.l.en}</Text>
+            <Text style={[styles.menuGridTitle, { fontSize: 11, color: act ? '#00E676' : '#FFFFFF' }]} numberOfLines={1} adjustsFontSizeToFit>{i.l[languageCode] || i.l.en}</Text>
           </TouchableOpacity>
         );
-      })}
-    </View>
+      };
+      return (
+        <View style={{ marginBottom: 14 }}>
+          <TouchableOpacity
+            style={[styles.menuGridCard, { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 62, paddingVertical: 10, paddingHorizontal: 14, borderColor: pointerPickerOpen ? '#00E676' : undefined, borderWidth: pointerPickerOpen ? 1.5 : undefined }]}
+            onPress={() => setPointerPickerOpen((v) => !v)}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={[styles.menuGridIconBadge, { marginBottom: 0 }]}><Ionicons name="navigate-outline" size={22} color="#00E676" /></View>
+              <View>
+                <Text style={[styles.menuGridTitle, { fontSize: 15, textAlign: 'left' }]}>{{ca:'Icona del Punter al Mapa',es:'Icono del Puntero en el Mapa',en:'Map Pointer Icon',fr:'Icône du Pointeur Carte',de:'Kartenzeiger-Symbol'}[languageCode] || 'Map Pointer'}</Text>
+                <Text style={{ color: '#00E676', fontSize: 12, fontWeight: '700' }}>{activePtr.l[languageCode] || activePtr.l.en}</Text>
+              </View>
+            </View>
+            <Ionicons name={pointerPickerOpen ? 'chevron-up' : 'chevron-down'} size={20} color="#00E676" />
+          </TouchableOpacity>
+          {pointerPickerOpen && (
+            <View style={{ marginTop: 10, backgroundColor: '#0E1218', borderRadius: 14, padding: 10, borderWidth: 1, borderColor: '#252C3A' }}>
+              <Text style={[styles.menuSectionHeader, { marginTop: 2 }]}>{{ca:'✨ PUNTERS ANIMATS I HUD',es:'✨ PUNTEROS ANIMADOS Y HUD',en:'✨ ANIMATED & HUD POINTERS',fr:'✨ POINTEURS ANIMÉS ET HUD',de:'✨ ANIMIERTE & HUD-ZEIGER'}[languageCode] || 'ANIMATED POINTERS'}</Text>
+              <View style={styles.menuGrid}>{POINTER_OPTIONS.filter((p) => p.custom).map(renderPtrCard)}</View>
+              <Text style={[styles.menuSectionHeader, { marginTop: 10 }]}>{{ca:'🏍️ PUNTERS CLÀSSICS',es:'🏍️ PUNTEROS CLÁSICOS',en:'🏍️ CLASSIC POINTERS',fr:'🏍️ POINTEURS CLASSIQUES',de:'🏍️ KLASSISCHE ZEIGER'}[languageCode] || 'CLASSIC POINTERS'}</Text>
+              <View style={styles.menuGrid}>{POINTER_OPTIONS.filter((p) => !p.custom).map(renderPtrCard)}</View>
+            </View>
+          )}
+        </View>
+      );
+    })()}
     <Text style={styles.menuSectionHeader}>{{ca:"PANTALLA D'INICI PER DEFECTE",es:'PANTALLA DE INICIO POR DEFECTO',en:'DEFAULT START SCREEN',fr:'ÉCRAN DE DÉMARRAGE PAR DÉFAUT',de:'STANDARD-STARTBILDSCHIRM'}[languageCode] || 'START SCREEN'}</Text>
     <View style={styles.menuGrid}>
       {[
