@@ -41,6 +41,7 @@ import { fetchOsrmRoute } from './osrm';
 import { findNearestGasStation } from './fuelService';
 import FoodStopModal from './FoodStopModal';
 import MotorAgendaModal from './MotorAgendaModal';
+import TrackSetupModal from './TrackSetupModal';
 import { loadLocalBikerSpots, subscribeGlobalBikerSpots, searchNearbyRestaurantsOSM, saveOrRateBikerSpot } from './restaurantService';
 import { subscribeMotorPois, subscribeMotorEvents, createMotorEvent, createMotorPoi, autoSyncUpcomingMotorEventsIfNeeded } from './motorPoiService';
 
@@ -878,6 +879,14 @@ function RoadCrewApp() {
   const [circuitDetail, setCircuitDetail] = useState(null);
   const [circuitDetailVisible, setCircuitDetailVisible] = useState(false);
   const [circuitScreenVisible, setCircuitScreenVisible] = useState(false);
+  const [pendingSetupCircuit, setPendingSetupCircuit] = useState(null);
+  const activeSessionSetupRef = useRef(null);
+  const launchCircuitLapTimer = (c, setupData = null) => {
+    activeSessionSetupRef.current = setupData;
+    const full = c?.coordinates?.length >= 2 ? c : { id: c.localId || Date.now(), name: c.rawName || c.nom, distanceKm: c.distanceKm || 0, coordinates: c.coordinates || [{ latitude: c.latitude, longitude: c.longitude }, { latitude: c.latitude, longitude: c.longitude }], topLaps: c.topLaps || [], bestLapMs: c.bestLapMs || null, lastLapMs: c.lastLapMs || null, bestSplitsMs: [], lastSplitsMs: [] };
+    setPendingSetupCircuit(null); setMenuVisible(false); setCircuitHubVisible(false); setCircuitDetailVisible(false); setActiveCircuit(full); setCircuitScreenVisible(true); setCircuitLapRunning(false); setCurrentCircuitLapMs(0); setCurrentCircuitSplits([]); setActiveSplitIndex(0);
+    activeCircuitTimerRef.current = { circuit: full, phase: 'waiting', hasLeftStart: false, startedAt: 0, nextCheckpoint: 0, splitStartedAt: 0, splitTimes: [] };
+  };
   const [circuitLapRunning, setCircuitLapRunning] = useState(false);
   const [circuitLapCount, setCircuitLapCount] = useState(0);
   const [adjustingFinishLine, setAdjustingFinishLine] = useState(false);
@@ -1603,6 +1612,9 @@ function RoadCrewApp() {
         splitsMs: completedSplits,
         maxSpeedKmh: maxSpeed,
         avgSpeedKmh: avgSpeed,
+        weatherCode: mapWeather?.weatherCode ?? null,
+        temperatureC: mapWeather?.temperatureC ?? null,
+        setup: activeSessionSetupRef.current || null,
       };
       if (!circuit.isDemo) { publishCircuitLapRecord({ circuitKey: matchCircuitKey(circuit.name), circuitName: circuit.name, timeMs: lapTime, driverName: lapRecord.driverName, vehicle: vehicleLabel }).catch((err) => {
         console.warn('Failed to publish circuit lap record:', err);
@@ -6877,11 +6889,7 @@ useEffect(() => {
                 currentUid={currentUserUidRef.current}
                 riderProfile={{ name: driverName, motorcycle: (vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.name || "" }}
                 onNavigateToCircuit={(c) => { setCircuitHubVisible(false); handleSelectCircuit({ name: c.rawName || c.nom, latitude: c.latitude, longitude: c.longitude }); }}
-                onRunCircuitLapTimer={(c) => {
-                  const full = c?.coordinates?.length >= 2 ? c : { id: c.localId || Date.now(), name: c.rawName || c.nom, distanceKm: c.distanceKm || 0, coordinates: c.coordinates || [{ latitude: c.latitude, longitude: c.longitude }, { latitude: c.latitude, longitude: c.longitude }], topLaps: c.topLaps || [], bestLapMs: c.bestLapMs || null, lastLapMs: c.lastLapMs || null, bestSplitsMs: [], lastSplitsMs: [] };
-                  setMenuVisible(false); setCircuitHubVisible(false); setCircuitDetailVisible(false); setActiveCircuit(full); setCircuitScreenVisible(true); setCircuitLapRunning(false); setCurrentCircuitLapMs(0); setCurrentCircuitSplits([]); setActiveSplitIndex(0);
-                  activeCircuitTimerRef.current = { circuit: full, phase: "waiting", hasLeftStart: false, startedAt: 0, nextCheckpoint: 0, splitStartedAt: 0, splitTimes: [] };
-                }}
+                onRunCircuitLapTimer={(c) => setPendingSetupCircuit(c)}
                 onSelectSavedCircuit={handleShowSavedCircuit}
                 onDeleteSavedCircuit={handleDeleteSavedCircuit}
               />
@@ -7441,11 +7449,7 @@ useEffect(() => {
                 currentUid={currentUserUidRef.current}
                 riderProfile={{ name: driverName, motorcycle: (vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.name || "" }}
                 onNavigateToCircuit={(c) => { setCircuitHubVisible(false); handleSelectCircuit({ name: c.rawName || c.nom, latitude: c.latitude, longitude: c.longitude }); }}
-                onRunCircuitLapTimer={(c) => {
-                  const full = c?.coordinates?.length >= 2 ? c : { id: c.localId || Date.now(), name: c.rawName || c.nom, distanceKm: c.distanceKm || 0, coordinates: c.coordinates || [{ latitude: c.latitude, longitude: c.longitude }, { latitude: c.latitude, longitude: c.longitude }], topLaps: c.topLaps || [], bestLapMs: c.bestLapMs || null, lastLapMs: c.lastLapMs || null, bestSplitsMs: [], lastSplitsMs: [] };
-                  setMenuVisible(false); setCircuitHubVisible(false); setCircuitDetailVisible(false); setActiveCircuit(full); setCircuitScreenVisible(true); setCircuitLapRunning(false); setCurrentCircuitLapMs(0); setCurrentCircuitSplits([]); setActiveSplitIndex(0);
-                  activeCircuitTimerRef.current = { circuit: full, phase: "waiting", hasLeftStart: false, startedAt: 0, nextCheckpoint: 0, splitStartedAt: 0, splitTimes: [] };
-                }}
+                onRunCircuitLapTimer={(c) => setPendingSetupCircuit(c)}
                 onSelectSavedCircuit={handleShowSavedCircuit}
                 onDeleteSavedCircuit={handleDeleteSavedCircuit}
               />
@@ -7814,6 +7818,7 @@ useEffect(() => {
           </View>
         </View>
       </Modal>
+      <TrackSetupModal visible={Boolean(pendingSetupCircuit)} vehicle={vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0]} circuitName={pendingSetupCircuit?.rawName || pendingSetupCircuit?.nom || pendingSetupCircuit?.name} weatherTempC={mapWeather?.temperatureC ?? null} languageCode={languageCode} onSkip={() => pendingSetupCircuit && launchCircuitLapTimer(pendingSetupCircuit, null)} onConfirm={(data) => pendingSetupCircuit && launchCircuitLapTimer(pendingSetupCircuit, data)} />
       <MotorAgendaModal
         visible={motorAgendaVisible}
         onClose={() => setMotorAgendaVisible(false)}
