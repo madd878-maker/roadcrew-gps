@@ -4578,6 +4578,7 @@ useEffect(() => {
               </View>
             )}
 
+            <TelemetrySensorsPanel vehicleType={(vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto'} active={circuitLapRunning} gpsHz={gpsHz} languageCode={languageCode} resetKey={lapSensorResetKey} onStatsChange={(st) => { sensorStatsRef.current = st; }} />
             <View style={styles.lapTimeCard}>
               <Text style={styles.lapTimeLabel}>{t.bestLap}</Text>
               <Text style={styles.bestLapTime}>
