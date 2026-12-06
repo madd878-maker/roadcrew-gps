@@ -26,18 +26,18 @@ export function CatPointerView({ speedKmh = 0, catching = false, size = 68 }) {
   const dy = running ? (frame % 2 === 0 ? -3 : 2) : (frame === 1 ? -1.5 : 0);
   const rot = running ? (frame % 2 === 0 ? "-5deg" : "5deg") : (frame === 1 ? "-2deg" : frame === 3 ? "2deg" : "0deg");
   return (
-    <View style={{ width: size + 8, height: size + 8, alignItems: "center", justifyContent: "center" }}>
-      <Image source={running ? CAT_RUN_IMG : CAT_SIT_IMG} style={{ width: size + 6, height: size + 6, resizeMode: "contain", transform: [{ translateY: dy }, { rotate: rot }] }} />
+    <View style={{ width: size + 20, height: size + 20, alignItems: "center", justifyContent: "center" }}>
+      <Image source={running ? CAT_RUN_IMG : CAT_SIT_IMG} style={{ width: size + 18, height: size + 18, resizeMode: "contain", transform: [{ translateY: dy }, { rotate: rot }] }} />
     </View>
   );
 }
 
-export function MouseDestinationView({ size = 52 }) {
+export function MouseDestinationView({ size = 36 }) {
   const [tick, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick((v) => (v + 1) % 2), 360); return () => clearInterval(t); }, []);
   return (
-    <View style={{ width: size + 6, height: size + 6, alignItems: "center", justifyContent: "center" }}>
-      <Image source={MOUSE_IMG} style={{ width: size + 4, height: size + 4, resizeMode: "contain", transform: [{ scale: tick === 0 ? 1.04 : 0.97 }, { rotate: tick === 0 ? "-3deg" : "3deg" }] }} />
+    <View style={{ width: size + 4, height: size + 4, alignItems: "center", justifyContent: "center" }}>
+      <Image source={MOUSE_IMG} style={{ width: size, height: size, resizeMode: "contain", transform: [{ scale: tick === 0 ? 1.04 : 0.97 }, { rotate: tick === 0 ? "-3deg" : "3deg" }] }} />
     </View>
   );
 }
