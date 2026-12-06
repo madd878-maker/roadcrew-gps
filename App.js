@@ -43,6 +43,7 @@ import FoodStopModal from './FoodStopModal';
 import MotorAgendaModal from './MotorAgendaModal';
 import TrackSetupModal from './TrackSetupModal';
 import { ObdConfigModal } from './ObdLivePanel';
+import { pickAndParseGpxFile, buildGpxString } from './gpxTools';
 import TelemetrySensorsPanel from './TelemetrySensorsPanel';
 import CircuitLapTimerScreen from './CircuitLapTimerScreen';
 import { loadLocalBikerSpots, subscribeGlobalBikerSpots, searchNearbyRestaurantsOSM, saveOrRateBikerSpot } from './restaurantService';
@@ -7337,6 +7338,31 @@ useEffect(() => {
               />
               ) : subSeccio === 'rutes' ? (
                 <View style={{ paddingBottom: 20 }}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#00E676', borderRadius: 12, paddingVertical: 11, marginBottom: 14 }}
+                    onPress={async () => {
+                      try {
+                        const parsed = await pickAndParseGpxFile();
+                        if (!parsed) return;
+                        const destPt = parsed.coordinates[parsed.coordinates.length - 1];
+                        setMenuVisible(false);
+                        setMapMode('route');
+                        setRouteNodes([]);
+                        setDestination(destPt);
+                        setDestinationLabel(parsed.name);
+                        setRouteCoordinates(parsed.coordinates);
+                        mapRef.current?.fitToCoordinates?.(parsed.coordinates, { edgePadding: { top: 90, right: 50, bottom: 130, left: 50 }, animated: true });
+                      } catch {
+                        Alert.alert('GPX', languageCode === 'es' ? 'No se pudo leer el archivo GPX.' : 'No s’ha pogut llegir l’arxiu GPX.');
+                      }
+                    }}
+                  >
+                    <Ionicons name="folder-open-outline" size={20} color="#00E676" />
+                    <Text style={{ color: '#00E676', fontWeight: '900', fontSize: 13 }}>
+                      {languageCode === 'es' ? 'Importar archivo GPX' : languageCode === 'en' ? 'Import GPX file' : languageCode === 'fr' ? 'Importer fichier GPX' : languageCode === 'de' ? 'GPX-Datei importieren' : 'Importar fitxer GPX'}
+                    </Text>
+                  </TouchableOpacity>
                   <Text style={styles.formLabel}>{t.routeHistoryTitle}</Text>
                   <Text style={[styles.footerText, { textAlign: 'left', marginBottom: 15 }]}>
                     {t.routeHistoryDescription}
