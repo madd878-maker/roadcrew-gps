@@ -80,3 +80,104 @@ export function MouseDestinationView({ size = 48 }) {
     </View>
   );
 }
+
+export function DogPointerView({ speedKmh = 0, arriving = false, size = 68 }) {
+  const [frame, setFrame] = useState(0);
+  const [stopTicks, setStopTicks] = useState(0);
+  const spd = Number(speedKmh) || 0;
+  const intervalMs = arriving ? 95 : spd > 45 ? 120 : spd > 3 ? 210 : 320;
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      setFrame((f) => (f + 1) % 8);
+      setStopTicks((s) => (spd <= 3 ? Math.min(20, s + 1) : 0));
+    }, intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs, spd <= 3]);
+
+  if (arriving) {
+    const spin = frame < 6 ? frame * 60 : 0;
+    const done = frame >= 6;
+    return (
+      <View style={{ width: 96, height: 96, alignItems: "center", justifyContent: "center" }}>
+        <Svg width={92} height={92} viewBox="0 0 90 90">
+          {done && (
+            <>
+              <Ellipse cx="62" cy="68" rx="9" ry="4" fill="#5D4037" />
+              <Ellipse cx="62" cy="63" rx="6.5" ry="3.5" fill="#6D4C41" />
+              <Circle cx="62" cy="59" r="3.5" fill="#795548" />
+            </>
+          )}
+          <Ellipse cx="42" cy="48" rx="13" ry="17" fill="#8D6E63" transform={`rotate(${spin} 42 48)`} />
+          <Circle cx="42" cy="28" r="12" fill="#A1887F" transform={`rotate(${spin} 42 48)`} />
+          <Ellipse cx="29" cy="31" rx="4.5" ry="9" fill="#5D4037" transform={`rotate(${spin} 42 48)`} />
+          <Ellipse cx="55" cy="31" rx="4.5" ry="9" fill="#5D4037" transform={`rotate(${spin} 42 48)`} />
+          <Circle cx="38" cy="26" r="2" fill="#151921" transform={`rotate(${spin} 42 48)`} />
+          <Circle cx="46" cy="26" r="2" fill="#151921" transform={`rotate(${spin} 42 48)`} />
+        </Svg>
+      </View>
+    );
+  }
+
+  // Aturat (<= 3 km/h): primers 7 ticks aixeca la pota al costat d'un arbret, despres s'asseu
+  if (spd <= 3) {
+    const peeing = stopTicks < 8;
+    const tail = frame % 2 === 0 ? -6 : 6;
+    return (
+      <View style={{ width: size + 16, height: size, alignItems: "center", justifyContent: "center" }}>
+        <Svg width={size + 16} height={size} viewBox="0 0 96 80">
+          {peeing && (
+            <>
+              <Ellipse cx="78" cy="58" rx="4" ry="14" fill="#6D4C41" />
+              <Circle cx="78" cy="38" r="13" fill="#2E7D32" />
+              <Circle cx="73" cy="34" r="9" fill="#43A047" />
+              <Path d="M52 54 Q63 50 71 62" stroke="#29B6F6" strokeWidth="2.5" strokeDasharray="3,2" fill="none" />
+            </>
+          )}
+          <Path d={`M38 62 Q${22 + tail} 55 ${24 + tail} 40`} stroke="#5D4037" strokeWidth="5" strokeLinecap="round" fill="none" />
+          <Ellipse cx="44" cy="51" rx="14" ry="16" fill="#8D6E63" />
+          <Path d="M33 38 Q44 42 55 38" stroke="#00E676" strokeWidth="3.5" fill="none" />
+          <Circle cx="44" cy="29" r="12.5" fill="#A1887F" />
+          <Ellipse cx="31" cy="32" rx="4.5" ry="9.5" fill="#5D4037" />
+          <Ellipse cx="57" cy="32" rx="4.5" ry="9.5" fill="#5D4037" />
+          <Circle cx="40" cy="27" r="2.2" fill="#151921" /><Circle cx="48" cy="27" r="2.2" fill="#151921" />
+          <Circle cx="44" cy="32" r="3" fill="#263238" />
+          <Ellipse cx="38" cy="65" rx="5" ry="3.5" fill="#D7CCC8" />
+          <Ellipse cx={peeing ? "56" : "50"} cy={peeing ? "55" : "65"} rx="5.5" ry="3.5" fill="#D7CCC8" />
+        </Svg>
+      </View>
+    );
+  }
+
+  const fast = spd > 45;
+  const step = frame % 2 === 0 ? (fast ? -8 : -4) : (fast ? 8 : 4);
+  return (
+    <View style={{ width: size, height: size + (fast ? 8 : 0), alignItems: "center", justifyContent: "center" }}>
+      <Svg width={size} height={size + (fast ? 8 : 0)} viewBox="0 0 80 86">
+        <Path d={`M40 62 Q${40 + step * 1.6} 74 40 81`} stroke="#5D4037" strokeWidth="5" strokeLinecap="round" fill="none" />
+        <Ellipse cx="31" cy={28 + step} rx="4.5" ry={fast ? 8 : 6} fill="#D7CCC8" /><Ellipse cx="49" cy={28 - step} rx="4.5" ry={fast ? 8 : 6} fill="#D7CCC8" />
+        <Ellipse cx="31" cy={54 - step} rx="4.5" ry={fast ? 8 : 6} fill="#D7CCC8" /><Ellipse cx="49" cy={54 + step} rx="4.5" ry={fast ? 8 : 6} fill="#D7CCC8" />
+        <Ellipse cx="40" cy="43" rx={fast ? 12 : 13} ry={fast ? 21 : 17} fill="#8D6E63" />
+        <Path d="M30 29 Q40 33 50 29" stroke="#00E676" strokeWidth="3.5" fill="none" />
+        <Circle cx="40" cy={fast ? 20 : 23} r="12" fill="#A1887F" />
+        <Ellipse cx="27" cy={fast ? 24 : 25} rx="4" ry="8.5" fill="#5D4037" /><Ellipse cx="53" cy={fast ? 24 : 25} rx="4" ry="8.5" fill="#5D4037" />
+        <Circle cx="36" cy={fast ? 18 : 21} r="2" fill="#151921" /><Circle cx="44" cy={fast ? 18 : 21} r="2" fill="#151921" />
+        <Circle cx="40" cy={fast ? 14 : 17} r="2.8" fill="#263238" />
+      </Svg>
+    </View>
+  );
+}
+
+export function ParkDestinationView({ size = 48 }) {
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={size} height={size} viewBox="0 0 64 64">
+        <Ellipse cx="32" cy="54" rx="18" ry="6" fill="rgba(0, 230, 118, 0.35)" />
+        <Ellipse cx="32" cy="44" rx="4.5" ry="12" fill="#6D4C41" />
+        <Circle cx="32" cy="24" r="15" fill="#2E7D32" />
+        <Circle cx="25" cy="21" r="10" fill="#43A047" />
+        <Circle cx="39" cy="23" r="9" fill="#66BB6A" />
+      </Svg>
+    </View>
+  );
+}
