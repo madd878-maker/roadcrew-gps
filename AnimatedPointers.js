@@ -1,107 +1,43 @@
 import React, { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { Image, Text, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Polygon, Stop } from "react-native-svg";
+
+const CAT_SIT_IMG = require("./assets/pointers/cat_sit.png");
+const CAT_RUN_IMG = require("./assets/pointers/cat_run.png");
+const MOUSE_IMG = require("./assets/pointers/mouse.png");
 
 export function CatPointerView({ speedKmh = 0, catching = false, size = 68 }) {
   const [frame, setFrame] = useState(0);
   const spd = Number(speedKmh) || 0;
-  const intervalMs = catching ? 110 : spd > 45 ? 120 : spd > 3 ? 210 : 320;
-  useEffect(() => {
-    const t = setInterval(() => setFrame((f) => (f + 1) % 4), intervalMs);
-    return () => clearInterval(t);
-  }, [intervalMs]);
+  const intervalMs = catching ? 130 : spd > 45 ? 140 : spd > 3 ? 210 : 360;
+  useEffect(() => { const t = setInterval(() => setFrame((f) => (f + 1) % 4), intervalMs); return () => clearInterval(t); }, [intervalMs]);
 
   if (catching) {
-    const p = frame % 2 === 0 ? 1 : 0.9;
+    const p = frame % 2 === 0 ? 1.06 : 0.94;
     return (
-      <View style={{ width: 104, height: 104, alignItems: "center", justifyContent: "center" }}>
-        <Svg width={100} height={100} viewBox="0 0 100 100">
-          <Defs><LinearGradient id="cCat" x1="0" y1="0" x2="0" y2="1"><Stop offset="0%" stopColor="#F5A642" /><Stop offset="100%" stopColor="#9E4208" /></LinearGradient></Defs>
-          <Circle cx="50" cy="50" r={44 * p} fill="rgba(255,179,0,0.3)" stroke="#00E676" strokeWidth="3" />
-          <Circle cx="50" cy="50" r={31 * p} fill="rgba(255,255,255,0.95)" />
-          <Polygon points="27,37 34,16 46,32" fill="#C85E0C" stroke="#5D2906" strokeWidth="1.2" /><Polygon points="30,34 35,20 42,31" fill="#F2A490" />
-          <Polygon points="73,37 66,16 54,32" fill="#C85E0C" stroke="#5D2906" strokeWidth="1.2" /><Polygon points="70,34 65,20 58,31" fill="#F2A490" />
-          <Ellipse cx="50" cy="48" rx="19" ry="17.5" fill="url(#cCat)" stroke="#5D2906" strokeWidth="1.3" />
-          <Path d="M45 32 L47.5 37 L50 33 L52.5 37 L55 32" stroke="#873600" strokeWidth="1.8" fill="none" />
-          <Ellipse cx="44.5" cy="53" rx="5.8" ry="4.2" fill="#FFFDF9" /><Ellipse cx="55.5" cy="53" rx="5.8" ry="4.2" fill="#FFFDF9" />
-          <Circle cx="42.5" cy="44.5" r="3.5" fill="#6E3B08" /><Circle cx="42.5" cy="44.5" r="2" fill="#14110F" /><Circle cx="41.4" cy="43.3" r="1.1" fill="#FFF" />
-          <Circle cx="57.5" cy="44.5" r="3.5" fill="#6E3B08" /><Circle cx="57.5" cy="44.5" r="2" fill="#14110F" /><Circle cx="56.4" cy="43.3" r="1.1" fill="#FFF" />
-          <Polygon points="47.5,49.5 52.5,49.5 50,53" fill="#E57373" />
-          <Ellipse cx="50" cy="74" rx="13" ry="7.5" fill="#78909C" stroke="#263238" strokeWidth="1.2" />
-        </Svg>
+      <View style={{ width: 98, height: 98, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ position: "absolute", width: 84, height: 84, borderRadius: 42, backgroundColor: "rgba(255,179,0,0.3)", borderWidth: 2.5, borderColor: "#00E676", transform: [{ scale: p }] }} />
+        <Image source={CAT_RUN_IMG} style={{ width: 78, height: 78, resizeMode: "contain", transform: [{ scale: p }] }} />
       </View>
     );
   }
-  if (spd <= 3) {
-    const pawUp = frame % 2 === 1;
-    const tail = frame === 1 ? -6 : frame === 3 ? 6 : 0;
-    return (
-      <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-        <Svg width={size} height={size} viewBox="0 0 80 80">
-          <Defs><LinearGradient id="cSit" x1="0" y1="0" x2="1" y2="1"><Stop offset="0%" stopColor="#F5A642" /><Stop offset="100%" stopColor="#9E4208" /></LinearGradient></Defs>
-          <Ellipse cx="40" cy="69" rx="18" ry="5" fill="rgba(0,0,0,0.25)" />
-          <Path d={`M49 62 Q${67 + tail} 55 ${65 + tail} 38`} stroke="#B8530A" strokeWidth="5.5" strokeLinecap="round" fill="none" />
-          <Path d={`M${65 + tail} 43 Q${66 + tail} 40 ${65 + tail} 38`} stroke="#FFFDF9" strokeWidth="5" strokeLinecap="round" fill="none" />
-          <Ellipse cx="40" cy="52" rx="15" ry="16.5" fill="url(#cSit)" stroke="#5D2906" strokeWidth="1.2" />
-          <Ellipse cx="40" cy="53" rx="8.5" ry="11" fill="#FFFDF9" />
-          <Polygon points="27,23 31,7 38,19" fill="#C85E0C" stroke="#5D2906" strokeWidth="1.2" /><Polygon points="29,21 31,11 36,18" fill="#F2A490" />
-          <Polygon points="53,23 49,7 42,19" fill="#C85E0C" stroke="#5D2906" strokeWidth="1.2" /><Polygon points="51,21 49,11 44,18" fill="#F2A490" />
-          <Ellipse cx="40" cy="30" rx="14.5" ry="13" fill="url(#cSit)" stroke="#5D2906" strokeWidth="1.2" />
-          <Path d="M36.5 18.5 L38.5 22.5 L40 19.5 L41.5 22.5 L43.5 18.5" stroke="#873600" strokeWidth="1.5" fill="none" />
-          <Circle cx="34.5" cy="27.5" r="2.7" fill="#6E3B08" /><Circle cx="34.5" cy="27.5" r="1.5" fill="#14110F" /><Circle cx="33.7" cy="26.7" r="0.8" fill="#FFF" />
-          <Circle cx="45.5" cy="27.5" r="2.7" fill="#6E3B08" /><Circle cx="45.5" cy="27.5" r="1.5" fill="#14110F" /><Circle cx="44.7" cy="26.7" r="0.8" fill="#FFF" />
-          <Polygon points="38,31 42,31 40,33.6" fill="#E57373" />
-          <Ellipse cx="34" cy="65.5" rx="5.5" ry="3.8" fill="#FFFDF9" stroke="#5D2906" strokeWidth="1.1" />
-          <Ellipse cx="46" cy="65.5" rx="5.5" ry="3.8" fill="#FFFDF9" stroke="#5D2906" strokeWidth="1.1" />
-          <Ellipse cx={pawUp ? "29.5" : "33.5"} cy={pawUp ? "31.5" : "47"} rx="4.8" ry="3.8" fill="#FFFDF9" stroke="#5D2906" strokeWidth="1.1" />
-        </Svg>
-      </View>
-    );
-  }
-  const fast = spd > 45;
-  const step = frame % 2 === 0 ? (fast ? -8 : -4) : (fast ? 8 : 4);
+  const running = spd > 3;
+  const dy = running ? (frame % 2 === 0 ? -3 : 2) : (frame === 1 ? -1.5 : 0);
+  const rot = running ? (frame % 2 === 0 ? "-5deg" : "5deg") : (frame === 1 ? "-2deg" : frame === 3 ? "2deg" : "0deg");
   return (
-    <View style={{ width: size, height: size + (fast ? 8 : 0), alignItems: "center", justifyContent: "center" }}>
-      <Svg width={size} height={size + (fast ? 8 : 0)} viewBox="0 0 80 86">
-        <Defs><LinearGradient id="cRun" x1="0" y1="0" x2="1" y2="0"><Stop offset="0%" stopColor="#F5A642" /><Stop offset="100%" stopColor="#9E4208" /></LinearGradient></Defs>
-        <Ellipse cx="40" cy="48" rx="14.5" ry="22" fill="rgba(0,0,0,0.23)" />
-        <Path d={`M40 62 Q${40 + step * 1.5} 75 40 83`} stroke="#B8530A" strokeWidth="5.2" strokeLinecap="round" fill="none" />
-        <Path d={`M${40 + step * 0.4} 78 L40 83`} stroke="#FFFDF9" strokeWidth="4.6" strokeLinecap="round" fill="none" />
-        <Ellipse cx="31" cy={28 + step} rx="4.2" ry={fast ? 8.5 : 6.2} fill="#FFFDF9" stroke="#5D2906" strokeWidth="1.1" />
-        <Ellipse cx="49" cy={28 - step} rx="4.2" ry={fast ? 8.5 : 6.2} fill="#FFFDF9" stroke="#5D2906" strokeWidth="1.1" />
-        <Ellipse cx="31" cy={54 - step} rx="4.2" ry={fast ? 8.5 : 6.2} fill="#FFFDF9" stroke="#5D2906" strokeWidth="1.1" />
-        <Ellipse cx="49" cy={54 + step} rx="4.2" ry={fast ? 8.5 : 6.2} fill="#FFFDF9" stroke="#5D2906" strokeWidth="1.1" />
-        <Ellipse cx="40" cy="42" rx={fast ? 12 : 13} ry={fast ? 21 : 17.5} fill="url(#cRun)" stroke="#5D2906" strokeWidth="1.2" />
-        <Path d="M32 35 Q40 38.5 48 35 M31.5 43 Q40 46.5 48.5 43 M33 51 Q40 54.5 47 51" stroke="#873600" strokeWidth="2.1" fill="none" strokeLinecap="round" />
-        <Polygon points="29,18 32,5 38,14" fill="#C85E0C" stroke="#5D2906" strokeWidth="1.1" />
-        <Polygon points="51,18 48,5 42,14" fill="#C85E0C" stroke="#5D2906" strokeWidth="1.1" />
-        <Ellipse cx="40" cy={fast ? 20 : 23} rx="12.5" ry="11.5" fill="url(#cRun)" stroke="#5D2906" strokeWidth="1.2" />
-        <Circle cx="35.5" cy={fast ? 18 : 21} r="2.4" fill="#6E3B08" /><Circle cx="35.5" cy={fast ? 18 : 21} r="1.4" fill="#14110F" /><Circle cx="34.8" cy={fast ? 17.3 : 20.3} r="0.7" fill="#FFF" />
-        <Circle cx="44.5" cy={fast ? 18 : 21} r="2.4" fill="#6E3B08" /><Circle cx="44.5" cy={fast ? 18 : 21} r="1.4" fill="#14110F" /><Circle cx="43.8" cy={fast ? 17.3 : 20.3} r="0.7" fill="#FFF" />
-        <Polygon points={`38,${fast ? 21 : 24} 42,${fast ? 21 : 24} 40,${fast ? 23.5 : 26.5}`} fill="#E57373" />
-      </Svg>
+    <View style={{ width: size + 8, height: size + 8, alignItems: "center", justifyContent: "center" }}>
+      <Image source={running ? CAT_RUN_IMG : CAT_SIT_IMG} style={{ width: size + 6, height: size + 6, resizeMode: "contain", transform: [{ translateY: dy }, { rotate: rot }] }} />
     </View>
   );
 }
 
-export function MouseDestinationView({ size = 48 }) {
+export function MouseDestinationView({ size = 52 }) {
   const [tick, setTick] = useState(0);
-  useEffect(() => { const t = setInterval(() => setTick((v) => (v + 1) % 2), 350); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => setTick((v) => (v + 1) % 2), 360); return () => clearInterval(t); }, []);
   return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-      <Svg width={size} height={size} viewBox="0 0 64 64">
-        <Defs><LinearGradient id="mFur" x1="0" y1="0" x2="1" y2="1"><Stop offset="0%" stopColor="#CFD8DC" /><Stop offset="100%" stopColor="#546E7A" /></LinearGradient></Defs>
-        <Ellipse cx="32" cy="51" rx="14" ry="4" fill="rgba(0,0,0,0.25)" />
-        <Path d={tick === 0 ? "M32 48 Q48 54 44 60" : "M32 48 Q16 54 20 60"} stroke="#E57373" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <Ellipse cx="32" cy="36" rx="12" ry="14.5" fill="url(#mFur)" stroke="#263238" strokeWidth="1.3" />
-        <Circle cx="22" cy="21" r={tick === 0 ? 7 : 6.4} fill="#90A4AE" stroke="#263238" strokeWidth="1.3" /><Circle cx="22" cy="21" r="4" fill="#F48FB1" />
-        <Circle cx="42" cy="21" r={tick === 1 ? 7 : 6.4} fill="#90A4AE" stroke="#263238" strokeWidth="1.3" /><Circle cx="42" cy="21" r="4" fill="#F48FB1" />
-        <Circle cx="27.5" cy="28.5" r="2.1" fill="#14110F" /><Circle cx="26.8" cy="27.8" r="0.8" fill="#FFF" />
-        <Circle cx="36.5" cy="28.5" r="2.1" fill="#14110F" /><Circle cx="35.8" cy="27.8" r="0.8" fill="#FFF" />
-        <Path d="M17 23 L26 24 M47 23 L38 24" stroke="#ECEFF1" strokeWidth="1" strokeLinecap="round" />
-        <Circle cx="32" cy="20.5" r="2.8" fill="#D32F2F" /><Circle cx="31.1" cy="19.7" r="0.9" fill="#FFF" />
-      </Svg>
+    <View style={{ width: size + 6, height: size + 6, alignItems: "center", justifyContent: "center" }}>
+      <Image source={MOUSE_IMG} style={{ width: size + 4, height: size + 4, resizeMode: "contain", transform: [{ scale: tick === 0 ? 1.04 : 0.97 }, { rotate: tick === 0 ? "-3deg" : "3deg" }] }} />
     </View>
   );
 }
