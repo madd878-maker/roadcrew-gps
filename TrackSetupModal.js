@@ -4,11 +4,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 
 const TEXTS = {
-  ca: { title: 'Setup i Pneumàtics · Pre-Tanda', tireSec: 'PNEUMÀTICS I PRESSIONS', tireModel: 'Model / Compost (ex. Supercorsa SC2)', tireSizes: 'Mides (ex. 120/70 · 200/55)', frontPress: 'Pressió Davant (bar)', rearPress: 'Pressió Darrere (bar)', geomSec: 'GEOMETRIA I SUSPENSIONS', camber: 'Caigudes / Camber (ex. -2.5° / -1.8°)', toe: 'Convergència / Toe (ex. +0.10° / +0.20°)', caster: 'Avanç / Suspensió (ex. Fork +2 clicks)', notes: 'Observacions (ex. asfalt humit, canvi de pastilles...)', skip: 'Saltar ⏭️', saveGo: 'Desar i Correr 🏁' },
-  es: { title: 'Setup y Neumáticos · Pre-Tanda', tireSec: 'NEUMÁTICOS Y PRESIONES', tireModel: 'Modelo / Compuesto (ej. Supercorsa SC2)', tireSizes: 'Medidas (ej. 120/70 · 200/55)', frontPress: 'Presión Delantera (bar)', rearPress: 'Presión Trasera (bar)', geomSec: 'GEOMETRÍA Y SUSPENSIONES', camber: 'Caídas / Camber (ej. -2.5° / -1.8°)', toe: 'Convergencia / Toe (ej. +0.10° / +0.20°)', caster: 'Avance / Suspensión (ej. Horquilla +2 clicks)', notes: 'Observaciones (ej. asfalto húmedo, pastillas nuevas...)', skip: 'Saltar ⏭️', saveGo: 'Guardar y Correr 🏁' },
-  en: { title: 'Setup & Tires · Pre-Session', tireSec: 'TIRES & PRESSURES', tireModel: 'Model / Compound (e.g. Supercorsa SC2)', tireSizes: 'Sizes (e.g. 120/70 · 200/55)', frontPress: 'Front Pressure (bar)', rearPress: 'Rear Pressure (bar)', geomSec: 'GEOMETRY & SUSPENSION', camber: 'Camber (e.g. -2.5° / -1.8°)', toe: 'Toe (e.g. +0.10° / +0.20°)', caster: 'Caster / Suspension (e.g. Fork +2 clicks)', notes: 'Notes / Observations (e.g. damp track, new brake pads...)', skip: 'Skip ⏭️', saveGo: 'Save & Race 🏁' },
-  fr: { title: 'Réglages & Pneus · Pré-Session', tireSec: 'PNEUS ET PRESSIONS', tireModel: 'Modèle / Gomme (ex. Supercorsa SC2)', tireSizes: 'Dimensions (ex. 120/70 · 200/55)', frontPress: 'Pression Avant (bar)', rearPress: 'Pression Arrière (bar)', geomSec: 'GÉOMÉTRIE & SUSPENSIONS', camber: 'Carrossage / Camber (ex. -2.5°)', toe: 'Parallélisme / Toe (ex. +0.10°)', caster: 'Chasse / Suspension (ex. Fourche +2)', notes: 'Observations (ex. piste humide, plaquettes neuves...)', skip: 'Passer ⏭️', saveGo: 'Enregistrer & Rouler 🏁' },
-  de: { title: 'Setup & Reifen · Vor dem Turn', tireSec: 'REIFEN & LUFTDRUCK', tireModel: 'Modell / Mischung (z.B. Supercorsa SC2)', tireSizes: 'Größen (z.B. 120/70 · 200/55)', frontPress: 'Druck Vorne (bar)', rearPress: 'Druck Hinten (bar)', geomSec: 'GEOMETRIE & FAHRWERK', camber: 'Sturz / Camber (z.B. -2.5°)', toe: 'Spur / Toe (z.B. +0.10°)', caster: 'Nachlauf / Fahrwerk (z.B. Gabel +2)', notes: 'Notizen / Beobachtungen (z.B. feuchte Strecke...)', skip: 'Überspringen ⏭️', saveGo: 'Speichern & Fahren 🏁' },
+  ca: { title: 'Setup i Pneumàtics · Pre-Tanda', tireSec: 'PNEUMÀTICS I PRESSIONS', lblModel: 'Model / Compost', tireModel: 'ex. Supercorsa SC2', lblSizes: 'Mides', tireSizes: 'ex. 120/70 · 200/55', lblFront: 'Pressió Davant (bar)', frontPress: 'ex. 2.1', lblRear: 'Pressió Darrere (bar)', rearPress: 'ex. 1.7', geomSec: 'GEOMETRIA I SUSPENSIONS', lblCamber: 'Caigudes / Camber', camber: 'ex. -2.5° / -1.8°', lblToe: 'Convergència / Toe', toe: 'ex. +0.10° / +0.20°', lblCaster: 'Avanç / Suspensió', caster: 'ex. Fork +2 clicks', lblNotes: 'Observacions', notes: 'ex. asfalt humit, canvi de pastilles...', skip: 'Saltar ⏭️', saveGo: 'Desar i Correr 🏁' },
+  es: { title: 'Setup y Neumáticos · Pre-Tanda', tireSec: 'NEUMÁTICOS Y PRESIONES', lblModel: 'Modelo / Compuesto', tireModel: 'ej. Supercorsa SC2', lblSizes: 'Medidas', tireSizes: 'ej. 120/70 · 200/55', lblFront: 'Presión Delantera (bar)', frontPress: 'ej. 2.1', lblRear: 'Presión Trasera (bar)', rearPress: 'ej. 1.7', geomSec: 'GEOMETRÍA Y SUSPENSIONES', lblCamber: 'Caídas / Camber', camber: 'ej. -2.5° / -1.8°', lblToe: 'Convergencia / Toe', toe: 'ej. +0.10° / +0.20°', lblCaster: 'Avance / Suspensión', caster: 'ej. Horquilla +2 clicks', lblNotes: 'Observaciones', notes: 'ej. asfalto húmedo, pastillas nuevas...', skip: 'Saltar ⏭️', saveGo: 'Guardar y Correr 🏁' },
+  en: { title: 'Setup & Tires · Pre-Session', tireSec: 'TIRES & PRESSURES', lblModel: 'Model / Compound', tireModel: 'e.g. Supercorsa SC2', lblSizes: 'Sizes', tireSizes: 'e.g. 120/70 · 200/55', lblFront: 'Front Pressure (bar)', frontPress: 'e.g. 2.1', lblRear: 'Rear Pressure (bar)', rearPress: 'e.g. 1.7', geomSec: 'GEOMETRY & SUSPENSION', lblCamber: 'Camber', camber: 'e.g. -2.5° / -1.8°', lblToe: 'Toe', toe: 'e.g. +0.10° / +0.20°', lblCaster: 'Caster / Suspension', caster: 'e.g. Fork +2 clicks', lblNotes: 'Notes / Observations', notes: 'e.g. damp track, new brake pads...', skip: 'Skip ⏭️', saveGo: 'Save & Race 🏁' },
+  fr: { title: 'Réglages & Pneus · Pré-Session', tireSec: 'PNEUS ET PRESSIONS', lblModel: 'Modèle / Gomme', tireModel: 'ex. Supercorsa SC2', lblSizes: 'Dimensions', tireSizes: 'ex. 120/70 · 200/55', lblFront: 'Pression Avant (bar)', frontPress: 'ex. 2.1', lblRear: 'Pression Arrière (bar)', rearPress: 'ex. 1.7', geomSec: 'GÉOMÉTRIE & SUSPENSIONS', lblCamber: 'Carrossage / Camber', camber: 'ex. -2.5°', lblToe: 'Parallélisme / Toe', toe: 'ex. +0.10°', lblCaster: 'Chasse / Suspension', caster: 'ex. Fourche +2', lblNotes: 'Observations', notes: 'ex. piste humide, plaquettes neuves...', skip: 'Passer ⏭️', saveGo: 'Enregistrer & Rouler 🏁' },
+  de: { title: 'Setup & Reifen · Vor dem Turn', tireSec: 'REIFEN & LUFTDRUCK', lblModel: 'Modell / Mischung', tireModel: 'z.B. Supercorsa SC2', lblSizes: 'Größen', tireSizes: 'z.B. 120/70 · 200/55', lblFront: 'Druck Vorne (bar)', frontPress: 'z.B. 2.1', lblRear: 'Druck Hinten (bar)', rearPress: 'z.B. 1.7', geomSec: 'GEOMETRIE & FAHRWERK', lblCamber: 'Sturz / Camber', camber: 'z.B. -2.5°', lblToe: 'Spur / Toe', toe: 'z.B. +0.10°', lblCaster: 'Nachlauf / Fahrwerk', caster: 'z.B. Gabel +2', lblNotes: 'Notizen / Beobachtungen', notes: 'z.B. feuchte Strecke...', skip: 'Überspringen ⏭️', saveGo: 'Speichern & Fahren 🏁' },
 };
 
 export default function TrackSetupModal({ visible, vehicle, circuitName, weatherTempC, languageCode = 'ca', onSkip, onConfirm }) {
@@ -42,17 +42,23 @@ export default function TrackSetupModal({ visible, vehicle, circuitName, weather
           </Text>
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Text style={{ color: '#00E676', fontSize: 11, fontWeight: '900', marginBottom: 6 }}>{L.tireSec}</Text>
+            <Text style={lbl}>{L.lblModel}</Text>
             <TextInput style={inp} placeholder={L.tireModel} placeholderTextColor="#6E7A8A" value={setup.tireModel} onChangeText={(v) => setSetup({ ...setup, tireModel: v })} />
+            <Text style={lbl}>{L.lblSizes}</Text>
             <TextInput style={inp} placeholder={L.tireSizes} placeholderTextColor="#6E7A8A" value={setup.tireSizes} onChangeText={(v) => setSetup({ ...setup, tireSizes: v })} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TextInput style={[inp, { flex: 1 }]} placeholder={L.frontPress} placeholderTextColor="#6E7A8A" keyboardType="decimal-pad" value={setup.frontPress} onChangeText={(v) => setSetup({ ...setup, frontPress: v })} />
-              <TextInput style={[inp, { flex: 1 }]} placeholder={L.rearPress} placeholderTextColor="#6E7A8A" keyboardType="decimal-pad" value={setup.rearPress} onChangeText={(v) => setSetup({ ...setup, rearPress: v })} />
+              <View style={{ flex: 1 }}><Text style={lbl}>{L.lblFront}</Text><TextInput style={inp} placeholder={L.frontPress} placeholderTextColor="#6E7A8A" keyboardType="decimal-pad" value={setup.frontPress} onChangeText={(v) => setSetup({ ...setup, frontPress: v })} /></View>
+              <View style={{ flex: 1 }}><Text style={lbl}>{L.lblRear}</Text><TextInput style={inp} placeholder={L.rearPress} placeholderTextColor="#6E7A8A" keyboardType="decimal-pad" value={setup.rearPress} onChangeText={(v) => setSetup({ ...setup, rearPress: v })} /></View>
             </View>
-            <Text style={{ color: '#00E676', fontSize: 11, fontWeight: '900', marginTop: 8, marginBottom: 6 }}>{L.geomSec}</Text>
+            <Text style={{ color: '#00E676', fontSize: 11, fontWeight: '900', marginTop: 6, marginBottom: 6 }}>{L.geomSec}</Text>
+            <Text style={lbl}>{L.lblCamber}</Text>
             <TextInput style={inp} placeholder={L.camber} placeholderTextColor="#6E7A8A" value={setup.camber} onChangeText={(v) => setSetup({ ...setup, camber: v })} />
+            <Text style={lbl}>{L.lblToe}</Text>
             <TextInput style={inp} placeholder={L.toe} placeholderTextColor="#6E7A8A" value={setup.toe} onChangeText={(v) => setSetup({ ...setup, toe: v })} />
+            <Text style={lbl}>{L.lblCaster}</Text>
             <TextInput style={inp} placeholder={L.caster} placeholderTextColor="#6E7A8A" value={setup.caster} onChangeText={(v) => setSetup({ ...setup, caster: v })} />
-            <TextInput style={[inp, { minHeight: 62, textAlignVertical: 'top' }]} multiline placeholder={L.notes} placeholderTextColor="#6E7A8A" value={setup.notes} onChangeText={(v) => setSetup({ ...setup, notes: v })} />
+            <Text style={lbl}>{L.lblNotes}</Text>
+            <TextInput style={[inp, { minHeight: 58, textAlignVertical: 'top' }]} multiline placeholder={L.notes} placeholderTextColor="#6E7A8A" value={setup.notes} onChangeText={(v) => setSetup({ ...setup, notes: v })} />
           </ScrollView>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
             <TouchableOpacity onPress={onSkip} style={{ flex: 1, backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#3A4454', borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}>
@@ -68,4 +74,5 @@ export default function TrackSetupModal({ visible, vehicle, circuitName, weather
   );
 }
 
-const inp = { backgroundColor: '#0B0D10', color: '#FFFFFF', borderWidth: 1, borderColor: '#252C3A', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13, marginBottom: 8 };
+const lbl = { color: '#A9B4C2', fontSize: 10, fontWeight: '700', marginBottom: 3, marginLeft: 2 };
+const inp = { backgroundColor: '#0B0D10', color: '#FFFFFF', borderWidth: 1, borderColor: '#252C3A', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13, marginBottom: 8 };
