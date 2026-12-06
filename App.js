@@ -7033,7 +7033,7 @@ useEffect(() => {
                   <View style={styles.menuGrid}>
                     <TouchableOpacity
                       accessibilityRole="button"
-                      style={[styles.menuGridCardFeatured, { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: isLandscape ? 74 : 122, paddingVertical: isLandscape ? 10 : 16, paddingHorizontal: 14, marginBottom: 8 }]}
+                      style={[styles.menuGridCardFeatured, { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: isLandscape ? 54 : 72, paddingVertical: isLandscape ? 8 : 12, paddingHorizontal: 14, marginBottom: 8 }]}
                       onPress={() => { setSocialInitialTab("mur"); setSubSeccio("mural"); }}
                     >
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>

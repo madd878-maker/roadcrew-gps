@@ -2007,41 +2007,50 @@ export default function ModulSocialRoadCrew({
           </View>
         </View>
       )}<Modal animationType='slide' visible={postToForward !== null || pendingLapChatShare !== null} onRequestClose={() => { setPostToForward(null); setPendingLapChatShare(null); }}><View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => { setPostToForward(null); setPendingLapChatShare(null); }}><Ionicons name='close' size={28} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.chooseChat}</Text><View style={{ width: 28 }} /></View><FlatList data={chats} keyExtractor={(c) => c.id} ListEmptyComponent={<Text style={styles.emptyText}>{t.noChats}</Text>} renderItem={({ item: chat }) => (<TouchableOpacity style={styles.chatRow} onPress={async () => { if (postToForward) { await sendOnlineChatMessage(chat.id, '', nomConductor, { forwardedPost: { authorName: postToForward.authorName, text: postToForward.text } }); setPostToForward(null); } else if (pendingLapChatShare) { await sendOnlineChatMessage(chat.id, '', nomConductor, { circuitLap: pendingLapChatShare }); setPendingLapChatShare(null); } setActiveChat(chat); setPestanyaActiva('xats'); }}><Text style={styles.cardAuthor}>{chat.name}</Text></TouchableOpacity>)} /></View></Modal><Modal animationType='slide' visible={groupModalVisible} onRequestClose={() => setGroupModalVisible(false)}><View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => setGroupModalVisible(false)}><Ionicons name='close' size={28} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.newGroup}</Text><View style={{ width: 28 }} /></View><TextInput style={styles.searchInput} placeholder={t.groupPlaceholder} placeholderTextColor='#666' value={newGroupName} onChangeText={setNewGroupName} /><FlatList data={allUsers} keyExtractor={(u) => u.uid} ListEmptyComponent={<Text style={styles.emptyText}>{idioma === "es" ? "Aún no hay otros pilotos registrados. Puedes crear el grupo ahora y añadir miembros más tarde." : "Encara no hi ha altres pilots registrats. Pots crear el grup ara i afegir membres més tard."}</Text>} renderItem={({ item: u }) => { const selected = selectedMemberIds.includes(u.uid); return (<TouchableOpacity style={styles.chatRow} onPress={() => setSelectedMemberIds((prev) => (prev.includes(u.uid) ? prev.filter((id) => id !== u.uid) : [...prev, u.uid]))}><Ionicons name={selected ? 'checkmark-circle' : 'add-circle-outline'} size={24} color='#00E676' /><Text style={[styles.cardAuthor, { flex: 1 }]}>{u.name}</Text></TouchableOpacity>); }} /><TouchableOpacity style={styles.primaryBtn} onPress={handleCrearGrupXat}><Text style={styles.primaryBtnText}>{t.createGroup}</Text></TouchableOpacity></View></Modal><Modal animationType="slide" visible={rideModalVisible} onRequestClose={() => setRideModalVisible(false)}>
-        <ScrollView style={[styles.modalScreen, { paddingHorizontal: 14, paddingTop: 14 }]} contentContainerStyle={{ paddingBottom: 90 }} keyboardShouldPersistTaps="handled">
-          <View style={styles.modalHeader}>
+        <ScrollView style={[styles.modalScreen, { paddingHorizontal: 14, paddingTop: Platform.OS === "android" ? 42 : 52 }]} contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled">
+          <View style={[styles.modalHeader, { marginBottom: 12 }]}>
             <TouchableOpacity onPress={() => setRideModalVisible(false)}><Ionicons name="close" size={28} color="#FFF" /></TouchableOpacity>
             <Text style={styles.modalTitle}>{t.organizeRide}</Text>
             <View style={{ width: 28 }} />
           </View>
+          <Text style={{ color: "#8A94A6", fontSize: 11, fontWeight: "700", textTransform: "uppercase", marginBottom: 4 }}>{t.zone}</Text>
           <TextInput style={styles.searchInput} placeholder={t.zonePlaceholder} placeholderTextColor="#666" value={zona} onChangeText={setZona} />
+          <Text style={{ color: "#8A94A6", fontSize: 11, fontWeight: "700", textTransform: "uppercase", marginBottom: 4 }}>{t.meetingPoint}</Text>
           <TextInput style={styles.searchInput} placeholder={t.meetingPlaceholder} placeholderTextColor="#666" value={llocSortida} onChangeText={setLlocSortida} />
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <TextInput
-              style={[styles.searchInput, { flex: 1 }]}
-              keyboardType="number-pad"
-              maxLength={10}
-              placeholder="DD/MM/AAAA"
-              placeholderTextColor="#666"
-              value={dataSortida}
-              onChangeText={(txt) => {
-                const d = txt.replace(/\D/g, "").slice(0, 8);
-                setDataSortida(d.length > 4 ? `${d.slice(0,2)}/${d.slice(2,4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0,2)}/${d.slice(2)}` : d);
-              }}
-            />
-            <TextInput
-              style={[styles.searchInput, { flex: 1 }]}
-              keyboardType="number-pad"
-              maxLength={5}
-              placeholder="HH:MM (ex. 09:30)"
-              placeholderTextColor="#666"
-              value={hora}
-              onChangeText={(txt) => {
-                const d = txt.replace(/\D/g, "").slice(0, 4);
-                setHora(d.length > 2 ? `${d.slice(0,2)}:${d.slice(2)}` : d);
-              }}
-            />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: "#8A94A6", fontSize: 11, fontWeight: "700", textTransform: "uppercase", marginBottom: 4 }}>{{ca:"Data",es:"Fecha",en:"Date",fr:"Date",de:"Datum"}[idioma] || "Date"}</Text>
+              <TextInput
+                style={styles.searchInput}
+                keyboardType="number-pad"
+                maxLength={10}
+                placeholder="DD/MM/AAAA"
+                placeholderTextColor="#666"
+                value={dataSortida}
+                onChangeText={(txt) => {
+                  const d = txt.replace(/\D/g, "").slice(0, 8);
+                  setDataSortida(d.length > 4 ? `${d.slice(0,2)}/${d.slice(2,4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0,2)}/${d.slice(2)}` : d);
+                }}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: "#8A94A6", fontSize: 11, fontWeight: "700", textTransform: "uppercase", marginBottom: 4 }}>{{ca:"Hora",es:"Hora",en:"Time",fr:"Heure",de:"Uhrzeit"}[idioma] || "Time"}</Text>
+              <TextInput
+                style={styles.searchInput}
+                keyboardType="number-pad"
+                maxLength={5}
+                placeholder="HH:MM (09:30)"
+                placeholderTextColor="#666"
+                value={hora}
+                onChangeText={(txt) => {
+                  const d = txt.replace(/\D/g, "").slice(0, 4);
+                  setHora(d.length > 2 ? `${d.slice(0,2)}:${d.slice(2)}` : d);
+                }}
+              />
+            </View>
           </View>
-          <TextInput style={[styles.searchInput, { minHeight: 65, textAlignVertical: "top" }]} multiline placeholder={idioma === "es" ? "Descripción, ritmo..." : "Descripció, ritme..."} placeholderTextColor="#666" value={descripcioSortida} onChangeText={setDescripcioSortida} />
+          <Text style={{ color: "#8A94A6", fontSize: 11, fontWeight: "700", textTransform: "uppercase", marginBottom: 4 }}>{{ca:"Descripció i ritme",es:"Descripción y ritmo",en:"Description & pace",fr:"Description et rythme",de:"Beschreibung & Tempo"}[idioma] || "Description"}</Text>
+          <TextInput style={[styles.searchInput, { minHeight: 65, textAlignVertical: "top" }]} multiline placeholder={{ca:"Descripció, ritme...",es:"Descripción, ritmo...",en:"Description, pace...",fr:"Description, rythme...",de:"Beschreibung, Tempo..."}[idioma] || "Description..."} placeholderTextColor="#666" value={descripcioSortida} onChangeText={setDescripcioSortida} />
           <View style={[styles.actionsRow, { borderTopWidth: 0 }]}>
             {["moto", "cotxe"].map((v) => (
               <TouchableOpacity key={v} style={[styles.secondaryBtn, tipusVehicle === v && { borderColor: "#00E676" }]} onPress={() => setTipusVehicle(v)}>
