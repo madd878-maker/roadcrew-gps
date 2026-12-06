@@ -32,12 +32,13 @@ export function CatPointerView({ speedKmh = 0, catching = false, size = 68 }) {
   );
 }
 
-export function MouseDestinationView({ size = 36 }) {
+export function MouseDestinationView({ size = 28 }) {
   const [tick, setTick] = useState(0);
+  const sz = Math.min(size, 28);
   useEffect(() => { const t = setInterval(() => setTick((v) => (v + 1) % 2), 360); return () => clearInterval(t); }, []);
   return (
-    <View style={{ width: size + 4, height: size + 4, alignItems: "center", justifyContent: "center" }}>
-      <Image source={MOUSE_IMG} style={{ width: size, height: size, resizeMode: "contain", transform: [{ scale: tick === 0 ? 1.04 : 0.97 }, { rotate: tick === 0 ? "-3deg" : "3deg" }] }} />
+    <View style={{ width: sz + 4, height: sz + 4, alignItems: "center", justifyContent: "center" }}>
+      <Image source={MOUSE_IMG} style={{ width: sz, height: sz, resizeMode: "contain", transform: [{ scale: tick === 0 ? 1.04 : 0.97 }, { rotate: tick === 0 ? "-3deg" : "3deg" }] }} />
     </View>
   );
 }
