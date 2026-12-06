@@ -228,3 +228,35 @@ export function ComicMissileView({ speedKmh = 0, exploding = false, dark = false
     </View>
   );
 }
+import { Text } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+
+export function HudManeuverPointerView({ styleType = "neon", iconName = "arrow-up-bold", distanceM = null, hasRoute = false, heading = 0, size = 76 }) {
+  const [pulse, setPulse] = useState(false);
+  const d = typeof distanceM === "number" && Number.isFinite(distanceM) ? Math.max(0, Math.round(distanceM)) : null;
+  const urgent = hasRoute && d !== null && d <= 55;
+  const warn = hasRoute && d !== null && d > 55 && d <= 160;
+
+  useEffect(() => {
+    if (!urgent) { setPulse(false); return; }
+    const t = setInterval(() => setPulse((p) => !p), 240);
+    return () => clearInterval(t);
+  }, [urgent]);
+
+  const distLabel = !hasRoute || d === null ? `${Math.round(heading || 0)}°` : d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${d} m`;
+  const isRoad = styleType === "road";
+  const accent = urgent ? "#FF3B30" : warn ? "#FFAB00" : isRoad ? "#2979FF" : "#00E676";
+  const bg = isRoad ? "#F8FAFC" : "#0B0D10";
+  const arrowColor = urgent ? "#FF3B30" : warn ? "#FF6D00" : isRoad ? "#0D47A1" : "#00E676";
+
+  return (
+    <View style={{ width: size + 22, height: size + 26, alignItems: "center", justifyContent: "center", transform: [{ scale: urgent && pulse ? 1.08 : 1 }] }}>
+      <View style={{ backgroundColor: urgent ? "#FF3B30" : "#151921", borderWidth: 1.5, borderColor: accent, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1, marginBottom: 3 }}>
+        <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 11 }}>{distLabel}</Text>
+      </View>
+      <View style={{ width: size * 0.64, height: size * 0.64, borderRadius: isRoad ? size * 0.32 : 14, backgroundColor: bg, borderWidth: 2.5, borderColor: accent, alignItems: "center", justifyContent: "center" }}>
+        <MaterialCommunityIcons name={hasRoute ? iconName : "navigation"} size={Math.round(size * 0.38)} color={arrowColor} />
+      </View>
+    </View>
+  );
+}
