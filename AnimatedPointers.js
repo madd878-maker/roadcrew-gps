@@ -89,7 +89,7 @@ export function DogPointerView({ speedKmh = 0, arriving = false, size = 68 }) {
 }
 
 export function ParkDestinationView({ size = 48 }) {
-  const sz = Math.min(size, 44);
+  const sz = size + 28;
   return (
     <View style={{ width: sz + 4, height: sz + 4, alignItems: "center", justifyContent: "center" }}>
       <Image source={PARK_IMG} style={{ width: sz, height: sz, resizeMode: "contain" }} />
