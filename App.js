@@ -2759,11 +2759,12 @@ function RoadCrewApp() {
           durationSeconds: routeInfo?.durationSeconds,
         };
         const shouldAskSave = !currentRouteSavedRef.current && finishedSnapshot.coords.length >= 2;
-        if (pointerIcon.startsWith('missile')) {
+        const isMissile = pointerIcon.startsWith('missile');
+        if (isMissile) {
           setMissileExploding(true);
-          Vibration.vibrate([0, 120, 60, 280]);
+          Vibration.vibrate([0, 140, 60, 320]);
           try { missileBoomPlayer.seekTo(0); missileBoomPlayer.play(); } catch (_) {}
-          setTimeout(() => setMissileExploding(false), 1800);
+          setTimeout(() => setMissileExploding(false), 2100);
         } else {
           enqueueSpeech(navTexts.arrived, { interrupt: true });
         }
@@ -2771,16 +2772,24 @@ function RoadCrewApp() {
         setDestination(null); setNearbyHazardBanner(null); setDismissedHazardIds([]);
         setRouteCoordinates([]);
         if (shouldAskSave) {
-          const isEs = languageCode === 'es';
-          setConfirmDialog({
-            title: isEs ? 'Ruta finalizada 🏁' : 'Ruta finalitzada 🏁',
-            message: isEs
-              ? '¿Quieres guardar esta ruta en Mis rutas?'
-              : 'Vols desar aquesta ruta a Mis rutas?',
-            cancelText: isEs ? 'No' : 'No',
-            confirmText: isEs ? 'Sí, guardar' : 'Sí, desar',
-            onConfirm: () => handleSaveCurrentRouteToHistory(finishedSnapshot),
-          });
+          const showSavePrompt = () => {
+            const trSave = {
+              ca: { title: 'Ruta finalitzada 🏁', msg: 'Vols desar aquesta ruta a Les meves rutes?', ok: 'Sí, desar' },
+              es: { title: 'Ruta finalizada 🏁', msg: '¿Quieres guardar esta ruta en Mis rutas?', ok: 'Sí, guardar' },
+              en: { title: 'Route finished 🏁', msg: 'Do you want to save this route to My Routes?', ok: 'Yes, save' },
+              fr: { title: 'Itinéraire terminé 🏁', msg: 'Veux-tu enregistrer cet itinéraire ?', ok: 'Oui, enregistrer' },
+              de: { title: 'Route beendet 🏁', msg: 'Möchtest du diese Route speichern?', ok: 'Ja, speichern' },
+            }[languageCode] || { title: 'Route finished 🏁', msg: 'Save this route?', ok: 'Save' };
+            setConfirmDialog({
+              title: trSave.title,
+              message: trSave.msg,
+              cancelText: 'No',
+              confirmText: trSave.ok,
+              onConfirm: () => handleSaveCurrentRouteToHistory(finishedSnapshot),
+            });
+          };
+          if (isMissile) setTimeout(showSavePrompt, 2200);
+          else showSavePrompt();
         }
         return;
       }
@@ -5069,30 +5078,33 @@ useEffect(() => {
             key={`user-ptr-${pointerIcon}-${missileExploding ? 'boom' : 'normal'}`}
             coordinate={userLocation}
             title={t.vehicle}
-            anchor={{ x: 0.5, y: 0.5 }}
+            anchor={{ x: 0.5, y: 0.42 }}
             flat={true}
             rotation={userHeading}
+            tracksViewChanges={pointerIcon.startsWith('missile') || missileExploding}
           >
             {missileExploding ? (
-              <View style={{ width: 92, height: 92, borderRadius: 46, backgroundColor: 'rgba(255, 61, 0, 0.45)', borderWidth: 3, borderColor: '#FFD600', alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: 'rgba(255, 145, 0, 0.85)', alignItems: 'center', justifyContent: 'center' }}>
-                  <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFFDE7' }} />
+              <View style={{ width: 112, height: 112, borderRadius: 56, backgroundColor: 'rgba(255, 61, 0, 0.48)', borderWidth: 3, borderColor: '#FFD600', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 74, height: 74, borderRadius: 37, backgroundColor: 'rgba(255, 145, 0, 0.88)', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFFDE7' }} />
                 </View>
               </View>
             ) : (
-            <View style={{ alignItems: 'center' }}>
+            <View style={{ alignItems: 'center', minHeight: pointerIcon.startsWith('missile') ? 120 : 68, justifyContent: 'flex-start' }}>
               <Image
                 source={(POINTER_OPTIONS.find((p) => p.id === pointerIcon) || POINTER_OPTIONS[0]).img}
                 style={{ width: (pointerIcon.startsWith('moto_') || pointerIcon.startsWith('missile')) ? 68 : 54, height: (pointerIcon.startsWith('moto_') || pointerIcon.startsWith('missile')) ? 68 : 54, resizeMode: 'contain' }}
               />
-              {pointerIcon.startsWith('missile') && (speedKmh || 0) > 3 && (() => {
-                const ratio = Math.min(1, Math.max(0.15, (speedKmh || 0) / 120));
-                const flameH = Math.round(10 + ratio * 38);
-                const flameW = Math.round(8 + ratio * 10);
+              {pointerIcon.startsWith('missile') && (speedKmh || 0) > 2 && (() => {
+                const ratio = Math.min(1, Math.max(0.08, (speedKmh || 0) / 130));
+                const flameH = Math.round(10 + ratio * 44);
+                const flameW = Math.round(7 + ratio * 13);
                 return (
-                  <View style={{ alignItems: 'center', marginTop: -7 }}>
-                    <View style={{ width: flameW, height: flameH, borderBottomLeftRadius: flameW, borderBottomRightRadius: flameW, backgroundColor: 'rgba(255, 61, 0, 0.85)', alignItems: 'center' }}>
-                      <View style={{ width: Math.max(4, flameW * 0.5), height: Math.max(6, flameH * 0.65), borderBottomLeftRadius: flameW, borderBottomRightRadius: flameW, backgroundColor: '#FFD600' }} />
+                  <View style={{ alignItems: 'center', marginTop: -8 }}>
+                    <View style={{ width: flameW, height: flameH, borderBottomLeftRadius: flameW, borderBottomRightRadius: flameW, backgroundColor: 'rgba(255, 45, 0, 0.9)', alignItems: 'center' }}>
+                      <View style={{ width: Math.max(4, Math.round(flameW * 0.62)), height: Math.max(6, Math.round(flameH * 0.72)), borderBottomLeftRadius: flameW, borderBottomRightRadius: flameW, backgroundColor: '#FFAB00', alignItems: 'center' }}>
+                        <View style={{ width: Math.max(2, Math.round(flameW * 0.3)), height: Math.max(4, Math.round(flameH * 0.45)), borderBottomLeftRadius: flameW, borderBottomRightRadius: flameW, backgroundColor: '#FFFDE7' }} />
+                      </View>
                     </View>
                   </View>
                 );
