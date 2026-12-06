@@ -43,7 +43,9 @@ import FoodStopModal from './FoodStopModal';
 import MotorAgendaModal from './MotorAgendaModal';
 import TrackSetupModal from './TrackSetupModal';
 import { ObdConfigModal } from './ObdLivePanel';
-import { pickAndParseGpxFile, buildGpxString } from './gpxTools';
+import { pickAndParseGpxFile } from './gpxTools';
+import RouteSummaryModal from './RouteSummaryModal';
+import ErrorBoundary from './ErrorBoundary';
 import TelemetrySensorsPanel from './TelemetrySensorsPanel';
 import CircuitLapTimerScreen from './CircuitLapTimerScreen';
 import { loadLocalBikerSpots, subscribeGlobalBikerSpots, searchNearbyRestaurantsOSM, saveOrRateBikerSpot } from './restaurantService';
@@ -448,7 +450,7 @@ export default function App() {
   useKeepAwake();
   return (
     <SplashScreen>
-      <RoadCrewApp />
+      <ErrorBoundary><RoadCrewApp /></ErrorBoundary>
     </SplashScreen>
   );
 }
@@ -893,6 +895,7 @@ function RoadCrewApp() {
   const [circuitDetailVisible, setCircuitDetailVisible] = useState(false);
   const [circuitScreenVisible, setCircuitScreenVisible] = useState(false);
   const [pendingSetupCircuit, setPendingSetupCircuit] = useState(null);
+  const [postRouteSummary, setPostRouteSummary] = useState(null);
   const activeSessionSetupRef = useRef(null);
   const [gpsHz, setGpsHz] = useState(1);
   const lastGpsTickRef = useRef(0);
@@ -3840,6 +3843,7 @@ function RoadCrewApp() {
         setSavedRoutes(next);
         setRouteHistoryStatus('ready');
         setRecordedRoute(route);
+        setPostRouteSummary(route);
         recordingRef.current = null;
         setRecordingStatus('complete');
         
@@ -7728,6 +7732,7 @@ useEffect(() => {
       </Modal>
       <TrackSetupModal visible={Boolean(pendingSetupCircuit)} vehicle={vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0]} circuitName={pendingSetupCircuit?.rawName || pendingSetupCircuit?.nom || pendingSetupCircuit?.name} weatherTempC={mapWeather?.temperatureC ?? null} languageCode={languageCode} onSkip={() => pendingSetupCircuit && launchCircuitLapTimer(pendingSetupCircuit, null)} onConfirm={(data) => pendingSetupCircuit && launchCircuitLapTimer(pendingSetupCircuit, data)} />
       <ObdConfigModal visible={obdConfigVisible} onClose={() => setObdConfigVisible(false)} languageCode={languageCode} selectedMetrics={obdSelectedMetrics} onChangeMetrics={setObdSelectedMetrics} />
+      <RouteSummaryModal route={postRouteSummary} languageCode={languageCode} onClose={() => setPostRouteSummary(null)} />
       <MotorAgendaModal
         visible={motorAgendaVisible}
         onClose={() => setMotorAgendaVisible(false)}
