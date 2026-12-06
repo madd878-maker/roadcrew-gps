@@ -4,6 +4,8 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Polygon, Stop } from "react-native-svg";
 
 const CAT_SIT_IMG = require("./assets/pointers/cat_sit.png");
+const CAT_WALK_IMG = require("./assets/pointers/cat_walk.png");
+const CAT_WASH_IMG = require("./assets/pointers/cat_wash.png");
 const CAT_RUN_IMG = require("./assets/pointers/cat_run.png");
 const MOUSE_IMG = require("./assets/pointers/mouse.png");
 const DOG_SIT_IMG = require("./assets/pointers/dog_sit.png");
@@ -14,25 +16,33 @@ const ROCKET_FLAME_IMG = require("./assets/pointers/rocket_flame.png");
 
 export function CatPointerView({ speedKmh = 0, catching = false, size = 68 }) {
   const [frame, setFrame] = useState(0);
+  const [idleSec, setIdleSec] = useState(0);
   const spd = Number(speedKmh) || 0;
-  const intervalMs = catching ? 130 : spd > 45 ? 140 : spd > 3 ? 210 : 360;
+  const intervalMs = catching ? 130 : spd > 50 ? 135 : spd > 3 ? 230 : 320;
   useEffect(() => { const t = setInterval(() => setFrame((f) => (f + 1) % 4), intervalMs); return () => clearInterval(t); }, [intervalMs]);
+  useEffect(() => {
+    if (spd > 3 || catching) { setIdleSec(0); return; }
+    const t = setInterval(() => setIdleSec((sec) => (sec + 1) % 34), 1000);
+    return () => clearInterval(t);
+  }, [spd > 3, catching]);
 
   if (catching) {
-    const p = frame % 2 === 0 ? 1.06 : 0.94;
+    const p = frame % 2 === 0 ? 1.07 : 0.94;
     return (
-      <View style={{ width: 98, height: 98, alignItems: "center", justifyContent: "center" }}>
-        <View style={{ position: "absolute", width: 84, height: 84, borderRadius: 42, backgroundColor: "rgba(255,179,0,0.3)", borderWidth: 2.5, borderColor: "#00E676", transform: [{ scale: p }] }} />
-        <Image source={CAT_RUN_IMG} style={{ width: 78, height: 78, resizeMode: "contain", transform: [{ scale: p }] }} />
+      <View style={{ width: 102, height: 102, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ position: "absolute", width: 88, height: 88, borderRadius: 44, backgroundColor: "rgba(255,179,0,0.32)", borderWidth: 2.5, borderColor: "#00E676", transform: [{ scale: p }] }} />
+        <Image source={MOUSE_IMG} style={{ position: "absolute", bottom: 10, width: 26, height: 26, resizeMode: "contain", opacity: 0.9 }} />
+        <Image source={CAT_RUN_IMG} style={{ width: 80, height: 80, resizeMode: "contain", transform: [{ translateY: frame % 2 === 0 ? -8 : 2 }, { scale: p }] }} />
       </View>
     );
   }
-  const running = spd > 3;
-  const dy = running ? (frame % 2 === 0 ? -3 : 2) : (frame === 1 ? -1.5 : 0);
-  const rot = running ? (frame % 2 === 0 ? "-5deg" : "5deg") : (frame === 1 ? "-2deg" : frame === 3 ? "2deg" : "0deg");
+  const washing = spd <= 3 && idleSec >= 30;
+  const img = spd > 50 ? CAT_RUN_IMG : spd > 3 ? CAT_WALK_IMG : washing && frame % 2 === 0 ? CAT_WASH_IMG : CAT_SIT_IMG;
+  const dy = spd > 50 ? (frame % 2 === 0 ? -4 : 2) : spd > 3 ? (frame % 2 === 0 ? -2 : 1) : washing ? (frame % 2 === 0 ? -2 : 0) : 0;
+  const rot = spd > 50 ? (frame % 2 === 0 ? "-6deg" : "6deg") : spd > 3 ? (frame % 2 === 0 ? "-3deg" : "3deg") : washing ? (frame % 2 === 0 ? "-4deg" : "2deg") : "0deg";
   return (
     <View style={{ width: size + 20, height: size + 20, alignItems: "center", justifyContent: "center" }}>
-      <Image source={running ? CAT_RUN_IMG : CAT_SIT_IMG} style={{ width: size + 18, height: size + 18, resizeMode: "contain", transform: [{ translateY: dy }, { rotate: rot }] }} />
+      <Image source={img} style={{ width: size + 18, height: size + 18, resizeMode: "contain", transform: [{ translateY: dy }, { rotate: rot }] }} />
     </View>
   );
 }
