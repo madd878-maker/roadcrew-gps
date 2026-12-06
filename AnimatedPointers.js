@@ -9,6 +9,8 @@ const MOUSE_IMG = require("./assets/pointers/mouse.png");
 const DOG_SIT_IMG = require("./assets/pointers/dog_sit.png");
 const DOG_RUN_IMG = require("./assets/pointers/dog_run.png");
 const PARK_IMG = require("./assets/pointers/park.png");
+const ROCKET_3D_IMG = require("./assets/pointers/rocket_3d.png");
+const ROCKET_FLAME_IMG = require("./assets/pointers/rocket_flame.png");
 
 export function CatPointerView({ speedKmh = 0, catching = false, size = 68 }) {
   const [frame, setFrame] = useState(0);
@@ -98,63 +100,42 @@ export function ParkDestinationView({ size = 48 }) {
 export function ComicMissileView({ speedKmh = 0, exploding = false, dark = false, size = 68 }) {
   const [tick, setTick] = useState(0);
   const spd = Number(speedKmh) || 0;
-  useEffect(() => {
-    const t = setInterval(() => setTick((v) => (v + 1) % 2), exploding ? 90 : 115);
-    return () => clearInterval(t);
-  }, [exploding]);
+  useEffect(() => { const t = setInterval(() => setTick((v) => (v + 1) % 2), exploding ? 90 : 110); return () => clearInterval(t); }, [exploding]);
 
   if (exploding) {
-    const sc = tick === 0 ? 1 : 0.91;
+    const sc = tick === 0 ? 1 : 0.9;
     return (
-      <View style={{ width: 120, height: 120, alignItems: "center", justifyContent: "center" }}>
-        <Svg width={118} height={118} viewBox="0 0 100 100">
-          <Circle cx="22" cy="26" r="12" fill="rgba(148,163,184,0.65)" />
-          <Circle cx="78" cy="28" r="11" fill="rgba(148,163,184,0.65)" />
-          <Circle cx="24" cy="76" r="13" fill="rgba(100,116,139,0.65)" />
-          <Circle cx="76" cy="74" r="12" fill="rgba(100,116,139,0.65)" />
+      <View style={{ width: 118, height: 118, alignItems: "center", justifyContent: "center" }}>
+        <Svg width={114} height={114} viewBox="0 0 100 100">
           <Polygon points="50,3 61,24 85,13 76,36 97,50 76,64 85,87 61,76 50,97 39,76 15,87 24,64 3,50 24,36 15,13 39,24" fill="#FF3D00" stroke="#151921" strokeWidth="2.5" transform={`scale(${sc}) translate(${(1 - sc) * 50} ${(1 - sc) * 50})`} />
           <Polygon points="50,15 58,31 76,23 69,40 85,50 69,60 76,77 58,69 50,85 42,69 24,77 31,60 15,50 31,40 24,23 42,31" fill="#FFAB00" />
-          <Circle cx="50" cy="50" r="17" fill="#FFFDE7" />
+          <Circle cx="50" cy="50" r="18" fill="#FFFDE7" />
         </Svg>
       </View>
     );
   }
-
-  const ratio = spd > 2 ? Math.min(1, Math.max(0.14, spd / 130)) : 0;
-  const flameLen = ratio > 0 ? Math.round(14 + ratio * 34 + (tick === 0 ? 4 : -2)) : 0;
-  const gid = dark ? "mDark" : "mLight";
-
+  const ratio = spd > 2 ? Math.min(1, Math.max(0.22, spd / 120)) : 0;
+  const flameH = ratio > 0 ? Math.round(22 + ratio * 34 + (tick === 0 ? 5 : -2)) : 0;
   return (
-    <View style={{ width: size, height: size + 44, alignItems: "center", justifyContent: "flex-start" }}>
-      <Svg width={size} height={size + 44} viewBox="0 0 80 124">
-        <Defs>
-          <LinearGradient id={`${gid}Body`} x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0%" stopColor={dark ? "#64748B" : "#FFFFFF"} />
-            <Stop offset="55%" stopColor={dark ? "#334155" : "#E2E8F0"} />
-            <Stop offset="100%" stopColor={dark ? "#0F172A" : "#94A3B8"} />
-          </LinearGradient>
-          <LinearGradient id={`${gid}Nose`} x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0%" stopColor={dark ? "#FF9100" : "#FF5252"} />
-            <Stop offset="50%" stopColor={dark ? "#FF3D00" : "#E53935"} />
-            <Stop offset="100%" stopColor={dark ? "#BF360C" : "#8E0000"} />
-          </LinearGradient>
-        </Defs>
-        {flameLen > 0 && (
-          <>
-            <Circle cx={tick === 0 ? 35 : 45} cy={68 + flameLen * 0.85} r={5 + ratio * 4} fill="rgba(203,213,225,0.55)" />
-            <Path d={`M32 64 Q40 ${70 + flameLen} 48 64 Q44 ${67 + flameLen * 0.65} 40 ${70 + flameLen} Q36 ${67 + flameLen * 0.65} 32 64 Z`} fill="#FF3D00" stroke="#151921" strokeWidth="1.4" />
-            <Path d={`M34.5 64 Q40 ${67 + flameLen * 0.72} 45.5 64 Z`} fill="#FFD600" />
-            <Ellipse cx="40" cy="66" rx="3.2" ry={4 + ratio * 5} fill="#FFFDE7" />
-          </>
-        )}
-        <Path d="M28 45 Q13 54 14 70 Q22 65 29 61 Z" fill={`url(#${gid}Nose)`} stroke="#151921" strokeWidth="2" />
-        <Path d="M52 45 Q67 54 66 70 Q58 65 51 61 Z" fill={`url(#${gid}Nose)`} stroke="#151921" strokeWidth="2" />
-        <Path d="M33 61 L47 61 L45 65 L35 65 Z" fill="#334155" stroke="#151921" strokeWidth="1.6" />
-        <Path d="M29 61 L29 28 Q29 14 40 4 Q51 14 51 28 L51 61 Z" fill={`url(#${gid}Body)`} stroke="#151921" strokeWidth="2.1" />
-        <Path d="M29.5 26 Q40 16 50.5 26 Q50 13 40 4 Q30 13 29.5 26 Z" fill={`url(#${gid}Nose)`} stroke="#151921" strokeWidth="1.8" />
-        <Path d="M33.5 14 Q32 34 33 56" stroke="rgba(255,255,255,0.85)" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-        <Circle cx="33" cy="57" r="1.1" fill="#475569" /><Circle cx="47" cy="57" r="1.1" fill="#475569" />
-        <Path d="M38 48 L42 48 L41.5 69 L38.5 69 Z" fill={`url(#${gid}Nose)`} stroke="#151921" strokeWidth="1.8" />
+    <View style={{ width: size + 16, height: size + 46, alignItems: "center", justifyContent: "flex-start" }}>
+      {flameH > 0 && (
+        <Image source={ROCKET_FLAME_IMG} style={{ position: "absolute", top: size + 2, width: Math.round(size * 0.42), height: flameH, resizeMode: "contain", transform: [{ scaleX: tick === 0 ? 1.06 : 0.94 }] }} />
+      )}
+      <Image source={ROCKET_3D_IMG} style={{ width: size + 12, height: size + 12, resizeMode: "contain", tintColor: dark ? "#90A4AE" : undefined }} />
+    </View>
+  );
+}
+
+export function CrosshairDestinationView({ size = 44 }) {
+  const [pulse, setPulse] = useState(false);
+  useEffect(() => { const t = setInterval(() => setPulse((v) => !v), 320); return () => clearInterval(t); }, []);
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center", transform: [{ scale: pulse ? 1.08 : 0.96 }] }}>
+      <Svg width={size} height={size} viewBox="0 0 60 60">
+        <Circle cx="30" cy="30" r="21" fill="rgba(255,23,68,0.16)" stroke="#FF1744" strokeWidth="3" />
+        <Circle cx="30" cy="30" r="11" fill="none" stroke="#FF1744" strokeWidth="2" />
+        <Path d="M30 3 L30 15 M30 45 L30 57 M3 30 L15 30 M45 30 L57 30" stroke="#FF1744" strokeWidth="3" strokeLinecap="round" />
+        <Circle cx="30" cy="30" r="3.5" fill="#FF1744" />
       </Svg>
     </View>
   );
