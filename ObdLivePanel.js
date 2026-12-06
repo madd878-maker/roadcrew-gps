@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, ScrollView, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -87,15 +87,14 @@ export default function ObdLivePanel({ obdData = null, languageCode = 'ca', enab
   };
 
   return (
-    <View style={{ backgroundColor: '#151921', borderRadius: 12, borderWidth: 1, borderColor: connected ? '#00E676' : '#252C3A', padding: 8, flex: 1 }}>
+    <View style={{ backgroundColor: '#151921', borderRadius: 12, borderWidth: 1, borderColor: connected ? '#00E676' : '#252C3A', padding: 6, flex: 1 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
         <Text style={{ color: connected ? '#00E676' : '#8A94A6', fontSize: 11, fontWeight: '900', flex: 1 }} numberOfLines={1}>🔌 {T.title}</Text>
         <Text style={{ color: connected ? '#00E676' : '#FFB300', fontSize: 9, fontWeight: '800', marginRight: 4 }}>{connected ? 'LIVE' : T.wait}</Text>
-        <Switch value={enabled} onValueChange={handleToggle} trackColor={{ false: '#252C3A', true: '#00E676' }} thumbColor={enabled ? '#0B0D10' : '#8A94A6'} style={{ transform: [{ scaleX: 0.78 }, { scaleY: 0.78 }] }} />
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {metrics.map((k) => (
-          <View key={k} style={{ width: '48%', backgroundColor: '#0B0D10', borderRadius: 8, paddingVertical: 4, paddingHorizontal: 8, alignItems: 'center' }}>
+          <View key={k} style={{ width: '48%', backgroundColor: '#0B0D10', borderRadius: 8, paddingVertical: 3, paddingHorizontal: 8, alignItems: 'center' }}>
             <Text style={{ color: '#8A94A6', fontSize: 9, fontWeight: '800' }}>{T[k]}</Text>
             <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900', fontFamily: 'monospace', marginTop: 1 }}>{vals[k]}</Text>
           </View>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Accelerometer } from 'expo-sensors';
 
@@ -71,13 +71,12 @@ export default function TelemetrySensorsPanel({ vehicleType = 'moto', active = f
   const isProHz = hzVal >= 5;
 
   return (
-    <View style={{ backgroundColor: '#151921', borderRadius: 12, borderWidth: 1, borderColor: '#252C3A', padding: compact ? 8 : 10, marginBottom: compact ? 8 : 10 }}>
+    <View style={{ backgroundColor: '#151921', borderRadius: 12, borderWidth: 1, borderColor: '#252C3A', padding: compact ? 6 : 10, marginBottom: compact ? 6 : 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: enabled ? 6 : 0 }}>
         <Text style={{ color: enabled ? '#00E676' : '#8A94A6', fontSize: 11, fontWeight: '900', flex: 1 }} numberOfLines={1}>🏎️ {T.gTitle}</Text>
         <View style={{ backgroundColor: isProHz ? 'rgba(0,230,118,0.18)' : 'rgba(255,179,0,0.15)', borderColor: isProHz ? '#00E676' : '#FFB300', borderWidth: 1, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, marginRight: 4 }}>
           <Text style={{ color: isProHz ? '#00E676' : '#FFB300', fontSize: 9, fontWeight: '900' }}>📡 {isProHz ? `${hzVal} Hz` : T.gpsInt}</Text>
         </View>
-        <Switch value={enabled} onValueChange={handleToggle} trackColor={{ false: '#252C3A', true: '#00E676' }} thumbColor={enabled ? '#0B0D10' : '#8A94A6'} style={{ transform: [{ scaleX: 0.78 }, { scaleY: 0.78 }] }} />
       </View>
       {enabled && (
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
