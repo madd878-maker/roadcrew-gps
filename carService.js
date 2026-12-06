@@ -76,7 +76,7 @@ function createAndroidAutoAdapter() {
           return () => {};
         }
 
-        const setupAuto = () => {
+        const setupAuto = async () => {
           try {
             mapTemplate = new MapTemplate({
               component: AndroidAutoRoot,
@@ -88,7 +88,7 @@ function createAndroidAutoAdapter() {
             
             // Correcte: utilitzar HybridAutoPlay.setRootTemplate()
             if (typeof HybridAutoPlay.setRootTemplate === 'function') {
-              HybridAutoPlay.setRootTemplate(mapTemplate);
+              await HybridAutoPlay.setRootTemplate(mapTemplate.id);
             } else {
               console.warn('Android Auto: setRootTemplate not available');
             }
