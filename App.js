@@ -4550,7 +4550,8 @@ useEffect(() => {
           </ScrollView>
         </View>
       ) : circuitScreenVisible && activeCircuit ? (
-        <View style={styles.circuitScreen}>
+        <Modal visible={true} animationType="fade" onRequestClose={() => handleExitCircuitScreen(true)}>
+        <View style={[styles.circuitScreen, { flex: 1, backgroundColor: '#0B0D10' }]}>
           <View style={[styles.circuitScreenHeader, { paddingTop: 46 }]}>
             <TouchableOpacity
               accessibilityRole="button"
@@ -4711,6 +4712,7 @@ useEffect(() => {
             </View>
           </ScrollView>
         </View>
+        </Modal>
       ) : (
         <>
       {alertaActiva && (
