@@ -42,6 +42,7 @@ import { findNearestGasStation } from './fuelService';
 import FoodStopModal from './FoodStopModal';
 import MotorAgendaModal from './MotorAgendaModal';
 import TrackSetupModal from './TrackSetupModal';
+import TelemetrySensorsPanel from './TelemetrySensorsPanel';
 import { loadLocalBikerSpots, subscribeGlobalBikerSpots, searchNearbyRestaurantsOSM, saveOrRateBikerSpot } from './restaurantService';
 import { subscribeMotorPois, subscribeMotorEvents, createMotorEvent, createMotorPoi, autoSyncUpcomingMotorEventsIfNeeded } from './motorPoiService';
 
@@ -881,6 +882,10 @@ function RoadCrewApp() {
   const [circuitScreenVisible, setCircuitScreenVisible] = useState(false);
   const [pendingSetupCircuit, setPendingSetupCircuit] = useState(null);
   const activeSessionSetupRef = useRef(null);
+  const [gpsHz, setGpsHz] = useState(1);
+  const lastGpsTickRef = useRef(0);
+  const sensorStatsRef = useRef(null);
+  const [lapSensorResetKey, setLapSensorResetKey] = useState(0);
   const launchCircuitLapTimer = (c, setupData = null) => {
     activeSessionSetupRef.current = setupData;
     const full = c?.coordinates?.length >= 2 ? c : { id: c.localId || Date.now(), name: c.rawName || c.nom, distanceKm: c.distanceKm || 0, coordinates: c.coordinates || [{ latitude: c.latitude, longitude: c.longitude }, { latitude: c.latitude, longitude: c.longitude }], topLaps: c.topLaps || [], bestLapMs: c.bestLapMs || null, lastLapMs: c.lastLapMs || null, bestSplitsMs: [], lastSplitsMs: [] };
@@ -1615,7 +1620,9 @@ function RoadCrewApp() {
         weatherCode: mapWeather?.weatherCode ?? null,
         temperatureC: mapWeather?.temperatureC ?? null,
         setup: activeSessionSetupRef.current || null,
+        sensors: sensorStatsRef.current || null,
       };
+      setLapSensorResetKey((k) => k + 1);
       if (!circuit.isDemo) { publishCircuitLapRecord({ circuitKey: matchCircuitKey(circuit.name), circuitName: circuit.name, timeMs: lapTime, driverName: lapRecord.driverName, vehicle: vehicleLabel }).catch((err) => {
         console.warn('Failed to publish circuit lap record:', err);
       }); }
@@ -2323,6 +2330,9 @@ function RoadCrewApp() {
           },
           (position) => {
             if (!active) return;
+            const nowTick = Date.now();
+            if (lastGpsTickRef.current > 0) { const dt = nowTick - lastGpsTickRef.current; if (dt > 20 && dt < 2500) setGpsHz(Math.min(25, Math.max(1, Math.round(1000 / dt)))); }
+            lastGpsTickRef.current = nowTick;
             const updatedLocation = {
               latitude: position.coords.latitude,
               longitude: position.coords.longitude,
@@ -4504,6 +4514,7 @@ useEffect(() => {
             <Ionicons name="flag" size={23} color="#ff8533" />
           </View>
           <ScrollView contentContainerStyle={styles.circuitDetailContent}>
+            <TelemetrySensorsPanel vehicleType={(vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto'} active={circuitLapRunning} gpsHz={gpsHz} languageCode={languageCode} resetKey={lapSensorResetKey} onStatsChange={(st) => { sensorStatsRef.current = st; }} />
             <View style={styles.lapTimeCard}>
               <Text style={styles.lapTimeLabel}>{t.bestLap}</Text>
               <Text style={styles.bestLapTime}>
