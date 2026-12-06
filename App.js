@@ -4926,6 +4926,7 @@ useEffect(() => {
       <MapView
         ref={mapRef}
         style={styles.map}
+        mapPadding={{ top: isLandscape ? 95 : 170, right: 0, bottom: 0, left: 0 }}
         customMapStyle={darkMapStyle}
         userInterfaceStyle="dark"
         initialRegion={{
@@ -4997,8 +4998,8 @@ useEffect(() => {
             coordinate={userLocation}
             title={t.vehicle}
             anchor={{ x: 0.5, y: 0.42 }}
-            flat={true}
-            rotation={userHeading}
+            flat={!headingUp}
+            rotation={headingUp ? 0 : userHeading}
             tracksViewChanges={pointerIcon.startsWith('missile') || pointerIcon === 'cat_mouse' || pointerIcon === 'dog_walk' || missileExploding || catCatching || dogArriving}
           >
             {pointerIcon === 'moto_rider' ? (<MotoRiderPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'rally_drift' ? (<RallyDriftPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'ufo_beam' ? (<UfoPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'pac_rider' ? (<PacRiderPointerView speedKmh={speedKmh} arriving={funArriving} size={66} />) : pointerIcon.startsWith('hud_') ? (<HudManeuverPointerView styleType={pointerIcon === 'hud_road' ? 'road' : 'neon'} iconName={nextStep ? getStepIcon(nextStep) : 'navigation'} distanceM={nextStepDistanceM} hasRoute={Boolean(destination && nextStep)} heading={userHeading} size={74} />) : pointerIcon.startsWith('missile') ? (
