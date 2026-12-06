@@ -4573,10 +4573,9 @@ useEffect(() => {
           </View>
 
           <ScrollView
-            style={[styles.circuitTimingScroll, { flex: 1 }]}
-            contentContainerStyle={[styles.circuitTimingContent, { paddingBottom: 95 }]}
+            style={{ flex: 1 }}
+            contentContainerStyle={{ padding: 14, paddingBottom: 110 }}
             showsVerticalScrollIndicator={true}
-            nestedScrollEnabled={true}
           >
             {!circuitLapRunning && (
               <View style={styles.circuitStartNotice}>
