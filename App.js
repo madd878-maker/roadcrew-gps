@@ -634,6 +634,9 @@ function RoadCrewApp() {
   const [obdPanelEnabled, setObdPanelEnabled] = useState(true);
   useEffect(() => { AsyncStorage.getItem('roadcrew_obd_panel_enabled').then((v) => { if (v === 'false') setObdPanelEnabled(false); }).catch(() => {}); }, []);
   const handleToggleObdPanel = (val) => { setObdPanelEnabled(val); AsyncStorage.setItem('roadcrew_obd_panel_enabled', String(val)).catch(() => {}); };
+  const [obdConfigVisible, setObdConfigVisible] = useState(false);
+  const [obdSelectedMetrics, setObdSelectedMetrics] = useState(['oilT', 'coolT', 'oilP', 'boost', 'rpm']);
+  useEffect(() => { AsyncStorage.getItem('roadcrew_obd_metrics').then((raw) => { if (raw) { try { setObdSelectedMetrics(JSON.parse(raw)); } catch {} } }).catch(() => {}); }, []);
   const [driverName, setDriverName] = useState('');
   const [driverAvatarUrl, setDriverAvatarUrl] = useState('');
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -4560,7 +4563,7 @@ useEffect(() => {
           activeCircuit={activeCircuit} isLandscape={isLandscape} t={t} styles={styles} formatTime={formatTime} languageCode={languageCode}
           circuitLapRunning={circuitLapRunning} circuitLapCount={circuitLapCount} currentCircuitLapMs={currentCircuitLapMs} currentCircuitSplits={currentCircuitSplits}
           activeSplitIndex={activeSplitIndex} splitCount={CIRCUIT_SPLIT_COUNT} vehicleType={(vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto'}
-          gpsHz={gpsHz} lapSensorResetKey={lapSensorResetKey} telemetrySensorsEnabled={telemetrySensorsEnabled} onToggleTelemetrySensors={handleToggleTelemetrySensors} obdPanelEnabled={obdPanelEnabled} onToggleObdPanel={handleToggleObdPanel}
+          gpsHz={gpsHz} lapSensorResetKey={lapSensorResetKey} telemetrySensorsEnabled={telemetrySensorsEnabled} onToggleTelemetrySensors={handleToggleTelemetrySensors} obdPanelEnabled={obdPanelEnabled} onToggleObdPanel={handleToggleObdPanel} obdSelectedMetrics={obdSelectedMetrics}
           onStatsChange={(st) => { sensorStatsRef.current = st; }} lapListTab={lapListTab} setLapListTab={setLapListTab}
           onExit={() => handleExitCircuitScreen(true)} onShareLap={handleShareCircuitLap}
         />
@@ -7303,6 +7306,16 @@ useEffect(() => {
                       </View>
                       <Switch trackColor={{ false: '#252C3A', true: '#00C853' }} thumbColor={telemetrySensorsEnabled ? '#FFFFFF' : '#8A94A6'} value={telemetrySensorsEnabled} onValueChange={handleToggleTelemetrySensors} />
                     </View>
+
+                    <TouchableOpacity onPress={() => setObdConfigVisible(true)} style={[styles.menuSwitchTile, { borderColor: "#00E676", borderWidth: 1.5, backgroundColor: '#151921' }, isLandscape && { width: '48.8%', minHeight: 46, paddingVertical: 6, paddingHorizontal: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }]}>
+                      <View style={[styles.menuSwitchTileTop, { flex: 1 }]}>
+                        <Ionicons name="options-outline" size={20} color="#00E676" />
+                        <Text style={[styles.menuSwitchTileText, { flexShrink: 1, color: '#00E676' }]} numberOfLines={2}>
+                          {languageCode === 'es' ? 'Elegir telemetría OBD2' : languageCode === 'en' ? 'Choose OBD2 telemetry' : languageCode === 'fr' ? 'Choisir télémétrie OBD2' : languageCode === 'de' ? 'OBD2-Werte wählen' : 'Triar telemetria OBD2'}
+                        </Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color="#00E676" />
+                    </TouchableOpacity>
                   </View>
                 </View>
               ) : subSeccio === 'historialCircuits' ? (
@@ -7687,6 +7700,7 @@ useEffect(() => {
         </View>
       </Modal>
       <TrackSetupModal visible={Boolean(pendingSetupCircuit)} vehicle={vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0]} circuitName={pendingSetupCircuit?.rawName || pendingSetupCircuit?.nom || pendingSetupCircuit?.name} weatherTempC={mapWeather?.temperatureC ?? null} languageCode={languageCode} onSkip={() => pendingSetupCircuit && launchCircuitLapTimer(pendingSetupCircuit, null)} onConfirm={(data) => pendingSetupCircuit && launchCircuitLapTimer(pendingSetupCircuit, data)} />
+      <ObdConfigModal visible={obdConfigVisible} onClose={() => setObdConfigVisible(false)} languageCode={languageCode} selectedMetrics={obdSelectedMetrics} onChangeMetrics={setObdSelectedMetrics} />
       <MotorAgendaModal
         visible={motorAgendaVisible}
         onClose={() => setMotorAgendaVisible(false)}

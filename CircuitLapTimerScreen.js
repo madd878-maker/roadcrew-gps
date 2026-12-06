@@ -9,7 +9,7 @@ export default function CircuitLapTimerScreen({
   activeCircuit, isLandscape, t, styles, formatTime, languageCode,
   circuitLapRunning, circuitLapCount, currentCircuitLapMs, currentCircuitSplits,
   activeSplitIndex, splitCount, vehicleType, gpsHz, lapSensorResetKey,
-  telemetrySensorsEnabled, onToggleTelemetrySensors, obdPanelEnabled = true, onToggleObdPanel, onStatsChange,
+  telemetrySensorsEnabled, onToggleTelemetrySensors, obdPanelEnabled = true, onToggleObdPanel, obdSelectedMetrics, onStatsChange,
   lapListTab, setLapListTab, onExit, onShareLap,
 }) {
   const deltaBadge = circuitLapRunning && currentCircuitSplits.length > 0 && Array.isArray(activeCircuit.bestSplitsMs) && activeCircuit.bestSplitsMs.length >= currentCircuitSplits.length ? (() => {
@@ -88,7 +88,7 @@ export default function CircuitLapTimerScreen({
               {hasRightTelemetry ? (
                 <>
                   <TelemetrySensorsPanel vehicleType={vehicleType} active={circuitLapRunning} gpsHz={gpsHz} languageCode={languageCode} resetKey={lapSensorResetKey} enabled={telemetrySensorsEnabled} onToggleEnabled={onToggleTelemetrySensors} compact={true} onStatsChange={onStatsChange} />
-                  <ObdLivePanel obdData={null} languageCode={languageCode} enabled={obdPanelEnabled} onToggleEnabled={onToggleObdPanel} />
+                  <ObdLivePanel obdData={null} languageCode={languageCode} enabled={obdPanelEnabled} onToggleEnabled={onToggleObdPanel} selectedMetrics={obdSelectedMetrics} />
                 </>
               ) : (
                 <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false}>{renderRankings()}</ScrollView>
