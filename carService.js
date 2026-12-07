@@ -52,68 +52,66 @@ function createCarPlayAdapter() {
 }
 
 function createAndroidAutoAdapter() {
-  try {
-    const AutoPlay = require('@iternio/react-native-auto-play');
-    const AndroidAutoRoot = require('./AndroidAutoRoot').default;
-    const { MapTemplate, HybridAutoPlay } = AutoPlay;
-    let mapTemplate = null;
-    let pushed = false;
+  let mapTemplate = null;
+  let pushed = false;
 
-    const ensureTemplate = () => {
-      if (!mapTemplate && MapTemplate) {
+  const pushRoot = async () => {
+    try {
+      const AutoPlay = require('@iternio/react-native-auto-play');
+      const AndroidAutoRoot = require('./AndroidAutoRoot').default;
+      const { MapTemplate, HybridAutoPlay } = AutoPlay;
+      if (!MapTemplate || !HybridAutoPlay) {
+        console.log('AA_TRACE: missing MapTemplate/HybridAutoPlay');
+        return;
+      }
+      if (!mapTemplate) {
         mapTemplate = new MapTemplate({
           component: AndroidAutoRoot,
           onStopNavigation: () => {},
-          headerActions: { android: [{ type: 'appIcon' }] },
         });
       }
-      return mapTemplate;
-    };
-
-    const pushRoot = async () => {
-      try {
-        const tpl = ensureTemplate();
-        if (!tpl || !HybridAutoPlay) return;
-        console.error('AA_TRACE_PUSH_START', tpl.id, 'conn=', HybridAutoPlay.isConnected());
-        await HybridAutoPlay.setRootTemplate(tpl.id);
-        if (!pushed && HybridAutoPlay.pushTemplate) {
-          pushed = true;
-          await HybridAutoPlay.pushTemplate(tpl.id);
-        }
-        console.error('AA_TRACE_PUSH_OK');
-      } catch (e) {
-        console.error('AA_TRACE_ERR:', String(e?.message || e));
+      console.log('AA_TRACE: pushRoot id=', mapTemplate.id, 'conn=', HybridAutoPlay.isConnected());
+      await HybridAutoPlay.setRootTemplate(mapTemplate.id);
+      if (!pushed && HybridAutoPlay.pushTemplate) {
+        pushed = true;
+        await HybridAutoPlay.pushTemplate(mapTemplate.id);
       }
-    };
+      console.log('AA_TRACE: pushRoot OK');
+    } catch (e) {
+      console.log('AA_TRACE: ERR=', String(e?.message || e));
+    }
+  };
 
-    return {
-      isSupported: true,
-      start: (getActions) => {
-        if (getActions) autoActions = getActions();
-        if (!MapTemplate || !HybridAutoPlay) return () => {};
-        ensureTemplate();
-        console.error('AA_TRACE_START conn=', HybridAutoPlay.isConnected());
-        const cleanup = HybridAutoPlay.addListener('didConnect', () => {
+  return {
+    isSupported: true,
+    start: (getActions) => {
+      if (getActions) autoActions = getActions();
+      try {
+        const { HybridAutoPlay } = require('@iternio/react-native-auto-play');
+        console.log('AA_TRACE: start conn=', HybridAutoPlay?.isConnected?.());
+        const cleanup = HybridAutoPlay?.addListener?.('didConnect', () => {
           pushed = false;
-          console.error('AA_TRACE_DID_CONNECT');
+          console.log('AA_TRACE: didConnect');
           setTimeout(pushRoot, 350);
         });
-        [300, 1000, 2500].forEach((ms) => setTimeout(() => { if (HybridAutoPlay.isConnected()) pushRoot(); }, ms));
+        [400, 1500, 3000].forEach((ms) => setTimeout(() => {
+          try { if (HybridAutoPlay?.isConnected?.()) pushRoot(); } catch {}
+        }, ms));
         return () => { if (typeof cleanup === 'function') cleanup(); };
-      },
-      setRoute: (coordinates) => {
-        if (!mapTemplate || !Array.isArray(coordinates) || coordinates.length < 2) return;
-        try { mapTemplate.updateRoutes ? mapTemplate.updateRoutes([{ coordinates }]) : mapTemplate.setRoute?.({ coordinates }); } catch {}
-      },
-      clearRoute: () => {
-        if (!mapTemplate) return;
-        try { mapTemplate.updateRoutes ? mapTemplate.updateRoutes([]) : mapTemplate.clearRoute?.(); } catch {}
-      },
-    };
-  } catch (e) {
-    console.error('AA_TRACE_INIT_ERR:', String(e?.message || e));
-    return noopAdapter;
-  }
+      } catch (e) {
+        console.log('AA_TRACE: start ERR=', String(e?.message || e));
+        return () => {};
+      }
+    },
+    setRoute: (coordinates) => {
+      if (!mapTemplate || !Array.isArray(coordinates) || coordinates.length < 2) return;
+      try { mapTemplate.updateRoutes ? mapTemplate.updateRoutes([{ coordinates }]) : mapTemplate.setRoute?.({ coordinates }); } catch {}
+    },
+    clearRoute: () => {
+      if (!mapTemplate) return;
+      try { mapTemplate.updateRoutes ? mapTemplate.updateRoutes([]) : mapTemplate.clearRoute?.(); } catch {}
+    },
+  };
 }
 
 export const carService = Platform.OS === 'ios' ? createCarPlayAdapter() : Platform.OS === 'android' ? createAndroidAutoAdapter() : noopAdapter;
