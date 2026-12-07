@@ -4430,7 +4430,7 @@ function RoadCrewApp() {
   });
 
   useEffect(() => carService.start(() => carActionsRef.current), []);
-  useEffect(() => { updateAutoState({ speedKmh, destinationLabel: destinationLabel || '', nextInstruction: nextStep?.instruction || '', radarAlert: avísRadar || '' }); }, [speedKmh, destinationLabel, nextStep, avísRadar]);
+  useEffect(() => { updateAutoState({ speedKmh, destinationLabel: destinationLabel || '', nextInstruction: nextStep?.instruction || '', radarAlert: sectionRadarStatus?.title || '' }); }, [speedKmh, destinationLabel, nextStep, sectionRadarStatus]);
 
   useEffect(() => {
     if (routeCoordinates.length > 1) carService.setRoute(routeCoordinates);
