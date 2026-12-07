@@ -74,9 +74,9 @@ function createAndroidAutoAdapter() {
       try {
         const tpl = ensureTemplate();
         if (tpl && HybridAutoPlay?.setRootTemplate) {
-          await HybridAutoPlay.setRootTemplate(tpl.id);
+          console.log('AA_PUSH_START', tpl.id); await HybridAutoPlay.setRootTemplate(tpl.id); console.log('AA_PUSH_OK');
         }
-      } catch (e) { console.warn('Android Auto pushRoot:', e); }
+      } catch (e) { console.log('AA_ERR:', String(e?.message || e)); }
     };
 
     return {
@@ -87,7 +87,7 @@ function createAndroidAutoAdapter() {
         started = true;
         if (!MapTemplate || !HybridAutoPlay) return () => {};
         ensureTemplate();
-        const cleanup = HybridAutoPlay.addListener('didConnect', () => { pushRoot(); });
+        const cleanup = HybridAutoPlay.addListener('didConnect', () => { console.log('AA_DID_CONNECT'); setTimeout(pushRoot, 350); });
         if (HybridAutoPlay.isConnected()) pushRoot();
         return () => { if (typeof cleanup === 'function') cleanup(); started = false; };
       },
