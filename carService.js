@@ -88,7 +88,8 @@ function createAndroidAutoAdapter() {
         if (!MapTemplate || !HybridAutoPlay) return () => {};
         ensureTemplate();
         const cleanup = HybridAutoPlay.addListener('didConnect', () => { console.warn('AA_DID_CONNECT'); setTimeout(pushRoot, 400); });
-        console.warn('AA_BOOT_CONN=', HybridAutoPlay.isConnected()); setTimeout(pushRoot, 800);
+        console.warn('AA_BOOT_CONN=', HybridAutoPlay.isConnected());
+        [300, 1000, 2500].forEach((ms) => setTimeout(() => { if (HybridAutoPlay.isConnected()) pushRoot(); }, ms));
         return () => { if (typeof cleanup === 'function') cleanup(); started = false; };
       },
       setRoute: (coordinates) => {

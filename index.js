@@ -3,8 +3,6 @@ import { registerRootComponent } from 'expo';
 
 import { Text, TextInput } from 'react-native';
 import App from './App';
-import { carService } from './carService';
-carService.start();
 Text.defaultProps = Text.defaultProps || {};
 Text.defaultProps.maxFontSizeMultiplier = 1.1;
 TextInput.defaultProps = TextInput.defaultProps || {};
