@@ -57,7 +57,7 @@ function createAndroidAutoAdapter() {
     const AndroidAutoRoot = require('./AndroidAutoRoot').default;
     const { MapTemplate, HybridAutoPlay } = AutoPlay;
     let mapTemplate = null;
-    let started = false;
+    let pushed = false;
 
     const ensureTemplate = () => {
       if (!mapTemplate && MapTemplate) {
@@ -73,24 +73,33 @@ function createAndroidAutoAdapter() {
     const pushRoot = async () => {
       try {
         const tpl = ensureTemplate();
-        if (tpl && HybridAutoPlay?.setRootTemplate) {
-          console.warn('AA_PUSH_START', tpl.id, 'isConn=', HybridAutoPlay.isConnected()); await HybridAutoPlay.setRootTemplate(tpl.id); console.warn('AA_PUSH_OK');
+        if (!tpl || !HybridAutoPlay) return;
+        console.error('AA_TRACE_PUSH_START', tpl.id, 'conn=', HybridAutoPlay.isConnected());
+        await HybridAutoPlay.setRootTemplate(tpl.id);
+        if (!pushed && HybridAutoPlay.pushTemplate) {
+          pushed = true;
+          await HybridAutoPlay.pushTemplate(tpl.id);
         }
-      } catch (e) { console.warn('AA_ERR:', String(e?.message || e)); }
+        console.error('AA_TRACE_PUSH_OK');
+      } catch (e) {
+        console.error('AA_TRACE_ERR:', String(e?.message || e));
+      }
     };
 
     return {
       isSupported: true,
       start: (getActions) => {
         if (getActions) autoActions = getActions();
-        if (started) return () => {};
-        started = true;
         if (!MapTemplate || !HybridAutoPlay) return () => {};
         ensureTemplate();
-        const cleanup = HybridAutoPlay.addListener('didConnect', () => { console.warn('AA_DID_CONNECT'); setTimeout(pushRoot, 400); });
-        console.warn('AA_BOOT_CONN=', HybridAutoPlay.isConnected());
+        console.error('AA_TRACE_START conn=', HybridAutoPlay.isConnected());
+        const cleanup = HybridAutoPlay.addListener('didConnect', () => {
+          pushed = false;
+          console.error('AA_TRACE_DID_CONNECT');
+          setTimeout(pushRoot, 350);
+        });
         [300, 1000, 2500].forEach((ms) => setTimeout(() => { if (HybridAutoPlay.isConnected()) pushRoot(); }, ms));
-        return () => { if (typeof cleanup === 'function') cleanup(); started = false; };
+        return () => { if (typeof cleanup === 'function') cleanup(); };
       },
       setRoute: (coordinates) => {
         if (!mapTemplate || !Array.isArray(coordinates) || coordinates.length < 2) return;
@@ -102,7 +111,7 @@ function createAndroidAutoAdapter() {
       },
     };
   } catch (e) {
-    console.warn('Android Auto:', e);
+    console.error('AA_TRACE_INIT_ERR:', String(e?.message || e));
     return noopAdapter;
   }
 }
