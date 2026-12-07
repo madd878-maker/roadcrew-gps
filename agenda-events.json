@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-04T19:12:17.224Z",
+  "updatedAt": "2026-12-07T20:38:18.466Z",
   "total": 10,
   "events": [
     {
@@ -15,7 +15,7 @@
       "lat": 41.6132,
       "lon": -4.7495,
       "url": "https://www.clubturismoto.com",
-      "daysLeft": 35
+      "daysLeft": 32
     },
     {
       "id": "motauros-2027",
@@ -30,7 +30,7 @@
       "lat": 41.4988,
       "lon": -5.0069,
       "url": "https://motauros.es",
-      "daysLeft": 41
+      "daysLeft": 38
     },
     {
       "id": "elefantentreffen-2027",
@@ -45,7 +45,7 @@
       "lat": 48.8021,
       "lon": 13.3189,
       "url": "https://www.bvdm.de",
-      "daysLeft": 56
+      "daysLeft": 53
     },
     {
       "id": "gp-jerez-2027",
@@ -60,7 +60,7 @@
       "lat": 36.7083,
       "lon": -6.0342,
       "url": "https://www.circuitodejerez.com",
-      "daysLeft": 141
+      "daysLeft": 138
     },
     {
       "id": "puntapunta-2027",
@@ -75,7 +75,7 @@
       "lat": 40.4168,
       "lon": -3.7038,
       "url": "https://www.bmw-motorrad.es",
-      "daysLeft": 167
+      "daysLeft": 164
     },
     {
       "id": "rider1000-2027",
@@ -90,7 +90,7 @@
       "lat": 41.6311,
       "lon": 0.8962,
       "url": "https://rider1000.com",
-      "daysLeft": 175
+      "daysLeft": 172
     },
     {
       "id": "isle-of-man-tt-2027",
@@ -105,7 +105,7 @@
       "lat": 54.1678,
       "lon": -4.4793,
       "url": "https://www.iomttraces.com",
-      "daysLeft": 178
+      "daysLeft": 175
     },
     {
       "id": "gp-catalunya-2027",
@@ -120,7 +120,7 @@
       "lat": 41.57,
       "lon": 2.2611,
       "url": "https://www.circuitcat.com",
-      "daysLeft": 189
+      "daysLeft": 186
     },
     {
       "id": "bmw-motorrad-days-2027",
@@ -135,7 +135,7 @@
       "lat": 47.4917,
       "lon": 11.0955,
       "url": "https://www.bmw-motorrad.com",
-      "daysLeft": 210
+      "daysLeft": 207
     },
     {
       "id": "eicma-milan-2027",
@@ -150,7 +150,7 @@
       "lat": 45.5197,
       "lon": 9.0811,
       "url": "https://www.eicma.it",
-      "daysLeft": 342
+      "daysLeft": 339
     }
   ]
 }
