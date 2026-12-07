@@ -14,6 +14,7 @@ const PARK_IMG = require("./assets/pointers/park.png");
 const ROCKET_3D_IMG = require("./assets/pointers/rocket_3d.png");
 const ROCKET_3D_DARK_IMG = require("./assets/pointers/rocket_3d_dark.png");
 const ROCKET_FLAME_IMG = require("./assets/pointers/rocket_flame.png");
+const NUKE_3D_IMG = require("./assets/pointers/nuke_3d.png");
 
 export function CatPointerView({ speedKmh = 0, catching = false, size = 68 }) {
   const [frame, setFrame] = useState(0);
@@ -114,27 +115,20 @@ export function ComicMissileView({ speedKmh = 0, exploding = false, dark = false
   useEffect(() => { const t = setInterval(() => setTick((v) => (v + 1) % 2), exploding ? 90 : 110); return () => clearInterval(t); }, [exploding]);
 
   if (exploding) {
-    const sc = tick === 0 ? 1.04 : 0.94;
+    const pulse = tick === 0 ? 0.90 : tick === 1 ? 1.06 : tick === 2 ? 1.02 : 0.98;
+    const ringR = 38 + tick * 8;
+    const ringOp = Math.max(0.12, 0.75 - tick * 0.18);
     return (
-      <View style={{ width: 132, height: 132, alignItems: "center", justifyContent: "center", transform: [{ scale: sc }] }}>
-        <Svg width={128} height={128} viewBox="0 0 120 120">
-          <Defs>
-            <LinearGradient id="boomFire" x1="0" y1="0" x2="0" y2="1"><Stop offset="0%" stopColor="#FFF59D" /><Stop offset="45%" stopColor="#FF9100" /><Stop offset="100%" stopColor="#D50000" /></LinearGradient>
-            <LinearGradient id="boomSmoke" x1="0" y1="0" x2="1" y2="1"><Stop offset="0%" stopColor="#78909C" /><Stop offset="100%" stopColor="#263238" /></LinearGradient>
-          </Defs>
-          <Circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,145,0,0.45)" strokeWidth="3" />
-          <Circle cx="30" cy="34" r="16" fill="url(#boomSmoke)" opacity="0.88" /><Circle cx="90" cy="36" r="15" fill="url(#boomSmoke)" opacity="0.88" />
-          <Circle cx="28" cy="84" r="17" fill="url(#boomSmoke)" opacity="0.9" /><Circle cx="92" cy="82" r="16" fill="url(#boomSmoke)" opacity="0.9" />
-          <Circle cx="60" cy="24" r="15" fill="url(#boomSmoke)" opacity="0.85" /><Circle cx="60" cy="96" r="15" fill="url(#boomSmoke)" opacity="0.85" />
-          <Circle cx="60" cy="60" r="36" fill="url(#boomFire)" />
-          <Circle cx="46" cy="48" r="19" fill="#FFAB00" opacity="0.9" /><Circle cx="74" cy="52" r="18" fill="#FF6D00" opacity="0.9" />
-          <Circle cx="60" cy="60" r="21" fill="#FFFDE7" />
-          <Circle cx="18" cy="60" r="2.8" fill="#FFD600" /><Circle cx="102" cy="58" r="2.8" fill="#FFD600" />
-          <Circle cx="42" cy="14" r="2.5" fill="#FF9100" /><Circle cx="80" cy="105" r="2.5" fill="#FF9100" />
+      <View style={{ width: 164, height: 168, alignItems: "center", justifyContent: "center" }}>
+        <Svg width={160} height={164} viewBox="0 0 160 164" style={{ position: "absolute" }}>
+          <Ellipse cx="80" cy="142" rx={ringR + 18} ry={Math.round((ringR + 18) * 0.30)} fill="none" stroke="#FFD54F" strokeWidth="2.6" opacity={ringOp} />
+          <Ellipse cx="80" cy="142" rx={ringR} ry={Math.round(ringR * 0.28)} fill="rgba(255, 111, 0, 0.22)" stroke="#FFF9C4" strokeWidth="1.8" opacity={ringOp} />
         </Svg>
+        <Image source={NUKE_3D_IMG} style={{ width: 154, height: 154, resizeMode: "contain", transform: [{ scale: pulse }] }} />
       </View>
     );
   }
+
   const ratio = spd > 2 ? Math.min(1, Math.max(0.22, spd / 120)) : 0;
   const flameH = ratio > 0 ? Math.round(22 + ratio * 34 + (tick === 0 ? 5 : -2)) : 0;
   return (
