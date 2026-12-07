@@ -59,18 +59,24 @@ function createAndroidAutoAdapter() {
     let mapTemplate = null;
     let started = false;
 
-    const setupAuto = async () => {
-      try {
+    const ensureTemplate = () => {
+      if (!mapTemplate && MapTemplate) {
         mapTemplate = new MapTemplate({
           component: AndroidAutoRoot,
-          onStopNavigation: () => { mapTemplate = null; },
+          onStopNavigation: () => {},
+          headerActions: { android: [{ type: 'appIcon' }] },
         });
-        if (typeof mapTemplate.setRootTemplate === 'function') {
-          await mapTemplate.setRootTemplate();
-        } else if (typeof HybridAutoPlay.setRootTemplate === 'function') {
-          await HybridAutoPlay.setRootTemplate(mapTemplate.id);
+      }
+      return mapTemplate;
+    };
+
+    const pushRoot = async () => {
+      try {
+        const tpl = ensureTemplate();
+        if (tpl && typeof tpl.setRootTemplate === 'function') {
+          await tpl.setRootTemplate();
         }
-      } catch (e) { console.error('Android Auto setup error:', e); }
+      } catch (e) { console.warn('Android Auto pushRoot:', e); }
     };
 
     return {
@@ -80,10 +86,10 @@ function createAndroidAutoAdapter() {
         if (started) return () => {};
         started = true;
         if (!MapTemplate || !HybridAutoPlay) return () => {};
-        const sub1 = HybridAutoPlay.addListener?.('didConnect', setupAuto);
-        const sub2 = HybridAutoPlay.addListener?.('didDisconnect', () => { mapTemplate = null; });
-        if (HybridAutoPlay.isConnected?.()) setupAuto();
-        return () => { sub1?.remove?.(); sub2?.remove?.(); mapTemplate = null; started = false; };
+        ensureTemplate();
+        const sub1 = HybridAutoPlay.addListener?.('didConnect', pushRoot);
+        if (HybridAutoPlay.isConnected?.()) pushRoot();
+        return () => { sub1?.remove?.(); started = false; };
       },
       setRoute: (coordinates) => {
         if (!mapTemplate || !Array.isArray(coordinates) || coordinates.length < 2) return;
