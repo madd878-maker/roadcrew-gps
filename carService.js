@@ -54,25 +54,44 @@ function createCarPlayAdapter() {
 function createAndroidAutoAdapter() {
   let mapTemplate = null;
   let pushed = false;
+  let listenerRegistered = false;
+
+  const getAutoPlay = () => {
+    try {
+      const AutoPlay = require('@iternio/react-native-auto-play');
+      if (AutoPlay && AutoPlay.HybridAutoPlay) return AutoPlay.HybridAutoPlay;
+      const { NitroModules } = require('react-native-nitro-modules');
+      return NitroModules.createHybridObject('AutoPlay');
+    } catch {
+      return null;
+    }
+  };
 
   const pushRoot = async () => {
     try {
       const AutoPlay = require('@iternio/react-native-auto-play');
       const AndroidAutoRoot = require('./AndroidAutoRoot').default;
-      const MapTemplate = AutoPlay.MapTemplate;
-      const HybridAutoPlay = AutoPlay.HybridAutoPlay;
-      if (!MapTemplate || !HybridAutoPlay) {
-        console.log('AA_TRACE: missing MapTemplate/HybridAutoPlay');
-        return;
+      const HybridAutoPlay = getAutoPlay();
+      if (!AutoPlay || !AutoPlay.MapTemplate || !HybridAutoPlay) return;
+
+      if (!listenerRegistered) {
+        listenerRegistered = true;
+        HybridAutoPlay.addListener('didConnect', () => {
+          pushed = false;
+          console.log('AA_TRACE: didConnect');
+          setTimeout(pushRoot, 350);
+        });
       }
+
+      if (!HybridAutoPlay.isConnected()) return;
+
       if (!mapTemplate) {
-        mapTemplate = new MapTemplate({
+        mapTemplate = new AutoPlay.MapTemplate({
           component: AndroidAutoRoot,
           onStopNavigation: () => {},
         });
       }
-      const conn = HybridAutoPlay.isConnected();
-      console.log('AA_TRACE: pushRoot id=', mapTemplate.id, 'conn=', conn);
+      console.log('AA_TRACE: pushRoot id=', mapTemplate.id);
       await HybridAutoPlay.setRootTemplate(mapTemplate.id);
       if (!pushed) {
         pushed = true;
@@ -88,23 +107,9 @@ function createAndroidAutoAdapter() {
     isSupported: true,
     start: (getActions) => {
       if (getActions) autoActions = getActions();
-      try {
-        const HybridAutoPlay = require('@iternio/react-native-auto-play').HybridAutoPlay;
-        const conn = HybridAutoPlay.isConnected();
-        console.log('AA_TRACE: start conn=', conn);
-        const cleanup = HybridAutoPlay.addListener('didConnect', () => {
-          pushed = false;
-          console.log('AA_TRACE: didConnect');
-          setTimeout(pushRoot, 350);
-        });
-        [400, 1500, 3000].forEach((ms) => setTimeout(() => {
-          try { if (HybridAutoPlay.isConnected()) pushRoot(); } catch {}
-        }, ms));
-        return () => { if (typeof cleanup === 'function') cleanup(); };
-      } catch (e) {
-        console.log('AA_TRACE: start ERR=', String(e && e.message ? e.message : e));
-        return () => {};
-      }
+      const timer = setInterval(() => { pushRoot(); }, 2000);
+      setTimeout(pushRoot, 500);
+      return () => clearInterval(timer);
     },
     setRoute: (coordinates) => {
       if (!mapTemplate || !Array.isArray(coordinates) || coordinates.length < 2) return;
