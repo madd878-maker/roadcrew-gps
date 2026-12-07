@@ -74,9 +74,9 @@ function createAndroidAutoAdapter() {
       try {
         const tpl = ensureTemplate();
         if (tpl && HybridAutoPlay?.setRootTemplate) {
-          console.log('AA_PUSH_START', tpl.id); await HybridAutoPlay.setRootTemplate(tpl.id); console.log('AA_PUSH_OK');
+          console.warn('AA_PUSH_START', tpl.id, 'isConn=', HybridAutoPlay.isConnected()); await HybridAutoPlay.setRootTemplate(tpl.id); console.warn('AA_PUSH_OK');
         }
-      } catch (e) { console.log('AA_ERR:', String(e?.message || e)); }
+      } catch (e) { console.warn('AA_ERR:', String(e?.message || e)); }
     };
 
     return {
@@ -87,8 +87,8 @@ function createAndroidAutoAdapter() {
         started = true;
         if (!MapTemplate || !HybridAutoPlay) return () => {};
         ensureTemplate();
-        const cleanup = HybridAutoPlay.addListener('didConnect', () => { console.log('AA_DID_CONNECT'); setTimeout(pushRoot, 350); });
-        if (HybridAutoPlay.isConnected()) pushRoot();
+        const cleanup = HybridAutoPlay.addListener('didConnect', () => { console.warn('AA_DID_CONNECT'); setTimeout(pushRoot, 400); });
+        console.warn('AA_BOOT_CONN=', HybridAutoPlay.isConnected()); setTimeout(pushRoot, 800);
         return () => { if (typeof cleanup === 'function') cleanup(); started = false; };
       },
       setRoute: (coordinates) => {
