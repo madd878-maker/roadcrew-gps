@@ -12,6 +12,7 @@ const DOG_SIT_IMG = require("./assets/pointers/dog_sit.png");
 const DOG_RUN_IMG = require("./assets/pointers/dog_run.png");
 const PARK_IMG = require("./assets/pointers/park.png");
 const ROCKET_3D_IMG = require("./assets/pointers/rocket_3d.png");
+const ROCKET_3D_DARK_IMG = require("./assets/pointers/rocket_3d_dark.png");
 const ROCKET_FLAME_IMG = require("./assets/pointers/rocket_flame.png");
 
 export function CatPointerView({ speedKmh = 0, catching = false, size = 68 }) {
@@ -141,7 +142,7 @@ export function ComicMissileView({ speedKmh = 0, exploding = false, dark = false
       {flameH > 0 && (
         <Image source={ROCKET_FLAME_IMG} style={{ position: "absolute", top: size + 2, width: Math.round(size * 0.42), height: flameH, resizeMode: "contain", transform: [{ scaleX: tick === 0 ? 1.06 : 0.94 }] }} />
       )}
-      <Image source={ROCKET_3D_IMG} style={{ width: size + 12, height: size + 12, resizeMode: "contain", tintColor: dark ? "#90A4AE" : undefined }} />
+      <Image source={dark ? ROCKET_3D_DARK_IMG : ROCKET_3D_IMG} style={{ width: size + 14, height: size + 14, resizeMode: "contain" }} />
     </View>
   );
 }
