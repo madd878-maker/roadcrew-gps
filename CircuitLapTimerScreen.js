@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import TelemetrySensorsPanel from './TelemetrySensorsPanel';
 import ObdLivePanel from './ObdLivePanel';
 import LapAnalysisCard from './LapAnalysisCard';
+import PocketModeOverlay, { PocketLockShield } from './PocketModeOverlay';
 
 export default function CircuitLapTimerScreen({
   activeCircuit, isLandscape, t, styles, formatTime, languageCode,
@@ -22,6 +23,9 @@ export default function CircuitLapTimerScreen({
     );
   })() : null;
 
+  const [pocketSelector, setPocketSelector] = React.useState(false);
+  const [pocketMode, setPocketMode] = React.useState(null);
+  const isMoto = vehicleType !== 'cotxe';
   const lapNum = Math.max(1, circuitLapCount || (circuitLapRunning ? 1 : 0));
   const lapTag = languageCode === 'es' ? `VUELTA ${lapNum}` : `VOLTA ${lapNum}`;
 
@@ -74,7 +78,7 @@ export default function CircuitLapTimerScreen({
               <View style={[styles.lapTimeCard, styles.currentLapCard, { padding: 10, marginBottom: 8 }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><TouchableOpacity onPress={onExit} style={{ padding: 2 }}><Ionicons name="arrow-back" size={18} color="#00E676" /></TouchableOpacity><Text style={styles.lapTimeLabel}>{t.currentLap}</Text></View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{deltaBadge}<View style={{ backgroundColor: '#00E676', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 11 }}>{lapTag}</Text></View></View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{isMoto && (<TouchableOpacity onPress={() => setPocketSelector(true)} style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}><Ionicons name="eye-off-outline" size={14} color="#00E676" /></TouchableOpacity>)}{deltaBadge}<View style={{ backgroundColor: '#00E676', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 11 }}>{lapTag}</Text></View></View>
                 </View>
                 <Text style={[styles.currentLapTime, { fontSize: 30 }]}>{formatTime(currentCircuitLapMs)}</Text>
               </View>
@@ -103,7 +107,7 @@ export default function CircuitLapTimerScreen({
             <View style={[styles.lapTimeCard, styles.currentLapCard]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><TouchableOpacity onPress={onExit} style={{ padding: 2 }}><Ionicons name="arrow-back" size={18} color="#00E676" /></TouchableOpacity><Text style={styles.lapTimeLabel}>{t.currentLap}</Text></View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{deltaBadge}<View style={{ backgroundColor: '#00E676', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 }}><Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 12 }}>{lapTag}</Text></View></View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{isMoto && (<TouchableOpacity onPress={() => setPocketSelector(true)} style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}><Ionicons name="eye-off-outline" size={14} color="#00E676" /></TouchableOpacity>)}{deltaBadge}<View style={{ backgroundColor: '#00E676', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 }}><Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 12 }}>{lapTag}</Text></View></View>
               </View>
               <Text style={styles.currentLapTime}>{formatTime(currentCircuitLapMs)}</Text>
             </View>
@@ -121,6 +125,8 @@ export default function CircuitLapTimerScreen({
             </View>
           </ScrollView>
         )}
+        <PocketModeOverlay selectorVisible={pocketSelector} onCloseSelector={() => setPocketSelector(false)} languageCode={languageCode} onSelectMode={(m) => { setPocketSelector(false); setPocketMode(m); }} />
+        <PocketLockShield mode={pocketMode} languageCode={languageCode} onUnlock={() => setPocketMode(null)} />
       </View>
     </Modal>
   );
