@@ -1,6 +1,11 @@
 const fs = require("fs");
 const path = require("path");
-const { withAndroidManifest, withDangerousMod, withGradleProperties } = require("@expo/config-plugins");
+const {
+  withAndroidManifest,
+  withDangerousMod,
+  withGradleProperties,
+  withMainApplication,
+} = require("@expo/config-plugins");
 
 module.exports = function withAndroidAuto(config) {
   config = withGradleProperties(config, (cfg) => {
@@ -12,6 +17,19 @@ module.exports = function withAndroidAuto(config) {
       const idx = cfg.modResults.findIndex((item) => item.type === "property" && item.key === p.key);
       if (idx >= 0) cfg.modResults[idx] = p;
       else cfg.modResults.push(p);
+    }
+    return cfg;
+  });
+
+  config = withMainApplication(config, (cfg) => {
+    let contents = cfg.modResults.contents;
+    const pkgClass = "com.margelo.nitro.swe.iternio.reactnativeautoplay.ReactNativeAutoPlayPackage";
+    if (!contents.includes(pkgClass)) {
+      contents = contents.replace(
+        "PackageList(this).packages.apply {",
+        `PackageList(this).packages.apply {\n          if (none { it is ${pkgClass} }) { add(${pkgClass}()) }`
+      );
+      cfg.modResults.contents = contents;
     }
     return cfg;
   });
