@@ -59,7 +59,8 @@ function createAndroidAutoAdapter() {
     try {
       const AutoPlay = require('@iternio/react-native-auto-play');
       const AndroidAutoRoot = require('./AndroidAutoRoot').default;
-      const { MapTemplate, HybridAutoPlay } = AutoPlay;
+      const MapTemplate = AutoPlay.MapTemplate;
+      const HybridAutoPlay = AutoPlay.HybridAutoPlay;
       if (!MapTemplate || !HybridAutoPlay) {
         console.log('AA_TRACE: missing MapTemplate/HybridAutoPlay');
         return;
@@ -70,15 +71,16 @@ function createAndroidAutoAdapter() {
           onStopNavigation: () => {},
         });
       }
-      console.log('AA_TRACE: pushRoot id=', mapTemplate.id, 'conn=', HybridAutoPlay.isConnected());
+      const conn = HybridAutoPlay.isConnected();
+      console.log('AA_TRACE: pushRoot id=', mapTemplate.id, 'conn=', conn);
       await HybridAutoPlay.setRootTemplate(mapTemplate.id);
-      if (!pushed && HybridAutoPlay.pushTemplate) {
+      if (!pushed) {
         pushed = true;
         await HybridAutoPlay.pushTemplate(mapTemplate.id);
       }
       console.log('AA_TRACE: pushRoot OK');
     } catch (e) {
-      console.log('AA_TRACE: ERR=', String(e?.message || e));
+      console.log('AA_TRACE: ERR=', String(e && e.message ? e.message : e));
     }
   };
 
@@ -87,29 +89,30 @@ function createAndroidAutoAdapter() {
     start: (getActions) => {
       if (getActions) autoActions = getActions();
       try {
-        const { HybridAutoPlay } = require('@iternio/react-native-auto-play');
-        console.log('AA_TRACE: start conn=', HybridAutoPlay?.isConnected?.());
-        const cleanup = HybridAutoPlay?.addListener?.('didConnect', () => {
+        const HybridAutoPlay = require('@iternio/react-native-auto-play').HybridAutoPlay;
+        const conn = HybridAutoPlay.isConnected();
+        console.log('AA_TRACE: start conn=', conn);
+        const cleanup = HybridAutoPlay.addListener('didConnect', () => {
           pushed = false;
           console.log('AA_TRACE: didConnect');
           setTimeout(pushRoot, 350);
         });
         [400, 1500, 3000].forEach((ms) => setTimeout(() => {
-          try { if (HybridAutoPlay?.isConnected?.()) pushRoot(); } catch {}
+          try { if (HybridAutoPlay.isConnected()) pushRoot(); } catch {}
         }, ms));
         return () => { if (typeof cleanup === 'function') cleanup(); };
       } catch (e) {
-        console.log('AA_TRACE: start ERR=', String(e?.message || e));
+        console.log('AA_TRACE: start ERR=', String(e && e.message ? e.message : e));
         return () => {};
       }
     },
     setRoute: (coordinates) => {
       if (!mapTemplate || !Array.isArray(coordinates) || coordinates.length < 2) return;
-      try { mapTemplate.updateRoutes ? mapTemplate.updateRoutes([{ coordinates }]) : mapTemplate.setRoute?.({ coordinates }); } catch {}
+      try { mapTemplate.updateRoutes ? mapTemplate.updateRoutes([{ coordinates }]) : mapTemplate.setRoute && mapTemplate.setRoute({ coordinates }); } catch {}
     },
     clearRoute: () => {
       if (!mapTemplate) return;
-      try { mapTemplate.updateRoutes ? mapTemplate.updateRoutes([]) : mapTemplate.clearRoute?.(); } catch {}
+      try { mapTemplate.updateRoutes ? mapTemplate.updateRoutes([]) : mapTemplate.clearRoute && mapTemplate.clearRoute(); } catch {}
     },
   };
 }
