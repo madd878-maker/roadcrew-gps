@@ -899,6 +899,7 @@ function RoadCrewApp() {
   const [postRouteSummary, setPostRouteSummary] = useState(null);
   const [mapPocketSelector, setMapPocketSelector] = useState(false);
   const [mapPocketMode, setMapPocketMode] = useState(null);
+  const [pocketOnRouteStart, setPocketOnRouteStart] = useState(null);
   const activeSessionSetupRef = useRef(null);
   const [gpsHz, setGpsHz] = useState(1);
   const lastGpsTickRef = useRef(0);
@@ -5600,11 +5601,6 @@ useEffect(() => {
                 <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15 }}>{formatDuration(routeInfo.durationSeconds)} · {formatDistanceMeters(routeInfo.distanceMeters)}</Text>
                 <Text style={{ color: '#8A94A6', fontSize: 12 }} numberOfLines={1}>{routeNodes.filter((n) => n.type === 'stop').length} {languageCode === 'es' ? 'paradas' : 'parades'} · {routeNodes.filter((n) => n.type === 'via').length} {languageCode === 'es' ? 'puntos de paso' : 'punts de pas'}</Text>
               </View>
-              {((vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto') !== 'cotxe' && (
-                <TouchableOpacity accessibilityRole="button" style={[styles.navStartButton, { paddingHorizontal: 12, backgroundColor: "#151921", borderWidth: 1.5, borderColor: "#00E676" }]} onPress={() => setMapPocketSelector(true)}>
-                  <Ionicons name="eye-off-outline" size={20} color="#00E676" />
-                </TouchableOpacity>
-              )}
               <TouchableOpacity accessibilityRole="button" style={[styles.navStartButton, { paddingHorizontal: 16, backgroundColor: "#151921", borderWidth: 1.5, borderColor: "#00E676" }]} onPress={() => setRouteMenuVisible(true)}>
                 <Ionicons name="options-outline" size={20} color="#00E676" />
                 <Text style={[styles.navStartText, { color: '#FFFFFF', fontWeight: '800' }]}>{languageCode === 'es' ? 'Opciones ruta' : 'Opcions ruta'}</Text>
@@ -5896,10 +5892,32 @@ useEffect(() => {
               <Text style={styles.audioSettingsTitle}>{languageCode === 'es' ? 'Opciones de ruta' : 'Opcions de ruta'}</Text>
               <TouchableOpacity style={styles.audioCloseButton} onPress={() => setRouteMenuVisible(false)}><Ionicons name="close-outline" size={22} color="#fff" /></TouchableOpacity>
             </View>
-            <TouchableOpacity style={[styles.menuMasterButton, styles.menuMasterButtonAccent, { marginBottom: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }]} onPress={() => { setRouteMenuVisible(false); handleStartNavigation(); }}>
+            <TouchableOpacity style={[styles.menuMasterButton, styles.menuMasterButtonAccent, { marginBottom: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }]} onPress={() => { setRouteMenuVisible(false); handleStartNavigation(); if (pocketOnRouteStart) setMapPocketMode(pocketOnRouteStart); }}>
               <Ionicons name="navigate" size={20} color="#00E676" />
               <Text style={[styles.menuMasterButtonText, { color: '#FFFFFF' }]}>{languageCode === 'en' ? 'Start route' : languageCode === 'fr' ? 'Démarrer l’itinéraire' : languageCode === 'de' ? 'Route starten' : 'Iniciar ruta'}</Text>
             </TouchableOpacity>
+            {((vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto') !== 'cotxe' && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#0B0D10', borderWidth: 1, borderColor: pocketOnRouteStart ? '#00E676' : '#252C3A', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                  <Ionicons name="eye-off-outline" size={20} color={pocketOnRouteStart ? '#00E676' : '#8A94A6'} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>{languageCode === 'es' ? 'Modo Bolsillo' : languageCode === 'en' ? 'Pocket Mode' : 'Mode Butxaca'}</Text>
+                    <Text style={{ color: '#8A94A6', fontSize: 11 }} numberOfLines={1}>
+                      {pocketOnRouteStart === 'tft' ? 'Mirroring TFT (1%)' : pocketOnRouteStart === 'oled' ? (languageCode === 'es' ? 'Negro OLED' : 'Negre OLED') : (languageCode === 'es' ? 'Activar al iniciar ruta' : 'Activar en iniciar ruta')}
+                    </Text>
+                  </View>
+                </View>
+                <Switch
+                  value={Boolean(pocketOnRouteStart)}
+                  onValueChange={(val) => {
+                    if (!val) { setPocketOnRouteStart(null); setMapPocketMode(null); }
+                    else { setRouteMenuVisible(false); setMapPocketSelector(true); }
+                  }}
+                  trackColor={{ false: '#252C3A', true: '#00E676' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+            )}
             <TouchableOpacity style={[styles.menuOptionItem, { marginBottom: 14, borderColor: '#00E676', borderWidth: 1 }]} onPress={() => { setRouteMenuVisible(false); setAddStopModalVisible(true); }}>
               <Ionicons name="flag-outline" size={20} color="#FFB300" style={styles.optionIcon} />
               <Text style={styles.menuOptionText}>{languageCode === 'es' ? 'Añadir paradas / Gestionar puntos' : 'Afegir parades / Gestionar punts'}</Text>
@@ -7742,7 +7760,7 @@ useEffect(() => {
       </Modal>
       <TrackSetupModal visible={Boolean(pendingSetupCircuit)} vehicle={vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0]} circuitName={pendingSetupCircuit?.rawName || pendingSetupCircuit?.nom || pendingSetupCircuit?.name} weatherTempC={mapWeather?.temperatureC ?? null} languageCode={languageCode} onSkip={() => pendingSetupCircuit && launchCircuitLapTimer(pendingSetupCircuit, null)} onConfirm={(data) => pendingSetupCircuit && launchCircuitLapTimer(pendingSetupCircuit, data)} />
       <ObdConfigModal visible={obdConfigVisible} onClose={() => setObdConfigVisible(false)} languageCode={languageCode} selectedMetrics={obdSelectedMetrics} onChangeMetrics={setObdSelectedMetrics} />
-      <PocketModeOverlay selectorVisible={mapPocketSelector} onCloseSelector={() => setMapPocketSelector(false)} languageCode={languageCode} onSelectMode={(m) => { setMapPocketSelector(false); setMapPocketMode(m); }} />
+      <PocketModeOverlay selectorVisible={mapPocketSelector} onCloseSelector={() => setMapPocketSelector(false)} languageCode={languageCode} onSelectMode={(m) => { setMapPocketSelector(false); setPocketOnRouteStart(m); if (mapMode === 'route') setMapPocketMode(m); else setRouteMenuVisible(true); }} />
       <PocketLockShield mode={mapPocketMode} languageCode={languageCode} onUnlock={() => setMapPocketMode(null)} />
       <RouteSummaryModal route={postRouteSummary} languageCode={languageCode} onClose={() => setPostRouteSummary(null)} />
       <MotorAgendaModal
