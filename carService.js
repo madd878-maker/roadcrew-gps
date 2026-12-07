@@ -73,8 +73,8 @@ function createAndroidAutoAdapter() {
     const pushRoot = async () => {
       try {
         const tpl = ensureTemplate();
-        if (tpl && typeof tpl.setRootTemplate === 'function') {
-          await tpl.setRootTemplate();
+        if (tpl && HybridAutoPlay?.setRootTemplate) {
+          await HybridAutoPlay.setRootTemplate(tpl.id);
         }
       } catch (e) { console.warn('Android Auto pushRoot:', e); }
     };
@@ -87,9 +87,9 @@ function createAndroidAutoAdapter() {
         started = true;
         if (!MapTemplate || !HybridAutoPlay) return () => {};
         ensureTemplate();
-        const sub1 = HybridAutoPlay.addListener?.('didConnect', pushRoot);
-        if (HybridAutoPlay.isConnected?.()) pushRoot();
-        return () => { sub1?.remove?.(); started = false; };
+        const cleanup = HybridAutoPlay.addListener('didConnect', () => { pushRoot(); });
+        if (HybridAutoPlay.isConnected()) pushRoot();
+        return () => { if (typeof cleanup === 'function') cleanup(); started = false; };
       },
       setRoute: (coordinates) => {
         if (!mapTemplate || !Array.isArray(coordinates) || coordinates.length < 2) return;
