@@ -161,11 +161,27 @@ export function CrosshairDestinationView({ size = 44 }) {
   );
 }
 
+function getHudArrowAngle(iconName) {
+  const n = String(iconName || "").toLowerCase();
+  if (n.includes("u-turn")) return 180;
+  if (n.includes("top-left") || n.includes("slight-left")) return -45;
+  if (n.includes("top-right") || n.includes("slight-right")) return 45;
+  if (n.includes("bottom-left") || n.includes("sharp-left")) return -135;
+  if (n.includes("bottom-right") || n.includes("sharp-right")) return 135;
+  if (n.includes("left")) return -90;
+  if (n.includes("right")) return 90;
+  return 0;
+}
+
 export function HudManeuverPointerView({ styleType = "neon", iconName = "arrow-up-bold", distanceM = null, hasRoute = false, heading = 0, size = 76 }) {
   const [pulse, setPulse] = useState(false);
   const d = typeof distanceM === "number" && Number.isFinite(distanceM) ? Math.max(0, Math.round(distanceM)) : null;
   const urgent = hasRoute && d !== null && d <= 55;
-  const warn = hasRoute && d !== null && d > 55 && d <= 160;
+  const near = hasRoute && d !== null && d > 55 && d <= 105;
+  const warn = hasRoute && d !== null && d > 105 && d <= 180;
+  const signBg = urgent ? "#EF4444" : near ? "#FB923C" : warn ? "#FACC15" : "#FFFFFF";
+  const signText = urgent ? "#FFFFFF" : "#0F172A";
+  const signBorder = urgent ? "#7F1D1D" : near ? "#9A3412" : warn ? "#854D0E" : "#0F172A";
 
   useEffect(() => {
     if (!urgent) { setPulse(false); return; }
@@ -173,19 +189,77 @@ export function HudManeuverPointerView({ styleType = "neon", iconName = "arrow-u
     return () => clearInterval(t);
   }, [urgent]);
 
-  const distLabel = !hasRoute || d === null ? `${Math.round(heading || 0)}°` : d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${d} m`;
-  const isRoad = styleType === "road";
-  const accent = urgent ? "#FF3B30" : warn ? "#FFAB00" : isRoad ? "#2979FF" : "#00E676";
-  const bg = isRoad ? "#F8FAFC" : "#0B0D10";
-  const arrowColor = urgent ? "#FF3B30" : warn ? "#FF6D00" : isRoad ? "#0D47A1" : "#00E676";
+  const iconLow = String(iconName || "").toLowerCase();
+  const turnCallout = iconLow.includes("roundabout") ? "ROTONDA!" : iconLow.includes("u-turn") ? "CANVI SENTIT!" : iconLow.includes("ramp") || iconLow.includes("fork") ? "DESVIAMENT!" : "GIRA ARA!";
+  const distLabel = urgent ? turnCallout : !hasRoute || d === null ? `${Math.round(heading || 0)}°` : d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${d} m`;
+  const isBlue = styleType === "road";
+  const angle = hasRoute ? getHudArrowAngle(iconName) : 0;
+
+  // Paleta 3D esmaltada (Vermell rubí intens vs Blau cobalt elèctric)
+  const cTop = isBlue ? "#60A5FA" : "#FF6B6B";
+  const cMid = isBlue ? "#1D4ED8" : "#DC2626";
+  const cDark = isBlue ? "#0F296E" : "#7F1D1D";
+  const cSide = isBlue ? "#091845" : "#450A0A";
+  const cRim = isBlue ? "#93C5FD" : "#FCA5A5";
+  const badgeBorder = urgent ? "#FF3B30" : warn ? "#FFAB00" : isBlue ? "#3B82F6" : "#EF4444";
+  const arrowBox = Math.round(size * 0.78);
 
   return (
-    <View style={{ width: size + 22, height: size + 26, alignItems: "center", justifyContent: "center", transform: [{ scale: urgent && pulse ? 1.08 : 1 }] }}>
-      <View style={{ backgroundColor: urgent ? "#FF3B30" : "#151921", borderWidth: 1.5, borderColor: accent, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1, marginBottom: 3 }}>
-        <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 11 }}>{distLabel}</Text>
+    <View style={{ width: size + 24, height: size + 30, alignItems: "center", justifyContent: "center", transform: [{ scale: urgent && pulse ? 1.1 : 1 }] }}>
+      <View style={{ backgroundColor: signBg, borderWidth: 1.8, borderColor: signBorder, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 1.5, marginBottom: 3, shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 3, elevation: 4 }}>
+        <Text style={{ color: signText, fontWeight: "900", fontSize: 11, letterSpacing: 0.2 }}>{distLabel}</Text>
       </View>
-      <View style={{ width: size * 0.64, height: size * 0.64, borderRadius: isRoad ? size * 0.32 : 14, backgroundColor: bg, borderWidth: 2.5, borderColor: accent, alignItems: "center", justifyContent: "center" }}>
-        <MaterialCommunityIcons name={hasRoute ? iconName : "navigation"} size={Math.round(size * 0.38)} color={arrowColor} />
+      <View style={{ width: arrowBox, height: arrowBox, alignItems: "center", justifyContent: "center", transform: [{ rotate: `${angle}deg` }] }}>
+        <Svg width={arrowBox} height={arrowBox} viewBox="0 0 100 100">
+          <Defs>
+            <LinearGradient id={isBlue ? "gFaceBlue" : "gFaceRed"} x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={cTop} />
+              <Stop offset="0.45" stopColor={cMid} />
+              <Stop offset="1" stopColor={cDark} />
+            </LinearGradient>
+            <LinearGradient id={isBlue ? "gBevelBlue" : "gBevelRed"} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.85" />
+              <Stop offset="0.4" stopColor={cRim} stopOpacity="0.95" />
+              <Stop offset="1" stopColor={cDark} stopOpacity="1" />
+            </LinearGradient>
+            <LinearGradient id={isBlue ? "gSideBlue" : "gSideRed"} x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={cDark} />
+              <Stop offset="1" stopColor={cSide} />
+            </LinearGradient>
+          </Defs>
+          {/* Ombra projectada suau */}
+          <Ellipse cx="53" cy="91" rx="22" ry="6" fill="#000000" opacity="0.38" />
+          {/* Bloc d'extrusió 3D (profunditat lateral i inferior) */}
+          <Path
+            d="M54 11 L87 48 L70 48 L70 89 L38 89 L38 48 L21 48 Z"
+            fill={`url(#${isBlue ? "gSideBlue" : "gSideRed"})`}
+            stroke={cSide}
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+          {/* Bisell exterior metàl·lic brillant */}
+          <Path
+            d="M48 7 L82 44 L64 44 L64 84 L32 84 L32 44 L14 44 Z"
+            fill={`url(#${isBlue ? "gBevelBlue" : "gBevelRed"})`}
+            stroke={cDark}
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          {/* Cara frontal esmaltada enfonsada (estil bloc 3D emmarcat) */}
+          <Path
+            d="M48 14 L73 41 L58 41 L58 79 L38 79 L38 41 L23 41 Z"
+            fill={`url(#${isBlue ? "gFaceBlue" : "gFaceRed"})`}
+            stroke={cDark}
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          {/* Reflex especular superior tipus esmaltat */}
+          <Path
+            d="M48 16 L67 37 L55 37 L55 52 L41 44 L41 37 L29 37 Z"
+            fill="#FFFFFF"
+            opacity="0.24"
+          />
+        </Svg>
       </View>
     </View>
   );
