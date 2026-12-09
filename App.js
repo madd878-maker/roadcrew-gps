@@ -7051,10 +7051,10 @@ useEffect(() => {
               )}
               {subSeccio === 'principal' ? (
                 <View style={[styles.menuBrandContainer, isLandscape ? { justifyContent: 'center', paddingRight: 42 } : { flex: 1, justifyContent: 'center', paddingLeft: 28 }]}>
-                  <View style={[styles.menuBrandLogoBox, isLandscape && { width: 58, height: 42, borderRadius: 10, marginRight: 10 }]}>
+                  <View style={[styles.menuBrandLogoBox, { backgroundColor: '#0B0D10', borderWidth: 0, overflow: 'visible' }, isLandscape && { width: 64, height: 42, marginRight: 10 }]}>
                     <Image
-                      source={require('./assets/logo.png')}
-                      style={[styles.menuBrandLogo, isLandscape && { width: 54, height: 38, transform: [{ scale: 1.45 }] }]}
+                      source={require('./assets/logo_original_transparent.png')}
+                      style={{ width: isLandscape ? 64 : 74, height: isLandscape ? 46 : 54, resizeMode: 'contain' }}
                       accessible={false}
                     />
                   </View>
