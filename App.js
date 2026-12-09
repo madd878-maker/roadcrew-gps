@@ -7770,8 +7770,8 @@ useEffect(() => {
                           marginBottom: 14,
                         }}
                       />
-                      {savedRoutes.filter((route) => matchesRoute(route, routeSearchText)).map((route) => (
-                      <View key={String(route.id)} style={{ backgroundColor: '#151921', borderRadius: 14, borderWidth: 1, borderColor: '#252C3A', padding: 10, marginBottom: 14 }}>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>{savedRoutes.filter((route) => matchesRoute(route, routeSearchText)).map((route) => (
+                      <View key={String(route.id)} style={{ width: isLandscape ? '48.8%' : '100%', backgroundColor: '#151921', borderRadius: 14, borderWidth: 1, borderColor: '#252C3A', padding: 10, marginBottom: 12 }}>
                         <View style={[styles.menuOptionItem, { flexDirection: 'row', alignItems: 'center', marginBottom: 0, borderWidth: 0, paddingHorizontal: 4 }]}>
                           <TouchableOpacity
                             accessibilityRole="button"
@@ -7819,7 +7819,7 @@ useEffect(() => {
                           </TouchableOpacity>
                         )}
                       </View>
-                    ))}
+                    ))}</View>
                     </>
                   )}
                 </View>
