@@ -7033,8 +7033,8 @@ useEffect(() => {
         onDismiss={handleMenuDismiss}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.menuContainer, isLandscape && { paddingTop: 34, paddingBottom: 6, paddingHorizontal: 14 }, subSeccio === 'mural' && { paddingHorizontal: 0 }]}>
-            <View style={styles.menuHeader}>
+          <View style={[styles.menuContainer, isLandscape && { paddingTop: 10, paddingBottom: 4, paddingHorizontal: 14 }, subSeccio === 'mural' && { paddingHorizontal: 0 }]}>
+            <View style={[styles.menuHeader, isLandscape && { paddingBottom: 4, marginBottom: 4 }, isLandscape && subSeccio === 'principal' && { flexDirection: 'row-reverse' }]}>
               {subSeccio !== 'principal' && (
                 <TouchableOpacity
                   accessibilityRole="button"
@@ -7050,8 +7050,8 @@ useEffect(() => {
                 </TouchableOpacity>
               )}
               {subSeccio === 'principal' ? (
-                <View style={[styles.menuBrandContainer, isLandscape ? { justifyContent: 'center', paddingLeft: 42 } : { flex: 1, justifyContent: 'center', paddingLeft: 28 }]}>
-                  <View style={[styles.menuBrandLogoBox, isLandscape && { width: 52, height: 52, borderRadius: 12, marginRight: 12 }]}>
+                <View style={[styles.menuBrandContainer, isLandscape ? { justifyContent: 'center', paddingRight: 42 } : { flex: 1, justifyContent: 'center', paddingLeft: 28 }]}>
+                  <View style={[styles.menuBrandLogoBox, isLandscape && { width: 36, height: 36, borderRadius: 9, marginRight: 10 }]}>
                     <Image
                       source={require('./assets/logo.png')}
                       style={[styles.menuBrandLogo, isLandscape && { transform: [{ scale: 2.05 }] }]}
