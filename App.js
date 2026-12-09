@@ -1,3 +1,4 @@
+import * as Updates from 'expo-updates';
 /* eslint-disable no-undef, react-hooks/exhaustive-deps, react-hooks/immutability */
 import Svg, { Line, Rect, G, Path, Circle as SvgCircle, Defs, ClipPath } from 'react-native-svg';
 import { SPAIN_RADARS } from './radarsDatabase';
@@ -33,7 +34,7 @@ import SocialCrew from './ModulSocialRoadCrew';
 import CommunityRoutesScreen, { getCommunityRouteTexts } from './CommunityRoutesScreen';
 import IntercomScreen from './IntercomScreen';
 import { buildRecordedRoute, validCoordinate, validRoute as validCommunityRoute, matchesRoute } from './communityRoutes';
-import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, publishOnlineRoute, publishRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation, syncRouteNavigationStart, syncRouteNavigationStop, syncRoutePauseState, syncNextStepIndex, syncRouteReroute, subscribeRouteNavigationState, createGroupIntercomRoom, getGroupIntercomCode, subscribeToGroupIntercomCode, updateGroupMemberIntercomStatus, subscribeToGroupMembersIntercomStatus, backupSavedRoutesToCloud, restoreSavedRoutesFromCloud, subscribeToSavedRoutesSync } from './firestoreSocial';
+import { clearRouteEmergencyAlert, createWallPost, ensureAuthenticatedUid, inviteFriendsToActiveRoute, leaveActiveRouteGroup, publishCircuitLapRecord, publishCommunityCircuit, uploadUserAvatar, uploadVehiclePhoto, syncUserGarageToCloud, publishOnlineRoute, publishRouteHazard, setRouteEmergencyAlert, setRouteFuelStop, subscribeCollection, subscribeLiveRiders, updateLiveRiderLocation, syncRouteNavigationStart, syncRouteNavigationStop, syncRoutePauseState, syncNextStepIndex, syncRouteReroute, subscribeRouteNavigationState, createGroupIntercomRoom, getGroupIntercomCode, subscribeToGroupIntercomCode, updateGroupMemberIntercomStatus, subscribeToGroupMembersIntercomStatus, backupSavedRoutesToCloud, restoreSavedRoutesFromCloud, subscribeToSavedRoutesSync } from './firestoreSocial';
 import { inicialitzarNotificacions, dispararNotificacioLocal } from './pushNotifications';
 import { carService, updateAutoState } from './carService';
 import { CatPointerView, MouseDestinationView, DogPointerView, ParkDestinationView, ComicMissileView, CrosshairDestinationView, HudManeuverPointerView, MotoRiderPointerView, RallyDriftPointerView, UfoPointerView, PacRiderPointerView } from './AnimatedPointers';
@@ -122,21 +123,29 @@ async function getMigratedStorageItem(key) {
 
 async function readRouteHistory() {
   const stored = await getMigratedStorageItem(ROUTES_HISTORY_STORAGE_KEY);
-  const routes = stored === null ? [] : JSON.parse(stored);
-  if (!Array.isArray(routes)) throw new Error('Invalid saved route history.');
-  const ids = new Set();
-  for (const route of routes) {
-    if (!route || !['string', 'number'].includes(typeof route.id)
-      || (typeof route.id === 'number' && !Number.isFinite(route.id))
-      || !String(route.id).trim() || ids.has(String(route.id))
-      || typeof route.name !== 'string' || !route.name.trim()
-      || (!validCommunityRoute(route) && !validCoordinate(route))
-      || (route.description !== undefined && typeof route.description !== 'string')) {
-      throw new Error('Invalid saved route.');
-    }
-    ids.add(String(route.id));
+  if (stored === null) return [];
+  let routes;
+  try {
+    routes = JSON.parse(stored);
+  } catch {
+    return [];
   }
-  return routes;
+  if (!Array.isArray(routes)) return [];
+  const ids = new Set();
+  const validList = [];
+  for (const raw of routes) {
+    if (!raw || !['string', 'number'].includes(typeof raw.id)) continue;
+    const idStr = String(raw.id).trim();
+    if (!idStr || ids.has(idStr)) continue;
+    if (typeof raw.name !== 'string' || !raw.name.trim()) continue;
+    if (!validCommunityRoute(raw) && !validCoordinate(raw)) continue;
+    ids.add(idStr);
+    validList.push({
+      ...raw,
+      description: typeof raw.description === 'string' ? raw.description : '',
+    });
+  }
+  return validList;
 }
 
 
@@ -462,6 +471,28 @@ function RoadCrewApp() {
   const mapRef = useRef(null);
   const [followUser, setFollowUser] = useState(true);
   const followUserRef = useRef(true);
+
+  useEffect(() => {
+    if (__DEV__) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await Updates.checkForUpdateAsync();
+        if (!res?.isAvailable || cancelled) return;
+        await Updates.fetchUpdateAsync();
+        if (cancelled || navigationRouteRef.current !== null) return;
+        Alert.alert(
+          'Nova actualització disponible',
+          'S’ha descarregat una millora de RoadCrew. Vols aplicar-la ara?',
+          [
+            { text: 'Més tard', style: 'cancel' },
+            { text: 'Aplicar ara', onPress: () => { Updates.reloadAsync().catch(() => {}); } },
+          ]
+        );
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, []);
   const navigationRouteRef = useRef(null);
   useEffect(() => {
     followUserRef.current = followUser;
@@ -641,12 +672,15 @@ function RoadCrewApp() {
   const handleToggleObdPanel = (val) => { setObdPanelEnabled(val); AsyncStorage.setItem('roadcrew_obd_panel_enabled', String(val)).catch(() => {}); };
   const [obdConfigVisible, setObdConfigVisible] = useState(false);
   const [obdSelectedMetrics, setObdSelectedMetrics] = useState(['oilT', 'coolT', 'oilP', 'boost', 'rpm']);
+  const [obdUnits, setObdUnits] = useState({ speed: 'kmh', pressure: 'bar', temp: 'C', fuel: 'l100' });
+  useEffect(() => { AsyncStorage.getItem('roadcrew_obd_units').then((r) => { if (r) { try { setObdUnits((prev) => ({ ...prev, ...JSON.parse(r) })); } catch {} } }).catch(() => {}); }, []);
   useEffect(() => { AsyncStorage.getItem('roadcrew_obd_metrics').then((raw) => { if (raw) { try { setObdSelectedMetrics(JSON.parse(raw)); } catch {} } }).catch(() => {}); }, []);
   const [driverName, setDriverName] = useState('');
   const [driverAvatarUrl, setDriverAvatarUrl] = useState('');
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [vehicles, setVehicles] = useState([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState(null);
+  const [vehicleFormModal, setVehicleFormModal] = useState(null);
   const [profileReady, setProfileReady] = useState(false);
   const [modeCorbes, setModeCorbes] = useState(false);
   const [avoidHighways, setAvoidHighways] = useState(false);
@@ -655,6 +689,37 @@ function RoadCrewApp() {
   const [placeCandidates, setPlaceCandidates] = useState([]);
   const [location, setLocation] = useState(initialLocation);
   const [userLocation, setUserLocation] = useState(null);
+  const [smoothUserLocation, setSmoothUserLocation] = useState(null);
+  const latestGpsSampleRef = useRef(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const sample = latestGpsSampleRef.current;
+      if (!sample) return;
+      const elapsedSec = Math.min(1.05, Math.max(0, (Date.now() - sample.ts) / 1000));
+      let targetLat = sample.latitude;
+      let targetLon = sample.longitude;
+      if (sample.speedMps > 1.2 && Number.isFinite(sample.heading)) {
+        const distM = sample.speedMps * elapsedSec;
+        const rad = (sample.heading * Math.PI) / 180;
+        const dLat = (distM * Math.cos(rad)) / 111320;
+        const dLon = (distM * Math.sin(rad)) / (111320 * Math.max(0.2, Math.cos((sample.latitude * Math.PI) / 180)));
+        targetLat += dLat;
+        targetLon += dLon;
+      }
+      setSmoothUserLocation((prev) => {
+        if (!prev) return { latitude: targetLat, longitude: targetLon };
+        const gapM = getDistanceKm(prev, { latitude: targetLat, longitude: targetLon }) * 1000;
+        if (gapM > 120 || gapM < 0.05) return { latitude: targetLat, longitude: targetLon };
+        const alpha = 0.35;
+        return {
+          latitude: prev.latitude + (targetLat - prev.latitude) * alpha,
+          longitude: prev.longitude + (targetLon - prev.longitude) * alpha,
+        };
+      });
+    }, 50);
+    return () => clearInterval(timer);
+  }, []);
   const [headingUp, setHeadingUp] = useState(true);
   const headingUpRef = useRef(true);
   const [speedKmh, setSpeedKmh] = useState(0);
@@ -713,6 +778,7 @@ function RoadCrewApp() {
   const [myOnlineFriends, setMyOnlineFriends] = useState([]);
   const [selectedInviteFriendUids, setSelectedInviteFriendUids] = useState([]);
   const [inviteFriendsPickerOpen, setInviteFriendsPickerOpen] = useState(false);
+  const [shareRoutePickerOpen, setShareRoutePickerOpen] = useState(false);
   const [incomingRouteInvite, setIncomingRouteInvite] = useState(null);
   const [dismissedInviteGroupIds, setDismissedInviteGroupIds] = useState([]);
   useEffect(() => {
@@ -856,7 +922,7 @@ function RoadCrewApp() {
     
     return () => {
       isMounted = false;
-      unsubscribe?.();
+      if (typeof unsubscribe === 'function') unsubscribe(); else Promise.resolve(unsubscribe).then((fn) => typeof fn === 'function' && fn()).catch(() => {});
     };
   }, [currentUserUidRef.current]);
 
@@ -1148,6 +1214,13 @@ function RoadCrewApp() {
     profileSaveQueueRef.current = profileSaveQueueRef.current.then(async () => {
       try {
         await AsyncStorage.setItem(DRIVER_PROFILE_STORAGE_KEY, serializedProfile);
+        const activeV = vehicles.find((item) => item.id === selectedVehicleId);
+        void syncUserGarageToCloud({
+          name: driverName,
+          vehicle: activeV?.name || '',
+          vehicles,
+          selectedVehicleId,
+        }).catch(() => {});
       } catch (error) {
         Alert.alert(
           t.profileStorageError,
@@ -2170,22 +2243,39 @@ function RoadCrewApp() {
 
   const handleCircuitLocationUpdate = useCallback((coordinates, accuracy) => {
     const lapTimer = activeCircuitTimerRef.current;
-    if (lapTimer.circuit && ['waiting', 'running'].includes(lapTimer.phase)) {
+    if (lapTimer.circuit && ['waiting', 'running', 'paused'].includes(lapTimer.phase)) {
       if (Number.isFinite(accuracy) && accuracy > 50) return;
-      const startDistanceMeters = getDistanceKm(lapTimer.circuit.coordinates[0], coordinates) * 1000;
+      const c0 = lapTimer.circuit.coordinates[0];
+      const c1 = lapTimer.circuit.coordinates[1] || c0;
+      const startDistanceMeters = getDistanceKm(c0, coordinates) * 1000;
+      const prevPt = lapTimer.prevCoord;
+      lapTimer.prevCoord = coordinates;
+      const crossedFinishLine = (() => {
+        if (startDistanceMeters <= CIRCUIT_START_RADIUS_METERS) return true;
+        if (!prevPt || startDistanceMeters > 110) return false;
+        const dLat = (c1.latitude - c0.latitude) || 0.0001;
+        const dLon = (c1.longitude - c0.longitude) || 0.0001;
+        const len = Math.hypot(dLat, dLon) || 1;
+        const span = 0.00018;
+        const pA = { latitude: c0.latitude - (dLon / len) * span, longitude: c0.longitude + (dLat / len) * span };
+        const pB = { latitude: c0.latitude + (dLon / len) * span, longitude: c0.longitude - (dLat / len) * span };
+        return segmentsIntersect(prevPt, coordinates, pA, pB);
+      })();
 
-      if (lapTimer.phase === 'waiting') {
+      if (lapTimer.phase === 'waiting' || lapTimer.phase === 'paused') {
         if (startDistanceMeters > CIRCUIT_START_RADIUS_METERS) {
           lapTimer.hasLeftStart = true;
-        } else if (lapTimer.hasLeftStart) {
+        } else if (lapTimer.hasLeftStart && crossedFinishLine) {
           const now = Date.now();
           lapTimer.phase = 'running';
+          lapTimer.isOutLap = false;
+          lapTimer.pausedElapsedMs = 0;
           lapTimer.hasLeftStart = false;
           lapTimer.startedAt = now;
           lapTimer.splitStartedAt = now;
           lapTimer.nextCheckpoint = 0;
           lapTimer.splitTimes = [];
-          setCircuitLapCount(1);
+          setCircuitLapCount((c) => Math.max(1, c));
           setCircuitLapRunning(true);
           setCurrentCircuitLapMs(0);
           setCurrentCircuitSplits([]);
@@ -2224,7 +2314,7 @@ function RoadCrewApp() {
       const lapTime = Date.now() - lapTimer.startedAt;
       if (
         lapTimer.hasLeftStart &&
-        startDistanceMeters <= CIRCUIT_START_RADIUS_METERS &&
+        crossedFinishLine &&
         lapTime >= MIN_CIRCUIT_DURATION_MS
       ) {
         const now = Date.now();
@@ -2233,9 +2323,13 @@ function RoadCrewApp() {
         }
         const completedSplits = [...lapTimer.splitTimes, now - lapTimer.splitStartedAt];
         const circAvg = lapTimer.speedSamples > 0 ? lapTimer.speedSum / lapTimer.speedSamples : 0;
-        const latestCircuit = recordCircuitLap(lapTimer.circuit, lapTime, completedSplits, { maxSpeedKmh: lapTimer.maxSpeedKmh || 0, avgSpeedKmh: circAvg });
+        if (!lapTimer.isOutLap) {
+          const latestCircuit = recordCircuitLap(lapTimer.circuit, lapTime, completedSplits, { maxSpeedKmh: lapTimer.maxSpeedKmh || 0, avgSpeedKmh: circAvg });
+          lapTimer.circuit = latestCircuit;
+          setCircuitLapCount((c) => c + 1);
+        }
+        lapTimer.isOutLap = false;
         lapTimer.maxSpeedKmh = 0; lapTimer.speedSum = 0; lapTimer.speedSamples = 0;
-        lapTimer.circuit = latestCircuit;
         lapTimer.phase = 'running';
         lapTimer.hasLeftStart = false;
         lapTimer.startedAt = now;
@@ -2387,6 +2481,13 @@ function RoadCrewApp() {
             }
                   setLocation(updatedLocation);
             setUserLocation(updatedLocation);
+            latestGpsSampleRef.current = {
+              latitude: updatedLocation.latitude,
+              longitude: updatedLocation.longitude,
+              speedMps: typeof speed === 'number' && speed > 0 ? speed : 0,
+              heading: headingRef.current,
+              ts: nowTick,
+            };
 
             if (followUserRef.current && mapRef.current) {
               const isNavigating = navigationRouteRef.current !== null;
@@ -2397,7 +2498,7 @@ function RoadCrewApp() {
                   pitch: headingUpRef.current ? (isNavigating ? 45 : 35) : 0,
                   zoom: isNavigating ? 17 : 15,
                 },
-                { duration: 220 },
+                { duration: 950 },
               );
             }
 
@@ -2584,6 +2685,11 @@ function RoadCrewApp() {
   const nextStep = navigationActive ? guidanceSteps[nextStepIndex] : null;
   const nextStepDistanceM = nextStep ? getDistanceKm(location, nextStep.location) * 1000 : 0;
   const lastSpokenThresholdRef = useRef({ stepIndex: -1, bucket: null });
+  const routeNodesRef = useRef([]);
+  const visitedWaypointKeysRef = useRef(new Set());
+  useEffect(() => {
+    routeNodesRef.current = Array.isArray(routeNodes) ? routeNodes : [];
+  }, [routeNodes]);
   const ttsLangRef = useRef(languageCode);
   const availableVoicesRef = useRef([]);
   const [availableVoices, setAvailableVoices] = useState([]);
@@ -2620,7 +2726,12 @@ function RoadCrewApp() {
   const lastSpokenStepAtRef = useRef(0);
   const flushSpeechQueue = useCallback(async () => {
     if (isSpeakingRef.current || speechQueueRef.current.length === 0) return;
-    const nextUtterance = speechQueueRef.current.shift();
+    const rawItem = speechQueueRef.current.shift();
+    if (rawItem && typeof rawItem === 'object' && rawItem.expiresAt > 0 && Date.now() > rawItem.expiresAt) {
+      return;
+    }
+    const nextUtterance = typeof rawItem === 'object' ? rawItem.text : rawItem;
+    if (!nextUtterance) return;
     isSpeakingRef.current = true;
     const gen = ++speechGenRef.current;
     let savedVol = 1.0;
@@ -2678,6 +2789,16 @@ function RoadCrewApp() {
       } catch {}
       if (advance) flushSpeechQueue();
     };
+    try {
+      if (navKeepAlivePlayer) {
+        navKeepAlivePlayer.loop = true;
+        navKeepAlivePlayer.volume = 0.01;
+        navKeepAlivePlayer.play();
+      }
+    } catch {}
+    await new Promise((r) => setTimeout(r, 280));
+    if (speechGenRef.current !== gen) return;
+
     const volumeValue = Math.min(1, Math.max(0.1, Number(savedVol) || 1.0));
     const baseOpts = {
       ...(ttsLangRef.current ? { language: ttsLangRef.current } : {}),
@@ -2700,35 +2821,33 @@ function RoadCrewApp() {
     });
   }, []);
 
-  const enqueueSpeech = useCallback((phrase, { interrupt = false } = {}) => {
+  const enqueueSpeech = useCallback((phrase, { interrupt = false, ttlMs = 0 } = {}) => {
     const clean = String(phrase || '').trim();
     if (!clean) return;
+    const item = { text: clean, expiresAt: ttlMs > 0 ? Date.now() + ttlMs : 0 };
     if (interrupt) {
       speechGenRef.current += 1;
-      speechQueueRef.current = [clean];
+      speechQueueRef.current = [item];
       isSpeakingRef.current = false;
       try { Speech.stop(); } catch {}
       setTimeout(() => flushSpeechQueue(), 90);
       return;
     }
-    speechQueueRef.current = speechQueueRef.current.length >= 1 ? [clean] : [...speechQueueRef.current, clean];
+    // Latest-State Wins: màxim 1 frase pendent substituïble, mai s'acumula cua antiga
+    speechQueueRef.current = [item];
     flushSpeechQueue();
   }, [flushSpeechQueue]);
 
   const speakStep = useCallback(
     (step, distanceM, nextStep = null) => {
       const now = Date.now();
-      if (now - lastSpokenStepAtRef.current < 4500 && distanceM > 70) return;
+      if (now - lastSpokenStepAtRef.current < 3800) return;
       lastSpokenStepAtRef.current = now;
       const instruction = describeStepVoice(step, navTexts);
       const unit = { ca: 'metres', es: 'metros', en: 'meters', fr: 'mètres', de: 'Meter' }[languageCode] || 'meters';
       const roundedDist = distanceM >= 1000 ? `${(distanceM / 1000).toFixed(1)} km` : `${Math.max(50, Math.round(distanceM / 50) * 50)} ${unit}`;
-      let phrase = distanceM > 75 ? `${navTexts.inDistance} ${roundedDist}, ${instruction}` : instruction;
-      if (nextStep && distanceM < 200 && nextStep.type !== 'arrive') {
-        const nextInstruction = describeStepVoice(nextStep, navTexts);
-        phrase += `, ${nextInstruction}`;
-      }
-      enqueueSpeech(phrase, { interrupt: true });
+      const phrase = distanceM > 75 ? `${navTexts.inDistance} ${roundedDist}, ${instruction}` : instruction;
+      enqueueSpeech(phrase, { interrupt: false, ttlMs: 4200 });
     },
     [navTexts, enqueueSpeech, languageCode],
   );
@@ -2740,6 +2859,7 @@ function RoadCrewApp() {
     cleanRouteBeforeFuelRef.current = null;
     lastRerouteAtRef.current = Date.now();
     lastSpokenThresholdRef.current = { stepIndex: 0, bucket: 'start' };
+    visitedWaypointKeysRef.current = new Set();
     setFollowUser(true);
     setNextStepIndex(0);
     setNavigationRoute(routeCoordinates);
@@ -2856,13 +2976,14 @@ function RoadCrewApp() {
       if (distToStepM < 45 && nextStepIndex < guidanceSteps.length - 1) {
         const nextIdx = nextStepIndex + 1;
         const following = guidanceSteps[nextIdx];
+        const nextDistM = getDistanceKm(position, following.location) * 1000;
         setNextStepIndex(nextIdx);
-        lastSpokenThresholdRef.current = { stepIndex: nextIdx, bucket: 'immediate' };
-        speakStep(following, getDistanceKm(position, following.location) * 1000, guidanceSteps[nextIdx + 1] || null);
+        lastSpokenThresholdRef.current = { stepIndex: nextIdx, bucket: nextDistM <= 85 ? '80' : nextDistM <= 220 ? '220' : 'immediate' };
+        speakStep(following, nextDistM, guidanceSteps[nextIdx + 1] || null);
         return;
       }
 
-      const bucket = distToStepM <= 65 ? '65' : distToStepM <= 300 ? '300' : null;
+      const bucket = distToStepM <= 80 ? '80' : distToStepM <= 220 ? '220' : null;
       if (
         bucket &&
         (lastSpokenThresholdRef.current.stepIndex !== nextStepIndex ||
@@ -2884,8 +3005,18 @@ function RoadCrewApp() {
           completedRoutePrefixRef.current = [...completedRoutePrefixRef.current, ...traveledBeforeReroute];
         }
         enqueueSpeech(navTexts.rerouting, { interrupt: true });
-        const pendingWaypoints = (Array.isArray(routeNodes) ? routeNodes : [])
-          .filter((n) => validCoordinate(n) && getDistanceKm(position, n) * 1000 > 65)
+        const currentNodes = routeNodesRef.current.length > 0 ? routeNodesRef.current : (Array.isArray(routeNodes) ? routeNodes : []);
+        currentNodes.forEach((n, idx) => {
+          if (validCoordinate(n) && getDistanceKm(position, n) * 1000 <= 45) {
+            visitedWaypointKeysRef.current.add(`${idx}_${Number(n.latitude).toFixed(5)}_${Number(n.longitude).toFixed(5)}`);
+          }
+        });
+        const pendingWaypoints = currentNodes
+          .filter((n, idx) => {
+            if (!validCoordinate(n)) return false;
+            const wpKey = `${idx}_${Number(n.latitude).toFixed(5)}_${Number(n.longitude).toFixed(5)}`;
+            return !visitedWaypointKeysRef.current.has(wpKey) && getDistanceKm(position, n) * 1000 > 45;
+          })
           .map((n) => ({ latitude: n.latitude, longitude: n.longitude }));
         const currentStepIndex = nextStepIndex;
         const currentSteps = guidanceSteps;
@@ -3570,11 +3701,37 @@ function RoadCrewApp() {
   };
 
   const handleAddVehicle = () => {
-    setVehicles((current) => {
-      if (current.length >= 5) return current;
-      const nextId = current.reduce((highestId, item) => Math.max(highestId, item.id), 0) + 1;
-      return [...current, { id: nextId, type: 'moto', name: '' }];
-    });
+    const nextId = vehicles.reduce((highestId, item) => Math.max(highestId, item.id), 0) + 1;
+    setVehicleFormModal({ isNew: true, id: nextId, type: 'moto', alias: '', name: '', specs: '', mods: '', visibleOnWall: true, coverPhoto: '', photos: [] });
+  };
+
+  const handleAddVehiclePhotos = async (vehicleId) => {
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: 10,
+        quality: 0.82,
+      });
+      if (res.canceled || !Array.isArray(res.assets) || res.assets.length === 0) return;
+      const uploadedUrls = [];
+      for (const asset of res.assets) {
+        if (!asset?.uri) continue;
+        const url = await uploadVehiclePhoto(vehicleId, asset.uri);
+        if (url) uploadedUrls.push(url);
+      }
+      if (uploadedUrls.length === 0) return;
+      setVehicles((current) =>
+        current.map((item) => {
+          if (item.id !== vehicleId) return item;
+          const prevPhotos = Array.isArray(item.photos) ? item.photos : [];
+          const nextPhotos = [...prevPhotos, ...uploadedUrls];
+          return { ...item, photos: nextPhotos, coverPhoto: item.coverPhoto || nextPhotos[0] || '' };
+        }),
+      );
+    } catch {
+      Alert.alert(t.myProfile, languageCode === 'es' ? 'No se han podido subir las fotos del vehículo.' : 'No s’han pogut pujar les fotos del vehicle.');
+    }
   };
 
   const handleUpdateVehicle = (vehicleId, updates) => {
@@ -3899,7 +4056,7 @@ function RoadCrewApp() {
       title: recordingText.publish,
       message: recordingText.confirm,
       cancelText: recordingText.cancel,
-      confirmText: recordingText.publish,
+      confirmText: { ca: 'Publicar', es: 'Publicar', en: 'Publish', fr: 'Publier', de: 'Veröffentlichen' }[languageCode] || 'Publish',
       onConfirm: async () => {
         if (publishingRouteLock.current) return;
         publishingRouteLock.current = true;
@@ -3938,6 +4095,7 @@ function RoadCrewApp() {
       await AsyncStorage.setItem(ROUTES_HISTORY_STORAGE_KEY, JSON.stringify(next));
       setSavedRoutes(next);
       setRouteHistoryStatus('ready');
+      backupSavedRoutesToCloud(next).catch((err) => console.warn('Cloud route backup failed:', err));
       setConfirmDialog({
         title: isEs ? 'Ruta guardada' : 'Ruta desada',
         message: isEs ? `"${routeTitle}" se ha añadido a Mis rutas.` : `"${routeTitle}" s'ha afegit a Mis rutas.`,
@@ -4152,8 +4310,17 @@ function RoadCrewApp() {
     return () => { active = false; unsub?.(); };
   }, [activeRouteGroupId]);
 
+  const getHazardTypeLabel = useCallback((kind = 'hazard') => {
+    const dict = {
+      police: { ca: 'Control policial', es: 'Control policial', en: 'Police checkpoint', fr: 'Contrôle de police', de: 'Polizeikontrolle' },
+      roadwork: { ca: 'Obres a la via', es: 'Obras en la vía', en: 'Roadworks ahead', fr: 'Travaux sur la route', de: 'Baustelle voraus' },
+      hazard: { ca: 'Grava o obstacle', es: 'Grava u obstáculo', en: 'Gravel or obstacle', fr: 'Gravillons ou obstacle', de: 'Schotter oder Hindernis' },
+    };
+    return (dict[kind] || dict.hazard)[languageCode] || (dict[kind] || dict.hazard).en;
+  }, [languageCode]);
+
   useEffect(() => {
-    if (!destination || !location || !Number.isFinite(location.latitude) || !Number.isFinite(location.longitude) || dangerMarkers.length === 0) {
+    if (!location || !Number.isFinite(location.latitude) || !Number.isFinite(location.longitude) || dangerMarkers.length === 0) {
       setNearbyHazardBanner(null);
       return;
     }
@@ -4183,7 +4350,7 @@ function RoadCrewApp() {
     const key = closest.id || `${closest.latitude.toFixed(4)}_${closest.longitude.toFixed(4)}`;
     if (!alertedHazardIdsRef.current.has(key) && closest.driverName !== myName) {
       alertedHazardIdsRef.current.add(key);
-      playShortSafetyAlert(t.hazard);
+      playShortSafetyAlert(closest.label || getHazardTypeLabel(closest.hazardType));
     }
   }, [destination, location, dangerMarkers, dismissedHazardIds, driverName, t.hazard]);
 
@@ -4193,18 +4360,17 @@ function RoadCrewApp() {
     const targetGroup = activeRouteGroupId || 'global';
     subscribeCollection(['route_hazards'], (items) => {
       if (!active) return;
-      const maxAgeMs = 4 * 60 * 60 * 1000;
+      const maxAgeMs = 45 * 60 * 1000;
       const nowMs = Date.now();
       const activeHazards = items.filter((item) => {
-        if (!item.active || (item.groupId || 'global') !== targetGroup) return false;
+        if (!item.active || !['global', targetGroup].includes(item.groupId || 'global')) return false;
         if (!Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) return false;
         const createdMs = typeof item.createdAt?.toMillis === 'function'
           ? item.createdAt.toMillis()
           : Number.isFinite(item.createdAtMs)
             ? item.createdAtMs
             : 0;
-        if (!createdMs || nowMs - createdMs > maxAgeMs) return false;
-        return createdMs >= routeSessionStartedAtRef.current - 60000;
+        return Boolean(createdMs && nowMs - createdMs <= maxAgeMs);
       });
       setDangerMarkers(activeHazards);
     }).then((stop) => { if (active) unsub = stop; else stop(); });
@@ -4400,24 +4566,26 @@ function RoadCrewApp() {
   };
 
 
-  const handleHazardAlert = async () => {
+  const handleHazardAlert = async (hazardType = 'hazard') => {
     const rider = driverName.trim() || 'Rider';
     const targetGroup = activeRouteGroupId || 'global';
+    const lbl = getHazardTypeLabel(hazardType);
     const coords = { latitude: location.latitude, longitude: location.longitude };
     const tempId = `local_${Date.now()}`;
     alertedHazardIdsRef.current.add(tempId);
     setDangerMarkers((current) => [
       ...current,
-      { id: tempId, groupId: targetGroup, driverName: rider, ...coords, isLocal: true, createdAtMs: Date.now() },
+      { id: tempId, groupId: targetGroup, hazardType, label: lbl, driverName: rider, ...coords, isLocal: true, createdAtMs: Date.now() },
     ]);
-    playShortSafetyAlert(t.hazard);
+    playShortSafetyAlert(lbl);
     try {
       await publishRouteHazard({
         groupId: targetGroup,
         driverName: rider,
         latitude: coords.latitude,
         longitude: coords.longitude,
-        label: t.hazard,
+        label: lbl,
+        hazardType,
       });
     } catch (err) {
       console.warn('Error publicant perill de ruta:', err);
@@ -4574,8 +4742,10 @@ useEffect(() => {
           activeCircuit={activeCircuit} isLandscape={isLandscape} t={t} styles={styles} formatTime={formatTime} languageCode={languageCode}
           circuitLapRunning={circuitLapRunning} circuitLapCount={circuitLapCount} currentCircuitLapMs={currentCircuitLapMs} currentCircuitSplits={currentCircuitSplits}
           activeSplitIndex={activeSplitIndex} splitCount={CIRCUIT_SPLIT_COUNT} vehicleType={(vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto'}
-          gpsHz={gpsHz} lapSensorResetKey={lapSensorResetKey} telemetrySensorsEnabled={telemetrySensorsEnabled} onToggleTelemetrySensors={handleToggleTelemetrySensors} obdPanelEnabled={obdPanelEnabled} onToggleObdPanel={handleToggleObdPanel} obdSelectedMetrics={obdSelectedMetrics}
+          gpsHz={gpsHz} lapSensorResetKey={lapSensorResetKey} telemetrySensorsEnabled={telemetrySensorsEnabled} onToggleTelemetrySensors={handleToggleTelemetrySensors} obdPanelEnabled={obdPanelEnabled} onToggleObdPanel={handleToggleObdPanel} obdSelectedMetrics={obdSelectedMetrics} obdUnits={obdUnits}
           onStatsChange={(st) => { sensorStatsRef.current = st; }} lapListTab={lapListTab} setLapListTab={setLapListTab}
+          currentCoords={userLocation || location} circuitKey={matchCircuitKey(activeCircuit.name)}
+          onStopLapTimer={() => { const lt = activeCircuitTimerRef.current; if (!lt) return; if (circuitLapRunning) { const elapsed = lt.startedAt ? Date.now() - lt.startedAt : currentCircuitLapMs; lt.phase = "paused"; lt.pausedElapsedMs = elapsed; setCircuitLapRunning(false); setCurrentCircuitLapMs(elapsed); } else { const now = Date.now(); const carry = lt.pausedElapsedMs || 0; lt.phase = "running"; lt.isOutLap = true; lt.hasLeftStart = true; lt.startedAt = now - carry; lt.splitStartedAt = now; lt.pausedElapsedMs = 0; setCircuitLapRunning(true); } }}
           onExit={() => handleExitCircuitScreen(true)} onShareLap={handleShareCircuitLap}
         />
       ) : (
@@ -4929,6 +5099,7 @@ useEffect(() => {
         </View>
       )}
       <MapView
+        toolbarEnabled={false}
         ref={mapRef}
         style={styles.map}
         mapPadding={{ top: isLandscape ? 95 : 170, right: 0, bottom: 0, left: 0 }}
@@ -4997,17 +5168,17 @@ useEffect(() => {
             strokeWidth={5}
           />
         )}
-               {userLocation && (
+               {(smoothUserLocation || userLocation) && (
           <Marker
             key={`user-ptr-${pointerIcon}-${missileExploding ? 'boom' : 'normal'}`}
-            coordinate={userLocation}
+            coordinate={smoothUserLocation || userLocation}
             title={t.vehicle}
             anchor={{ x: 0.5, y: 0.42 }}
             flat={!headingUp}
             rotation={headingUp ? 0 : userHeading}
-            tracksViewChanges={pointerIcon.startsWith('missile') || pointerIcon === 'cat_mouse' || pointerIcon === 'dog_walk' || missileExploding || catCatching || dogArriving}
+            tracksViewChanges={Boolean(POINTER_OPTIONS.find((item) => item.id === pointerIcon)?.custom) || missileExploding || catCatching || dogArriving || funArriving}
           >
-            {pointerIcon === 'moto_rider' ? (<MotoRiderPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'rally_drift' ? (<RallyDriftPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'ufo_beam' ? (<UfoPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'pac_rider' ? (<PacRiderPointerView speedKmh={speedKmh} arriving={funArriving} size={66} />) : pointerIcon.startsWith('hud_') ? (<HudManeuverPointerView styleType={pointerIcon === 'hud_road' ? 'road' : 'neon'} iconName={nextStep ? getStepIcon(nextStep) : 'navigation'} distanceM={nextStepDistanceM} hasRoute={Boolean(destination && nextStep)} heading={userHeading} size={74} />) : pointerIcon.startsWith('missile') ? (
+            {pointerIcon === 'moto_rider' ? (<MotoRiderPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'rally_drift' ? (<RallyDriftPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'ufo_beam' ? (<UfoPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'pac_rider' ? (<PacRiderPointerView speedKmh={speedKmh} arriving={funArriving} size={66} />) : pointerIcon.startsWith('hud_') ? (<HudManeuverPointerView styleType={pointerIcon === 'hud_road' ? 'road' : 'neon'} iconName={nextStep ? getStepIcon(nextStep) : 'navigation'} distanceM={nextStepDistanceM} hasRoute={Boolean(destination && nextStep)} heading={userHeading} speedKmh={speedKmh} speedLimitKmh={sectionRadarStatus?.limit || null} roundaboutExit={nextStep?.roundaboutExit || nextStep?.exitNumber || null} size={76} />) : pointerIcon.startsWith('missile') ? (
               <ComicMissileView speedKmh={speedKmh} exploding={missileExploding} dark={pointerIcon === 'missile_dark'} size={68} />
             ) : pointerIcon === 'dog_walk' ? (<DogPointerView speedKmh={speedKmh} arriving={dogArriving} size={68} />) : pointerIcon === 'cat_mouse' ? (<CatPointerView speedKmh={speedKmh} catching={catCatching} size={68} />) : (
             <View style={{ alignItems: 'center', minHeight: pointerIcon.startsWith('missile') ? 120 : 68, justifyContent: 'flex-start' }}>
@@ -5270,18 +5441,23 @@ useEffect(() => {
             </View>
           </Marker>
         ))}
-        {destination && dangerMarkers.map((marker, index) => (
-          <Marker
-            key={`danger-${marker.id || index}`}
-            coordinate={{ latitude: marker.latitude, longitude: marker.longitude }}
-            anchor={{ x: 0.5, y: 0.5 }}
-            title={`${t.hazard}${marker.driverName ? ` · ${marker.driverName}` : ''}`}
-          >
-            <View style={{ backgroundColor: '#151921', borderWidth: 2, borderColor: '#00E676', borderRadius: 20, width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="warning" size={20} color="#FFD600" />
-            </View>
-          </Marker>
-        ))}
+        {dangerMarkers.map((marker, index) => {
+          const ht = marker.hazardType || 'hazard';
+          const col = ht === 'police' ? '#38BDF8' : ht === 'roadwork' ? '#FF9100' : '#FFD600';
+          const ic = ht === 'police' ? 'shield-checkmark' : ht === 'roadwork' ? 'construct' : 'warning';
+          return (
+            <Marker
+              key={`danger-${marker.id || index}`}
+              coordinate={{ latitude: marker.latitude, longitude: marker.longitude }}
+              anchor={{ x: 0.5, y: 0.5 }}
+              title={marker.label || getHazardTypeLabel(ht)}
+            >
+              <View style={{ backgroundColor: '#151921', borderWidth: 2, borderColor: col, borderRadius: 20, width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={ic} size={20} color={col} />
+              </View>
+            </Marker>
+          );
+        })}
         {showMotorPoisOnMap && mapLatDelta <= 1.2 && (() => {
           const refCenter = mapViewportCenter || location;
           if (!refCenter) return [];
@@ -5369,6 +5545,10 @@ useEffect(() => {
           />
         )}
       </MapView>
+      <View pointerEvents="none" style={{ position: 'absolute', bottom: 8, right: 12, zIndex: 10, flexDirection: 'row', alignItems: 'center', opacity: 0.72 }}>
+        <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12, letterSpacing: 1.5, textShadowColor: 'rgba(0,0,0,0.85)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 }}>ROAD</Text>
+        <Text style={{ color: '#00E676', fontWeight: '900', fontSize: 12, letterSpacing: 1.5, textShadowColor: 'rgba(0,0,0,0.85)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 }}>CREW</Text>
+      </View>
 
       {incomingChatBanner && (
         <TouchableOpacity
@@ -5420,7 +5600,9 @@ useEffect(() => {
         >
           <View style={styles.radarTramBannerHeader}>
             <Text style={styles.txtAlerta}>⚠️ {t.sectionRadar} ({sectionRadarStatus.road})</Text>
-            <Text style={styles.txtLimit}>LÍMIT {sectionRadarStatus.limit} km/h</Text>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFFFFF', borderWidth: 4.5, borderColor: '#E53935', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: '#0B0D10', fontSize: 16, fontWeight: '900', includeFontPadding: false }}>{sectionRadarStatus.limit}</Text>
+            </View>
           </View>
 
           <View style={styles.radarTramBannerBody}>
@@ -5760,23 +5942,27 @@ useEffect(() => {
             gap: 8,
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8 }}>
-            <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#0B0D10', borderWidth: 1.5, borderColor: '#FFD600', alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="warning" size={17} color="#FFD600" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: '#FFD600', fontWeight: '800', fontSize: 12 }} numberOfLines={1}>
-                {languageCode === 'es'
-                  ? `PRECAUCIÓN · PELIGRO A ${nearbyHazardBanner.distanceMeters} m`
-                  : `PRECAUCIÓ · PERILL A ${nearbyHazardBanner.distanceMeters} m`}
-              </Text>
-              <Text style={{ color: '#FFFFFF', fontSize: 11 }} numberOfLines={1}>
-                {languageCode === 'es'
-                  ? `Marcado por ${nearbyHazardBanner.driverName || 'Rider'}`
-                  : `Marcat per ${nearbyHazardBanner.driverName || 'Rider'}`}
-              </Text>
-            </View>
-          </View>
+          {(() => {
+            const ht = nearbyHazardBanner.hazardType || 'hazard';
+            const col = ht === 'police' ? '#38BDF8' : ht === 'roadwork' ? '#FF9100' : '#FFD600';
+            const ic = ht === 'police' ? 'shield-checkmark' : ht === 'roadwork' ? 'construct' : 'warning';
+            const lbl = nearbyHazardBanner.label || getHazardTypeLabel(ht);
+            return (
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8 }}>
+                <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#0B0D10', borderWidth: 1.5, borderColor: col, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={ic} size={17} color={col} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: col, fontWeight: '800', fontSize: 12 }} numberOfLines={1}>
+                    {`${lbl.toUpperCase()} · ${nearbyHazardBanner.distanceMeters} m`}
+                  </Text>
+                  <Text style={{ color: '#FFFFFF', fontSize: 11 }} numberOfLines={1}>
+                    {languageCode === 'es' ? 'Aviso comunitario en la vía' : 'Avís comunitari a la via'}
+                  </Text>
+                </View>
+              </View>
+            );
+          })()}
           <TouchableOpacity
             style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#00E676', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 }}
             onPress={() => {
@@ -5792,33 +5978,40 @@ useEffect(() => {
       )}
 
         <View style={[styles.bottomToolBar, isLandscape && styles.bottomToolBarLandscape]}>
-        <TouchableOpacity
-          accessibilityLabel={t.emergency}
-          style={[styles.toolBtnRect, isLandscape && styles.toolBtnRectLandscape, { borderColor: '#00E676' }]}
-          onPress={handleEmergencyAlert}
-        >
-          <MaterialCommunityIcons name="hammer-wrench" size={isLandscape ? 22 : 23} color="#00E676" />
+        <TouchableOpacity accessibilityLabel="Police" style={[styles.toolBtnRect, isLandscape && styles.toolBtnRectLandscape, { borderColor: '#38BDF8' }]} onPress={() => handleHazardAlert('police')}>
+          <Ionicons name="shield-checkmark-outline" size={isLandscape ? 21 : 22} color="#38BDF8" />
         </TouchableOpacity>
-        <TouchableOpacity
-          accessibilityLabel={t.fuel}
-          style={[styles.toolBtnRect, isLandscape && styles.toolBtnRectLandscape, { borderColor: '#00E676' }]}
-          onPress={() => {
-            if (!destination) {
-              Alert.alert(t.fuel, t.longRoute);
-              return;
-            }
-            handleFuelStop();
-          }}
-        >
-          <MaterialCommunityIcons name="gas-station" size={22} color="#00E676" />
+        <TouchableOpacity accessibilityLabel="Roadwork" style={[styles.toolBtnRect, isLandscape && styles.toolBtnRectLandscape, { borderColor: '#FF9100' }]} onPress={() => handleHazardAlert('roadwork')}>
+          <Ionicons name="construct-outline" size={isLandscape ? 21 : 22} color="#FF9100" />
         </TouchableOpacity>
-        <TouchableOpacity
-          accessibilityLabel={t.hazard}
-          style={[styles.toolBtnRect, isLandscape && styles.toolBtnRectLandscape, { borderColor: '#00E676' }]}
-          onPress={handleHazardAlert}
-        >
-          <Ionicons name="warning-outline" size={isLandscape ? 22 : 23} color="#00E676" />
+        <TouchableOpacity accessibilityLabel={t.hazard} style={[styles.toolBtnRect, isLandscape && styles.toolBtnRectLandscape, { borderColor: '#FFD600' }]} onPress={() => handleHazardAlert('hazard')}>
+          <Ionicons name="warning-outline" size={isLandscape ? 21 : 22} color="#FFD600" />
         </TouchableOpacity>
+        {Boolean(activeRouteGroupId) && (
+          <>
+            <TouchableOpacity
+              accessibilityLabel={t.emergency}
+              style={[styles.toolBtnRect, isLandscape && styles.toolBtnRectLandscape, { borderColor: '#00E676' }]}
+              onPress={handleEmergencyAlert}
+            >
+              <MaterialCommunityIcons name="hammer-wrench" size={isLandscape ? 22 : 23} color="#00E676" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityLabel={t.fuel}
+              style={[styles.toolBtnRect, isLandscape && styles.toolBtnRectLandscape, { borderColor: '#00E676' }]}
+              onPress={() => {
+                if (!destination) {
+                  Alert.alert(t.fuel, t.longRoute);
+                  return;
+                }
+                handleFuelStop();
+              }}
+            >
+              <MaterialCommunityIcons name="gas-station" size={22} color="#00E676" />
+            </TouchableOpacity>
+          </>
+        )}
+{(Boolean(activeRouteGroupId) || intercomControl.available) && (
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={!intercomControl.available ? t.openIntercom : intercomControl.muted ? t.unmuteMicrophone : t.muteMicrophone}
@@ -5841,6 +6034,7 @@ useEffect(() => {
             color={intercomControl.muted ? '#FFFFFF' : '#0B0D10'}
           />
         </TouchableOpacity>
+        )}
       </View>
 
 
@@ -5887,11 +6081,12 @@ useEffect(() => {
 
       <Modal visible={routeMenuVisible} animationType="fade" transparent onRequestClose={() => setRouteMenuVisible(false)}>
         <View style={styles.audioModalBackdrop}>
-          <View style={[styles.audioSettingsCard, { backgroundColor: '#151921', borderColor: '#252C3A', borderWidth: 1 }]}>
+          <View style={[styles.audioSettingsCard, { backgroundColor: '#151921', borderColor: '#252C3A', borderWidth: 1, maxHeight: '85%' }]}>
             <View style={styles.audioSettingsHeader}>
               <Text style={styles.audioSettingsTitle}>{languageCode === 'es' ? 'Opciones de ruta' : 'Opcions de ruta'}</Text>
               <TouchableOpacity style={styles.audioCloseButton} onPress={() => setRouteMenuVisible(false)}><Ionicons name="close-outline" size={22} color="#fff" /></TouchableOpacity>
             </View>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 8 }}>
             <TouchableOpacity style={[styles.menuMasterButton, styles.menuMasterButtonAccent, { marginBottom: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }]} onPress={() => { setRouteMenuVisible(false); handleStartNavigation(); if (pocketOnRouteStart) setMapPocketMode(pocketOnRouteStart); }}>
               <Ionicons name="navigate" size={20} color="#00E676" />
               <Text style={[styles.menuMasterButtonText, { color: '#FFFFFF' }]}>{languageCode === 'en' ? 'Start route' : languageCode === 'fr' ? 'Démarrer l’itinéraire' : languageCode === 'de' ? 'Route starten' : 'Iniciar ruta'}</Text>
@@ -6010,23 +6205,35 @@ useEffect(() => {
                 </Text>
               </View>
             )}
-            <Text style={[styles.audioSettingLabel, { marginBottom: 8 }]}>{t.shareRouteHeader}</Text>
-            <TouchableOpacity style={[styles.menuOptionItem, { marginBottom: 8 }]} onPress={handleShareRouteInAppChat}>
-              <Ionicons name="chatbubbles-outline" size={20} color="#00E676" style={styles.optionIcon} />
-              <Text style={styles.menuOptionText}>{languageCode === 'es' ? 'Enviar al chat de RoadCrew' : 'Enviar al xat de RoadCrew'}</Text>
+            <TouchableOpacity
+              style={[styles.menuOptionItem, { marginBottom: 8, borderColor: '#00E676', borderWidth: 1 }]}
+              onPress={() => setShareRoutePickerOpen((v) => !v)}
+            >
+              <Ionicons name="share-social-outline" size={20} color="#00E676" style={styles.optionIcon} />
+              <Text style={styles.menuOptionText}>{t.shareRouteHeader}</Text>
+              <Ionicons name={shareRoutePickerOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#00E676" style={{ marginLeft: 'auto' }} />
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.menuOptionItem, { marginBottom: 8 }]} onPress={handleShareRouteWhatsApp}>
-              <Ionicons name="logo-whatsapp" size={20} color="#25D366" style={styles.optionIcon} />
-              <Text style={styles.menuOptionText}>{languageCode === 'es' ? 'Compartir por WhatsApp' : 'Compartir per WhatsApp'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.menuOptionItem, { marginBottom: 8 }]} onPress={handlePublishRouteToWall}>
-              <Ionicons name="newspaper-outline" size={20} color="#00E676" style={styles.optionIcon} />
-              <Text style={styles.menuOptionText}>{languageCode === 'es' ? 'Publicar ruta en el Muro' : 'Publicar ruta al Mur'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.menuOptionItem} onPress={handleCreateMeetupFromRoute}>
-              <Ionicons name="people-outline" size={20} color="#00E676" style={styles.optionIcon} />
-              <Text style={styles.menuOptionText}>{languageCode === 'es' ? 'Crear una quedada con esta ruta' : 'Crear una quedada amb aquesta ruta'}</Text>
-            </TouchableOpacity>
+            {shareRoutePickerOpen && (
+              <View style={{ backgroundColor: '#0E1218', borderRadius: 10, padding: 8, marginBottom: 8, borderWidth: 1, borderColor: '#252C3A' }}>
+                <TouchableOpacity style={[styles.menuOptionItem, { marginBottom: 6 }]} onPress={handleShareRouteInAppChat}>
+                  <Ionicons name="chatbubbles-outline" size={20} color="#00E676" style={styles.optionIcon} />
+                  <Text style={styles.menuOptionText}>{languageCode === 'es' ? 'Enviar al chat de RoadCrew' : 'Enviar al xat de RoadCrew'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.menuOptionItem, { marginBottom: 6 }]} onPress={handleShareRouteWhatsApp}>
+                  <Ionicons name="logo-whatsapp" size={20} color="#25D366" style={styles.optionIcon} />
+                  <Text style={styles.menuOptionText}>{languageCode === 'es' ? 'Compartir por WhatsApp' : 'Compartir per WhatsApp'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.menuOptionItem, { marginBottom: 6 }]} onPress={handlePublishRouteToWall}>
+                  <Ionicons name="newspaper-outline" size={20} color="#00E676" style={styles.optionIcon} />
+                  <Text style={styles.menuOptionText}>{languageCode === 'es' ? 'Publicar ruta en el Muro' : 'Publicar ruta al Mur'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.menuOptionItem} onPress={handleCreateMeetupFromRoute}>
+                  <Ionicons name="people-outline" size={20} color="#00E676" style={styles.optionIcon} />
+                  <Text style={styles.menuOptionText}>{languageCode === 'es' ? 'Crear una quedada con esta ruta' : 'Crear una quedada amb aquesta ruta'}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -6552,7 +6759,7 @@ useEffect(() => {
         <View style={[styles.modalContainer, isLandscape && { padding: 0, backgroundColor: "#0B0D10" }]}>
           <View style={[styles.menuCard, isLandscape && { marginTop: 0, marginBottom: 0, borderRadius: 0, borderWidth: 0, paddingTop: 34, paddingBottom: 6 }]}>
             <View style={[styles.menuHeader, isLandscape && { marginBottom: 6, paddingBottom: 6 }]}>
-              <Text style={styles.menuTitle}>{timedSegmentDetail?.name}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.menuTitle, { flex: 1 }]}>{timedSegmentDetail?.name}</Text>
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel={t.close}
@@ -6684,7 +6891,7 @@ useEffect(() => {
       >
         <View style={[styles.modalContainer, isLandscape && { padding: 0, backgroundColor: "#0B0D10" }]}>
           <View style={[styles.menuCard, isLandscape && { marginTop: 0, marginBottom: 0, borderRadius: 0, borderWidth: 0, paddingTop: 34, paddingBottom: 6 }]}>
-            <View style={styles.menuHeader}>
+            <View style={[styles.menuHeader, subSeccio === 'mural' && { paddingHorizontal: 16 }]}>
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel={t.back}
@@ -6826,7 +7033,7 @@ useEffect(() => {
         onDismiss={handleMenuDismiss}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.menuContainer, isLandscape && { paddingTop: 34, paddingBottom: 6, paddingHorizontal: 14 }]}>
+          <View style={[styles.menuContainer, isLandscape && { paddingTop: 34, paddingBottom: 6, paddingHorizontal: 14 }, subSeccio === 'mural' && { paddingHorizontal: 0 }]}>
             <View style={styles.menuHeader}>
               {subSeccio !== 'principal' && (
                 <TouchableOpacity
@@ -6843,7 +7050,7 @@ useEffect(() => {
                 </TouchableOpacity>
               )}
               {subSeccio === 'principal' ? (
-                <View style={[styles.menuBrandContainer, isLandscape && { justifyContent: 'center', paddingLeft: 42 }]}>
+                <View style={[styles.menuBrandContainer, isLandscape ? { justifyContent: 'center', paddingLeft: 42 } : { flex: 1, justifyContent: 'center', paddingLeft: 28 }]}>
                   <View style={[styles.menuBrandLogoBox, isLandscape && { width: 52, height: 52, borderRadius: 12, marginRight: 12 }]}>
                     <Image
                       source={require('./assets/logo.png')}
@@ -6851,7 +7058,10 @@ useEffect(() => {
                       accessible={false}
                     />
                   </View>
-                  <Text style={[styles.menuBrandTitle, isLandscape && { fontSize: 16 }]}>{t.menu}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <Text style={[styles.menuBrandTitle, isLandscape && { fontSize: 16 }, { color: "#FFFFFF" }]}>ROAD</Text>
+                    <Text style={[styles.menuBrandTitle, isLandscape && { fontSize: 16 }, { color: "#00E676" }]}>CREW</Text>
+                  </View>
                 </View>
               ) : (
               <Text style={styles.menuTitle}>
@@ -6887,7 +7097,8 @@ useEffect(() => {
             </View>
 
             {subSeccio === 'communityRoutes' ? (
-              <CommunityRoutesScreen language={languageCode} driverName={driverName.trim() || 'Rider'} savedRoutes={[]}
+              <CommunityRoutesScreen language={languageCode} currentCoords={userLocation || location}
+                  driverName={driverName.trim() || 'Rider'} savedRoutes={[]}
                 historyStatus={routeHistoryStatus} onLoadRoute={handleLoadCommunityRoute} onCopyRoute={handleCopyRouteToMyRoutes} />
               ) : subSeccio === 'configuracio' ? (
   <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 90 }}>
@@ -6976,7 +7187,7 @@ useEffect(() => {
                 />
               </View>
             ) : subSeccio === 'mural' ? (
-              <View style={[styles.menuOptionsList, { flex: 1 }]}>
+              <View style={[styles.menuOptionsList, { flex: 1, paddingHorizontal: 0, width: '100%' }]}>
                 <SocialCrew
                   key={`social-${socialInitialTab}`}
                   t={t}
@@ -6985,6 +7196,7 @@ useEffect(() => {
                   pendingOpenChatId={pendingOpenChatId}
                   onPendingChatOpened={() => setPendingOpenChatId(null)}
                   onOpenAgenda={() => { setMotorAgendaVisible(true); autoSyncUpcomingMotorEventsIfNeeded((items) => setMotorEvents((prev) => [...items, ...prev.filter((p) => !items.some((i) => i.id === p.id))])); }}
+                  currentCoords={userLocation || location}
                   driverName={driverName.trim() || 'Rider'}
                   avatarUrl={driverAvatarUrl}
                   vehicleName={vehicles.find((vehicle) => vehicle.id === selectedVehicleId)?.name?.trim() || 'RoadCrew Rider'}
@@ -7005,7 +7217,59 @@ useEffect(() => {
               {subSeccio === 'principal' ? (
                    <View>
                   <Text style={styles.menuSectionHeader}>COCKPIT &amp; CREW</Text>
-                  <View style={styles.menuGrid}>
+                  {isLandscape ? (
+                    <View style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }}>
+                      <View style={{ flex: 1, gap: 8 }}>
+                        <TouchableOpacity style={[styles.menuGridCardFeatured, { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 102, paddingVertical: 14, paddingHorizontal: 14, marginBottom: 0 }]} onPress={() => { setSocialInitialTab('mur'); setSubSeccio('mural'); }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                            <View style={[styles.menuGridIconBadge, { marginBottom: 0, width: 32, height: 32 }]}><Ionicons name="megaphone-outline" size={19} color="#00E676" /></View>
+                            <Text style={[styles.menuGridTitle, { fontSize: 14, textAlign: 'left', flexShrink: 1 }]} numberOfLines={1}>{t.socialTabTitle}</Text>
+                          </View>
+                          <Ionicons name="chevron-forward" size={18} color="#00E676" />
+                        </TouchableOpacity>
+                        <TouchableOpacity style={[styles.menuGridCardFeatured, { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 102, paddingVertical: 14, paddingHorizontal: 14, marginBottom: 0 }]} onPress={() => setSubSeccio('circuits')}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                            <View style={[styles.menuGridIconBadge, { marginBottom: 0, width: 32, height: 32 }]}><FontAwesome5 name="flag-checkered" size={17} color="#00E676" /></View>
+                            <Text style={[styles.menuGridTitle, { fontSize: 14, textAlign: 'left', flexShrink: 1 }]} numberOfLines={1}>{t.timerModes}</Text>
+                          </View>
+                          <Ionicons name="chevron-forward" size={18} color="#00E676" />
+                        </TouchableOpacity>
+                      </View>
+                      <View style={{ flex: 1, gap: 8 }}>
+                        <TouchableOpacity style={[styles.menuGridCard, { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 102, paddingVertical: 14, paddingHorizontal: 14, marginBottom: 0 }]} onPress={() => { setRouteHistoryStatus('loading'); setSubSeccio('communityRoutes'); }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                            <View style={[styles.menuGridIconBadge, { marginBottom: 0, width: 32, height: 32 }]}><Ionicons name="compass-outline" size={19} color="#00E676" /></View>
+                            <Text style={[styles.menuGridTitle, { fontSize: 13, textAlign: 'left', flexShrink: 1 }]} numberOfLines={2}>{getCommunityRouteTexts(languageCode).title}</Text>
+                          </View>
+                          <Ionicons name="chevron-forward" size={18} color="#8A94A6" />
+                        </TouchableOpacity>
+                        <TouchableOpacity style={[styles.menuGridCard, { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 102, paddingVertical: 14, paddingHorizontal: 14, marginBottom: 0 }]} onPress={() => { setRouteHistoryStatus('loading'); setSubSeccio('rutes'); }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                            <View style={[styles.menuGridIconBadge, { marginBottom: 0, width: 32, height: 32 }]}><Ionicons name="map-outline" size={19} color="#00E676" /></View>
+                            <Text style={[styles.menuGridTitle, { fontSize: 13, textAlign: 'left', flexShrink: 1 }]} numberOfLines={2}>{t.myRoutes}</Text>
+                          </View>
+                          <Ionicons name="chevron-forward" size={18} color="#8A94A6" />
+                        </TouchableOpacity>
+                      </View>
+                      <View style={{ flex: 1, gap: 8 }}>
+                        <TouchableOpacity style={[styles.menuGridCard, { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 102, paddingVertical: 14, paddingHorizontal: 14, marginBottom: 0 }]} onPress={() => setSubSeccio('configuracio')}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                            <View style={[styles.menuGridIconBadge, { marginBottom: 0, width: 32, height: 32 }]}><Ionicons name="settings-outline" size={19} color="#00E676" /></View>
+                            <Text style={[styles.menuGridTitle, { fontSize: 13, textAlign: 'left', flexShrink: 1 }]} numberOfLines={2}>{{ca:'Configuració',es:'Configuración',en:'Settings',fr:'Paramètres',de:'Einstellungen'}[languageCode] || 'Settings'}</Text>
+                          </View>
+                          <Ionicons name="chevron-forward" size={18} color="#8A94A6" />
+                        </TouchableOpacity>
+                        <TouchableOpacity style={[styles.menuGridCard, { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 102, paddingVertical: 14, paddingHorizontal: 14, marginBottom: 0 }]} onPress={() => setSubSeccio('perfil')}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                            <View style={[styles.menuGridIconBadge, { marginBottom: 0, width: 32, height: 32 }]}><Ionicons name="person-outline" size={19} color="#00E676" /></View>
+                            <Text style={[styles.menuGridTitle, { fontSize: 13, textAlign: 'left', flexShrink: 1 }]} numberOfLines={2}>{t.myProfile}</Text>
+                          </View>
+                          <Ionicons name="chevron-forward" size={18} color="#8A94A6" />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ) : (
+                    <View style={styles.menuGrid}>
                     <TouchableOpacity
                       accessibilityRole="button"
                       style={[styles.menuGridCardFeatured, { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: isLandscape ? 64 : 96, paddingVertical: isLandscape ? 10 : 14, paddingHorizontal: 14, marginBottom: 10 }]}
@@ -7100,9 +7364,24 @@ useEffect(() => {
                     </TouchableOpacity>
 
                   </View>
+                  )}
 
                   <Text style={styles.menuSectionHeader}>{{ca:'AJUSTOS DEL MAPA',es:'AJUSTES DEL MAPA',en:'MAP SETTINGS',fr:'PARAMÈTRES DE LA CARTE',de:'KARTENEINSTELLUNGEN'}[languageCode] || 'MAP SETTINGS'}</Text>
                   <View style={[styles.menuSwitchGrid, isLandscape && { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }]}>
+                    {isLandscape && (
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        disabled={recordingStatus !== 'idle'}
+                        style={[styles.menuSwitchTile, { width: '48.8%', minHeight: 52, paddingVertical: 8, paddingHorizontal: 12 }, recordingStatus !== 'idle' && styles.menuGridCardDisabled]}
+                        onPress={startRouteRecording}
+                      >
+                        <View style={styles.menuSwitchTileTop}>
+                          <Ionicons name="radio-button-on-outline" size={22} color="#00E676" />
+                          <Text style={styles.menuSwitchTileText}>{recordingText.start}</Text>
+                        </View>
+                        <Ionicons name="play" size={16} color="#00E676" />
+                      </TouchableOpacity>
+                    )}
                     <View style={[styles.menuSwitchTile, isLandscape && { width: '48.8%', minHeight: 52, paddingVertical: 8, paddingHorizontal: 12 }, modeCorbes && styles.menuSwitchTileActive]}>
                       <View style={styles.menuSwitchTileTop}>
                         <MaterialCommunityIcons name="vector-curve" size={22} color="#00E676" />
@@ -7222,16 +7501,30 @@ useEffect(() => {
 
                     <TouchableOpacity
                       accessibilityRole="button"
-                      style={[styles.menuGridCard, { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: isLandscape ? 46 : 56, paddingVertical: 10, paddingHorizontal: 14, marginTop: 4 }]}
+                      style={[styles.menuSwitchTile, { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 56, paddingVertical: 10, paddingHorizontal: 14, marginTop: 4 }, isLandscape && { width: "48.8%", minHeight: 52, paddingVertical: 8, paddingHorizontal: 12, marginTop: 0 }]}
                       onPress={() => { setMenuVisible(false); setAddMotorPoiVisible(true); }}
                     >
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                        <Ionicons name="add-circle-outline" size={22} color="#FFD600" />
+                        <Ionicons name="add-circle-outline" size={22} color="#00E676" />
                         <Text style={[styles.menuGridTitle, { fontSize: 14, textAlign: "left" }]}>
                           {languageCode === "es" ? "Añadir lugares de interés" : "Afegir llocs d’interès"}
                         </Text>
                       </View>
-                      <Ionicons name="chevron-forward" size={20} color="#FFD600" />
+                      <Ionicons name="chevron-forward" size={20} color="#00E676" />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={[styles.menuSwitchTile, { width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 56, paddingVertical: 10, paddingHorizontal: 14, marginTop: 4 }, isLandscape && { width: "48.8%", minHeight: 52, paddingVertical: 8, paddingHorizontal: 12, marginTop: 0 }]}
+                      onPress={() => { setMenuVisible(false); setSelectedFoodSpot(null); setNewSpotName(''); setFoodTab('rate'); setFoodModalVisible(true); }}
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                        <Ionicons name="restaurant-outline" size={22} color="#00E676" />
+                        <Text style={[styles.menuGridTitle, { fontSize: 14, textAlign: "left" }]}>
+                          {languageCode === "es" ? "Añadir bar o restaurante" : languageCode === "en" ? "Add biker bar / restaurant" : "Afegir bar o restaurant"}
+                        </Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={20} color="#00E676" />
                     </TouchableOpacity>
 
                   </View>
@@ -7245,27 +7538,65 @@ useEffect(() => {
                     <Text style={styles.menuOptionText}>{t.appInstructions}</Text>
                   </TouchableOpacity>
 
-                  <Text style={styles.instructionsPrivacyText}>{t.rainAlertsUnavailable}</Text>
-                  <Text style={styles.instructionsPrivacyText}>{t.publicMapLocalNotice}</Text>
+
                 </View>
 
               ) : subSeccio === 'instruccions' ? (
                 <View style={styles.instructionsCard}>
                   <View style={styles.instructionsHeader}>
-                    <Ionicons name="information-circle-outline" size={22} color="#00E676" />
-                    <Text style={styles.instructionsTitle}>{languageCode === 'es' ? 'Guía de RoadCrew' : 'Guia de RoadCrew'}</Text>
+                    <Ionicons name="information-circle-outline" size={24} color="#00E676" />
+                    <Text style={[styles.instructionsTitle, { fontSize: 18 }]}>
+                      {languageCode === 'es' ? 'Guía completa de RoadCrew' : languageCode === 'en' ? 'RoadCrew Complete Guide' : 'Guia completa de RoadCrew'}
+                    </Text>
                   </View>
-                  <Text style={[styles.instructionsSectionTitle, { color: '#00E676' }]}>1. {languageCode === 'es' ? 'Navegación y rutas en grupo' : 'Navegació i rutes en grup'}</Text>
-                  <Text style={styles.instructionsText}>{languageCode === 'es' ? 'Elige rutas rápidas o con curvas, añade paradas y pulsa Opciones ruta para invitar amigos al instante. Compartiréis trazado, ubicación en vivo, audio y avisos. Puedes ocultar tu posición desde el switch de privacidad.' : 'Tria rutes ràpides o amb revolts, afegeix parades i prem Opcions ruta per convidar amics al moment. Compartireu traçat, ubicació en viu, àudio i avisos. Pots ocultar la teva posició des del switch de privacitat.'}</Text>
-                  <Text style={[styles.instructionsSectionTitle, { color: '#00E676' }]}>2. {languageCode === 'es' ? 'Alertas de seguridad en ruta' : 'Avisos de seguretat en ruta'}</Text>
-                  <Text style={styles.instructionsText}>{languageCode === 'es' ? 'Usa la barra inferior para notificar emergencia, gasolinera o peligro en la calzada al grupo y pilotos cercanos.' : 'Fes servir la barra inferior per notificar emergència, benzinera o perill a la calçada al grup i pilots propers.'}</Text>
-                  <Text style={[styles.instructionsSectionTitle, { color: '#00E676' }]}>3. {languageCode === 'es' ? 'Modo Circuito y Tramos' : 'Mode Circuit i Trams'}</Text>
-                  <Text style={styles.instructionsText}>{languageCode === 'es' ? 'Explora circuitos oficiales y comunitarios por país, consulta el Top 20, puntúa con estrellas, abre la guía GPS o entra al LapTimer. Los circuitos privados son solo locales.' : 'Explora circuits oficials i comunitaris per país, consulta el Top 20, puntua amb estrelles, obre la guia GPS o entra al LapTimer. Els circuits privats són només locals.'}</Text>
-                  <Text style={[styles.instructionsSectionTitle, { color: '#00E676' }]}>4. {languageCode === 'es' ? 'Comunidad, Quedadas y Chat' : 'Comunitat, Sortides i Xat'}</Text>
-                  <Text style={styles.instructionsText}>{languageCode === 'es' ? 'Publica rutas, organiza quedadas con chat grupal y envía notas de voz, fotos o vídeos.' : 'Publica rutes, organitza sortides amb xat de grup i envia notes de veu, fotos o vídeos.'}</Text>
-                  <View style={{ backgroundColor: '#0E1218', borderRadius: 10, padding: 12, marginTop: 10, borderWidth: 1, borderColor: '#FF5252' }}>
-                    <Text style={{ color: '#FF5252', fontWeight: 'bold', fontSize: 13, marginBottom: 4 }}>⚖️ {languageCode === 'es' ? 'Exención de responsabilidad' : 'Exempció de responsabilitat'}</Text>
-                    <Text style={{ color: '#C5CEDB', fontSize: 12, lineHeight: 18 }}>
+
+                  <Text style={[styles.instructionsSectionTitle, { color: '#00E676', fontSize: 15 }]}>
+                    1. {languageCode === 'es' ? 'Navegación GPS, Curvas y Radares' : languageCode === 'en' ? 'GPS Navigation, Curves & Speed Cameras' : 'Navegació GPS, Revolts i Radars'}
+                  </Text>
+                  <Text style={[styles.instructionsText, { fontSize: 13.5, lineHeight: 20 }]}>
+                    {languageCode === 'es'
+                      ? 'Busca un destino en la barra superior o mantén pulsado el mapa para añadir paradas y puntos de paso. Activa Curvas para carreteras reviradas, recibe avisos de radares fijos, móviles y de tramo con señal de límite y velocidad media, y disfruta de zoom automático en rotondas. Para cancelar ruta, mantén pulsada la X 2 segundos.'
+                      : languageCode === 'en'
+                        ? 'Search a destination or long-press the map to add stops and waypoints. Enable Curves for twisty roads, get fixed, mobile and average-speed camera alerts, and enjoy auto-zoom on roundabouts. Hold X for 2 seconds to cancel.'
+                        : 'Cerca una destinació a la barra superior o mantén premut el mapa per afegir parades i punts de pas. Activa Revolts per a carreteres revirades, rep avisos de radars fixos, mòbils i de tram amb senyal de límit i velocitat mitjana, i aprofita el zoom automàtic en rotondes. Per cancel·lar ruta, mantén premuda la X 2 segons.'}
+                  </Text>
+
+                  <Text style={[styles.instructionsSectionTitle, { color: '#00E676', fontSize: 15 }]}>
+                    2. {languageCode === 'es' ? 'Rutas en Grupo, Intercom y Alertas' : languageCode === 'en' ? 'Group Rides, Intercom & Alerts' : 'Rutes en Grup, Intercom i Alertes'}
+                  </Text>
+                  <Text style={[styles.instructionsText, { fontSize: 13.5, lineHeight: 20 }]}>
+                    {languageCode === 'es'
+                      ? 'En Opciones de ruta invita amigos para compartir trazado y ubicación en vivo (con opción de ocultar la tuya) y habla por el Intercomunicador de Grupo sin límite de distancia. Usa los botones de alerta para avisar de avería, gasolina o peligro.'
+                      : languageCode === 'en'
+                        ? 'In Route Options, invite friends to share live route and location, and talk via Group Intercom. Use alert buttons for breakdowns, fuel stops, or road hazards.'
+                        : 'A Opcions de ruta convida amics per compartir traçat i ubicació en viu (amb opció d’ocultar la teva) i parla per l’Intercomunicador de Grup sense límit de distància. Fes servir els botons d’alerta per avisar d’avaria, benzina o perill.'}
+                  </Text>
+
+                  <Text style={[styles.instructionsSectionTitle, { color: '#00E676', fontSize: 15 }]}>
+                    3. {languageCode === 'es' ? 'SocialCrew, Comunidad y Quedadas' : languageCode === 'en' ? 'SocialCrew, Community & Meetups' : 'SocialCrew, Comunitat i Sortides'}
+                  </Text>
+                  <Text style={[styles.instructionsText, { fontSize: 13.5, lineHeight: 20 }]}>
+                    {languageCode === 'es'
+                      ? 'Publica fotos, vídeos y rutas en el Muro, chatea con notas de voz y archivos GPX, y organiza Quedadas. En Rutas de la Comunidad y Mis Rutas guarda, valora, exporta e importa recorridos.'
+                      : languageCode === 'en'
+                        ? 'Post photos, videos and routes on the Wall, chat with voice notes and GPX files, and organize Meetups. Save, rate, export and import routes.'
+                        : 'Publica fotos, vídeos i rutes al Mur, xateja amb notes de veu i fitxers GPX, i organitza Sortides. A Rutes de la Comunitat i Les meves rutes desa, valora, exporta i importa recorreguts.'}
+                  </Text>
+
+                  <Text style={[styles.instructionsSectionTitle, { color: '#00E676', fontSize: 15 }]}>
+                    4. {languageCode === 'es' ? 'Circuito (LapTimer), Tramos, OBD2 y Coche' : languageCode === 'en' ? 'Circuit, Segments, OBD2 & Car Screen' : 'Circuit (LapTimer), Trams, OBD2 i Cotxe'}
+                  </Text>
+                  <Text style={[styles.instructionsText, { fontSize: 13.5, lineHeight: 20 }]}>
+                    {languageCode === 'es'
+                      ? 'Cronometra vueltas en circuitos oficiales o grabados y tramos de punto A a B. Conecta OBD2 para telemetría en vivo, activa fuerzas G e inclinación, usa el Modo Bolsillo (OLED/TFT) y proyecta la app en Android Auto o CarPlay.'
+                      : languageCode === 'en'
+                        ? 'Time laps on circuits and point-to-point segments. Connect OBD2 for live telemetry, enable G-forces and lean angle, use Pocket Mode, and project to Android Auto or CarPlay.'
+                        : 'Cronometra voltes en circuits oficials o gravats i trams de punt A a B. Connecta OBD2 per a telemetria en viu, activa forces G i inclinació, fes servir el Mode Butxaca (OLED/TFT) i projecta l’app a Android Auto o CarPlay.'}
+                  </Text>
+
+                  <View style={{ backgroundColor: '#0E1218', borderRadius: 10, padding: 12, marginTop: 12, borderWidth: 1, borderColor: '#FF5252' }}>
+                    <Text style={{ color: '#FF5252', fontWeight: 'bold', fontSize: 13.5, marginBottom: 4 }}>⚖️ {languageCode === 'es' ? 'Exención de responsabilidad' : languageCode === 'en' ? 'Disclaimer' : 'Exempció de responsabilitat'}</Text>
+                    <Text style={{ color: '#C5CEDB', fontSize: 12.5, lineHeight: 18 }}>
                       {languageCode === 'es'
                         ? 'RoadCrew es una herramienta de apoyo recreativa. El usuario es el único responsable de respetar las normas de circulación y límites de velocidad. El cronometraje está destinado exclusivamente a circuitos cerrados o autorizados. El desarrollador queda exento de cualquier responsabilidad por mal uso o infracción.'
                         : 'RoadCrew és una eina de suport recreativa. L’usuari és l’únic responsable de respectar les normes de circulació i límits de velocitat. El cronometratge està destinat exclusivament a circuits tancats o autoritzats. El desenvolupador queda exempt de qualsevol responsabilitat per mal ús o infracció.'}
@@ -7577,105 +7908,50 @@ useEffect(() => {
                   </View>
 
                   <Text style={styles.menuSectionHeader}>
-                    {{ca:'GARATGE',es:'GARAJE',en:'GARAGE',fr:'GARAGE',de:'GARAGE'}[languageCode] || 'GARAGE'} · {t.vehicles} ({vehicles.length}/5)
+                    {{ca:'GARATGE',es:'GARAJE',en:'GARAGE',fr:'GARAGE',de:'GARAGE'}[languageCode] || 'GARAGE'} · {t.vehicles} ({vehicles.length})
                   </Text>
                   {profileReady && vehicles.length === 0 && (
                     <Text style={styles.emptyVehiclesText}>{t.noVehicles}</Text>
                   )}
+                  <View style={isLandscape ? { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 10 } : { gap: 10, marginBottom: 12 }}>
                   {vehicles.map((v, index) => {
                     const isSelected = selectedVehicleId === v.id;
+                    const thumb = v.coverPhoto || (Array.isArray(v.photos) ? v.photos[0] : "");
+                    const primaryLabel = (v.alias || "").trim() || (v.name || "").trim() || `${t.vehicle} ${index + 1}`;
+                    const secondaryLabel = (v.alias || "").trim() ? [v.name, v.specs].filter(Boolean).join(" · ") : (v.specs || "");
                     return (
-                      <View
-                        key={v.id}
-                        style={[
-                          styles.garageVehicleCard,
-                          isSelected && styles.garageVehicleCardSelected,
-                        ]}
-                      >
-                        <TouchableOpacity
-                          accessibilityRole="button"
-                          accessibilityLabel={`${t.changeVehicleType}: ${v.type === 'moto' ? t.motorcycle : t.car}, ${t.vehicle} ${index + 1}`}
-                          accessibilityState={{ disabled: !profileReady }}
-                          disabled={!profileReady}
-                          style={styles.garageTypeBadge}
-                          onPress={() => handleUpdateVehicle(v.id, { type: v.type === 'moto' ? 'cotxe' : 'moto' })}
-                          activeOpacity={0.7}
-                        >
-                          <MaterialCommunityIcons
-                            name={v.type === 'moto' ? 'motorbike' : 'car-outline'}
-                            size={24}
-                            color="#00E676"
-                          />
+                      <View key={v.id} style={[{ flexDirection: "row", alignItems: "center", backgroundColor: "#151921", borderRadius: 14, borderWidth: isSelected ? 1.5 : 1, borderColor: isSelected ? "#00E676" : "#252C3A", padding: 10, gap: 12 }, isLandscape && { width: "49%", marginBottom: 4 }]}>
+                        <TouchableOpacity activeOpacity={0.85} disabled={!profileReady} onPress={() => setVehicleFormModal({ isNew: false, visibleOnWall: true, alias: "", specs: "", mods: "", photos: [], coverPhoto: "", ...v })} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 12 }}>
+                          <View style={{ width: 64, height: 64, borderRadius: 12, backgroundColor: "#0B0D10", borderWidth: 1, borderColor: "#252C3A", overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
+                            {thumb ? <Image source={{ uri: thumb }} style={{ width: "100%", height: "100%" }} resizeMode="cover" /> : <MaterialCommunityIcons name={v.type === "moto" ? "motorbike" : "car-outline"} size={30} color="#00E676" />}
+                            <View style={{ position: "absolute", bottom: 2, right: 2, backgroundColor: "rgba(11,13,16,0.85)", borderRadius: 6, padding: 2 }}><MaterialCommunityIcons name={v.type === "moto" ? "motorbike" : "car-outline"} size={12} color="#00E676" /></View>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                              <Text style={{ color: "#FFFFFF", fontSize: 15.5, fontWeight: "900", flexShrink: 1 }} numberOfLines={1}>{primaryLabel}</Text>
+                              {v.visibleOnWall === false && <Ionicons name="eye-off-outline" size={14} color="#8A94A6" />}
+                            </View>
+                            {!!secondaryLabel && <Text style={{ color: "#94A3B8", fontSize: 12.5, marginTop: 2 }} numberOfLines={1}>{secondaryLabel}</Text>}
+                            <Text style={{ color: "#00E676", fontSize: 11, fontWeight: "700", marginTop: 4 }}>✏️ Fitxa, fotos i millores</Text>
+                          </View>
                         </TouchableOpacity>
-                        <TextInput
-                          accessibilityLabel={`${t.vehicleName} ${index + 1}`}
-                          style={[styles.cockpitInput, { flex: 1, height: 44 }]}
-                          editable={profileReady}
-                          value={v.name}
-                          onChangeText={(name) => handleUpdateVehicle(v.id, { name })}
-                          onBlur={persistProfileNow}
-                          autoCorrect={false}
-                          spellCheck={false}
-                          placeholder={`${t.vehicleName} ${index + 1}`}
-                          placeholderTextColor="#64748B"
-                        />
-                        <TouchableOpacity
-                          accessibilityRole="button"
-                          accessibilityLabel={`${t.useForRoute}: ${v.name || `${t.vehicle} ${index + 1}`}`}
-                          accessibilityState={{ selected: isSelected, disabled: !profileReady }}
-                          disabled={!profileReady}
-                          style={{ padding: 4 }}
-                          onPress={() => setSelectedVehicleId(v.id)}
-                        >
-                          <Ionicons
-                            name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
-                            size={26}
-                            color={isSelected ? '#00E676' : '#64748B'}
-                          />
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          accessibilityRole="button"
-                          accessibilityLabel={`${t.removeVehicle}: ${v.name || `${t.vehicle} ${index + 1}`}`}
-                          disabled={!profileReady}
-                          style={{ padding: 4 }}
-                          onPress={() => Alert.alert(t.removeVehicle, t.removeVehicleConfirm, [
-                            { text: t.cancel, style: 'cancel' },
-                            {
-                              text: t.removeVehicle,
-                              style: 'destructive',
-                              onPress: () => handleRemoveVehicle(v.id),
-                            },
-                          ])}
-                        >
-                          <Ionicons name="trash-outline" size={20} color="#8A94A6" />
-                        </TouchableOpacity>
+                        <Switch disabled={!profileReady} value={isSelected} onValueChange={(val) => { if (val) setSelectedVehicleId(v.id); }} trackColor={{ false: "#252C3A", true: "rgba(0,230,118,0.45)" }} thumbColor={isSelected ? "#00E676" : "#8A94A6"} />
                       </View>
                     );
                   })}
-                  {vehicles.length < 5 && (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      disabled={!profileReady}
-                      accessibilityState={{ disabled: !profileReady }}
-                      style={styles.cockpitOutlineBtn}
-                      onPress={handleAddVehicle}
-                    >
-                      <Ionicons name="add-circle-outline" size={20} color="#00E676" />
-                      <Text style={styles.cockpitOutlineBtnText}>{t.addVehicle}</Text>
-                    </TouchableOpacity>
-                  )}
-
-                  <Text style={styles.menuSectionHeader}>{languageCode === 'es' ? 'AMIGOS Y CREW' : 'AMICS I CREW'}</Text>
+                  </View>
                   <TouchableOpacity
                     accessibilityRole="button"
+                    disabled={!profileReady}
+                    accessibilityState={{ disabled: !profileReady }}
                     style={styles.cockpitOutlineBtn}
-                    onPress={() => { setSocialInitialTab('amics'); setSubSeccio('mural'); }}
+                    onPress={handleAddVehicle}
                   >
-                    <Ionicons name="people-outline" size={20} color="#00E676" />
-                    <Text style={styles.cockpitOutlineBtnText}>
-                      {languageCode === 'es' ? `Mis amigos y buscar pilotos (${myOnlineFriends.length})` : `Els meus amics i buscar pilots (${myOnlineFriends.length})`}
-                    </Text>
+                    <Ionicons name="add-circle-outline" size={20} color="#00E676" />
+                    <Text style={styles.cockpitOutlineBtnText}>{t.addVehicle}</Text>
                   </TouchableOpacity>
+
+
                 </View>
               )}
 
@@ -7759,7 +8035,7 @@ useEffect(() => {
         </View>
       </Modal>
       <TrackSetupModal visible={Boolean(pendingSetupCircuit)} vehicle={vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0]} circuitName={pendingSetupCircuit?.rawName || pendingSetupCircuit?.nom || pendingSetupCircuit?.name} weatherTempC={mapWeather?.temperatureC ?? null} languageCode={languageCode} onSkip={() => pendingSetupCircuit && launchCircuitLapTimer(pendingSetupCircuit, null)} onConfirm={(data) => pendingSetupCircuit && launchCircuitLapTimer(pendingSetupCircuit, data)} />
-      <ObdConfigModal visible={obdConfigVisible} onClose={() => setObdConfigVisible(false)} languageCode={languageCode} selectedMetrics={obdSelectedMetrics} onChangeMetrics={setObdSelectedMetrics} />
+      <ObdConfigModal visible={obdConfigVisible} onClose={() => setObdConfigVisible(false)} languageCode={languageCode} selectedMetrics={obdSelectedMetrics} onChangeMetrics={setObdSelectedMetrics} obdUnits={obdUnits} onChangeUnits={setObdUnits} />
       <PocketModeOverlay selectorVisible={mapPocketSelector} onCloseSelector={() => setMapPocketSelector(false)} languageCode={languageCode} onSelectMode={(m) => { setMapPocketSelector(false); setPocketOnRouteStart(m); if (mapMode === 'route') setMapPocketMode(m); else setRouteMenuVisible(true); }} />
       <PocketLockShield mode={mapPocketMode} languageCode={languageCode} onUnlock={() => setMapPocketMode(null)} />
       <RouteSummaryModal route={postRouteSummary} languageCode={languageCode} onClose={() => setPostRouteSummary(null)} />
@@ -7777,6 +8053,105 @@ useEffect(() => {
         }}
         onCreateEvent={(ev) => createMotorEvent({ ...ev, authorName: driverName.trim() || "Rider" })}
       />
+      <Modal visible={vehicleFormModal !== null} animationType="slide" onRequestClose={() => setVehicleFormModal(null)}>
+        {vehicleFormModal && (
+          <View style={{ flex: 1, backgroundColor: "#0B0D10", paddingTop: 44, paddingHorizontal: 16, paddingBottom: 18 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+              <TouchableOpacity onPress={() => setVehicleFormModal(null)} style={{ padding: 4 }}><Ionicons name="close" size={28} color="#00E676" /></TouchableOpacity>
+              <Text style={{ color: "#FFFFFF", fontSize: 17, fontWeight: "900" }}>{vehicleFormModal.isNew ? "Nou vehicle" : "Fitxa del vehicle"}</Text>
+              {!vehicleFormModal.isNew ? (
+                <TouchableOpacity onPress={() => Alert.alert(t.removeVehicle, t.removeVehicleConfirm, [{ text: t.cancel, style: "cancel" }, { text: t.removeVehicle, style: "destructive", onPress: () => { handleRemoveVehicle(vehicleFormModal.id); setVehicleFormModal(null); } }])} style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: "#151921", borderWidth: 1, borderColor: "#FF5252", alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name="trash-outline" size={18} color="#FF5252" />
+                </TouchableOpacity>
+              ) : <View style={{ width: 34 }} />}
+            </View>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 32, gap: 10 }} keyboardShouldPersistTaps="handled">
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                {[{ k: "moto", ic: "motorbike", l: t.motorcycle }, { k: "cotxe", ic: "car-outline", l: t.car }].map((tp) => {
+                  const act = vehicleFormModal.type === tp.k;
+                  return (
+                    <TouchableOpacity key={tp.k} onPress={() => setVehicleFormModal((prev) => ({ ...prev, type: tp.k }))} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 11, borderRadius: 12, backgroundColor: act ? "#00E676" : "#151921", borderWidth: 1, borderColor: act ? "#00E676" : "#252C3A" }}>
+                      <MaterialCommunityIcons name={tp.ic} size={20} color={act ? "#0B0D10" : "#00E676"} />
+                      <Text style={{ color: act ? "#0B0D10" : "#FFFFFF", fontWeight: "900", fontSize: 13 }}>{tp.l}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <TextInput style={styles.cockpitInput} value={vehicleFormModal.name} onChangeText={(name) => setVehicleFormModal((p) => ({ ...p, name }))} placeholder="Marca, model i versió (ex: Yamaha MT-09 SP)" placeholderTextColor="#64748B" />
+              <TextInput style={styles.cockpitInput} value={vehicleFormModal.alias} onChangeText={(alias) => setVehicleFormModal((p) => ({ ...p, alias }))} placeholder="Àlies / Nom propi (opcional, ex: La Bèstia)" placeholderTextColor="#64748B" />
+              <TextInput style={styles.cockpitInput} value={vehicleFormModal.specs} onChangeText={(specs) => setVehicleFormModal((p) => ({ ...p, specs }))} placeholder="Cilindrada, potència i any (ex: 890cc · 119 CV · 2024)" placeholderTextColor="#64748B" />
+              <TextInput style={[styles.cockpitInput, { minHeight: 86, height: "auto", paddingVertical: 10, textAlignVertical: "top" }]} multiline value={vehicleFormModal.mods} onChangeText={(mods) => setVehicleFormModal((p) => ({ ...p, mods }))} placeholder="🔧 Modificacions i preparacions (escapament, suspensions, frens, electrònica...)" placeholderTextColor="#64748B" />
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#151921", borderRadius: 12, borderWidth: 1, borderColor: "#252C3A", paddingHorizontal: 14, paddingVertical: 10 }}>
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13.5 }}>Mostrar al perfil públic del Mur</Text>
+                  <Text style={{ color: "#8A94A6", fontSize: 11.5, marginTop: 2 }}>Permet que altres pilots vegin fotos i millores</Text>
+                </View>
+                <Switch value={vehicleFormModal.visibleOnWall !== false} onValueChange={(val) => setVehicleFormModal((p) => ({ ...p, visibleOnWall: val }))} trackColor={{ false: "#252C3A", true: "rgba(0,230,118,0.45)" }} thumbColor={vehicleFormModal.visibleOnWall !== false ? "#00E676" : "#8A94A6"} />
+              </View>
+              <Text style={{ color: "#00E676", fontSize: 12, fontWeight: "900", marginTop: 4 }}>📸 GALERIA (toca una foto per posar-la de perfil)</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, alignItems: "center" }}>
+                <TouchableOpacity onPress={async () => { const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, selectionLimit: 10, quality: 0.82 }); if (res.canceled || !Array.isArray(res.assets)) return; const urls = []; for (const a of res.assets) { if (a?.uri) { const u = await uploadVehiclePhoto(vehicleFormModal.id, a.uri); if (u) urls.push(u); } } if (urls.length > 0) setVehicleFormModal((p) => { const next = [...(p.photos || []), ...urls]; return { ...p, photos: next, coverPhoto: p.coverPhoto || next[0] || "" }; }); }} style={{ width: 82, height: 82, borderRadius: 12, backgroundColor: "#151921", borderWidth: 1.5, borderColor: "#00E676", borderStyle: "dashed", alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name="camera-outline" size={24} color="#00E676" />
+                  <Text style={{ color: "#00E676", fontSize: 11, fontWeight: "800", marginTop: 4 }}>+ Fotos</Text>
+                </TouchableOpacity>
+                {(Array.isArray(vehicleFormModal.photos) ? vehicleFormModal.photos : []).map((photoUrl, pIdx) => {
+                  const isCover = (vehicleFormModal.coverPhoto || vehicleFormModal.photos?.[0]) === photoUrl;
+                  return (
+                    <TouchableOpacity key={`fm-${pIdx}`} onPress={() => setVehicleFormModal((p) => ({ ...p, coverPhoto: photoUrl }))} style={{ width: 82, height: 82, borderRadius: 12, overflow: "hidden", borderWidth: isCover ? 2 : 1, borderColor: isCover ? "#00E676" : "#252C3A" }}>
+                      <Image source={{ uri: photoUrl }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+                      <TouchableOpacity onPress={() => setVehicleFormModal((p) => { const next = p.photos.filter((u) => u !== photoUrl); return { ...p, photos: next, coverPhoto: isCover ? (next[0] || "") : p.coverPhoto }; })} style={{ position: "absolute", top: 3, right: 3, width: 20, height: 20, borderRadius: 10, backgroundColor: "rgba(11,13,16,0.88)", alignItems: "center", justifyContent: "center" }}><Ionicons name="close" size={13} color="#FF5252" /></TouchableOpacity>
+                      {isCover && <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, backgroundColor: "rgba(0,230,118,0.9)", paddingVertical: 2, alignItems: "center" }}><Text style={{ color: "#0B0D10", fontSize: 9, fontWeight: "900" }}>PERFIL</Text></View>}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              <TouchableOpacity onPress={() => { const { isNew, ...cleanVehicle } = vehicleFormModal; setVehicles((curr) => isNew ? [...curr, cleanVehicle] : curr.map((item) => item.id === cleanVehicle.id ? cleanVehicle : item)); if (isNew && !selectedVehicleId) setSelectedVehicleId(cleanVehicle.id); setVehicleFormModal(null); }} style={{ backgroundColor: "#00E676", borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 8 }}>
+                <Text style={{ color: "#0B0D10", fontWeight: "900", fontSize: 14 }}>DESAR VEHICLE</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        )}
+      </Modal>
+<Modal visible={routeNameDialog !== null} animationType="fade" transparent onRequestClose={() => setRouteNameDialog(null)}>
+        <View style={styles.audioModalBackdrop}>
+          <View style={[styles.audioSettingsCard, { backgroundColor: '#151921', borderColor: '#00E676', borderWidth: 1.5 }]}>
+            <View style={styles.audioSettingsHeader}>
+              <Text style={styles.audioSettingsTitle}>{routeNameDialog?.title || (languageCode === 'es' ? 'Nombre de la ruta' : 'Nom de la ruta')}</Text>
+              <TouchableOpacity style={styles.audioCloseButton} onPress={() => setRouteNameDialog(null)}>
+                <Ionicons name="close-outline" size={22} color="#fff" />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              style={[styles.menuInput, { marginBottom: 14 }]}
+              value={routeNameDialog?.value ?? ''}
+              onChangeText={(txt) => setRouteNameDialog((prev) => (prev ? { ...prev, value: txt } : prev))}
+              placeholder={languageCode === 'es' ? 'Introduce un nombre...' : 'Introdueix un nom...'}
+              placeholderTextColor="#8A94A6"
+              autoFocus
+            />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity
+                style={{ flex: 1, backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}
+                onPress={() => setRouteNameDialog(null)}
+              >
+                <Text style={{ color: '#8A94A6', fontWeight: '800', fontSize: 14 }}>{t.cancel}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{ flex: 1, backgroundColor: '#00E676', borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}
+                onPress={() => {
+                  const dlg = routeNameDialog;
+                  setRouteNameDialog(null);
+                  dlg?.onSave?.(dlg.value);
+                }}
+              >
+                <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 14 }}>
+                  {languageCode === 'es' ? 'Guardar ruta' : languageCode === 'en' ? 'Save route' : 'Desar ruta'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
       <FoodStopModal
         visible={foodModalVisible}
         onClose={() => setFoodModalVisible(false)}

@@ -15,8 +15,11 @@ export default function SplashScreen({ children }) {
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
-      <Image source={require('./assets/logo.png')} style={styles.logo} accessible={false} />
-      <Text style={styles.title}>ROADCREW</Text>
+      <Image source={require('./assets/logo_original_transparent.png')} style={styles.logo} accessible={false} />
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <Text style={[styles.title, { color: "#FFFFFF" }]}>ROAD</Text>
+        <Text style={[styles.title, { color: "#00E676" }]}>CREW</Text>
+      </View>
       <Text style={styles.subtitle}>SOCIALCREW &amp; TRACKS</Text>
     </View>
   );
@@ -25,16 +28,15 @@ export default function SplashScreen({ children }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#242424',
+    backgroundColor: '#0B0D10',
     alignItems: 'center',
     justifyContent: 'center',
   },
   logo: {
-    width: '100%',
-    height: '76%',
+    width: 280,
+    height: 205,
     resizeMode: 'contain',
-    transform: [{ scale: 1.25 }],
-    marginBottom: 16,
+    marginBottom: 20,
   },
   title: {
     color: '#00E676',

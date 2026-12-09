@@ -105,7 +105,7 @@ export const routeRecordingTexts = {
     historicPortPoi: 'Historischer Hafen',
     defaultRiderName: 'Rider',
     defaultPilotName: 'Pilot',
-    start: 'GPS-Route aufzeichnen', stop: 'Stoppen und speichern', retry: 'Erneut speichern', saving: 'Route wird gespeichert...', active: 'GPS-Aufzeichnung · App offen lassen', gps: 'Warte, bis GPS verfügbar ist.', short: 'Mindestens zwei verschiedene GPS-Punkte sind nötig. Weiter aufzeichnen.', saved: 'Route gespeichert', done: 'Schließen', publish: 'In Community-Routen veröffentlichen', confirm: 'Die Route sowie Start und Ziel werden öffentlich.', cancel: 'Abbrechen', success: 'Route veröffentlicht', failure: 'Route konnte nicht gespeichert oder veröffentlicht werden.', names: 'Route gespeichert, aber einige Orte konnten nicht ermittelt werden. Koordinaten werden angezeigt.', name: 'GPS-Route', discard: 'Aufzeichnung verwerfen', discardConfirm: 'Die nicht gespeicherte Strecke geht verloren.', discardAction: 'Verwerfen' },
+    start: 'GPS-Route aufzeichnen', stop: 'Stoppen und speichern', retry: 'Erneut speichern', saving: 'Route wird gespeichert...', active: 'GPS-Aufzeichnung · App offen lassen', gps: 'Warte, bis GPS verfügbar ist.', short: 'Mindestens zwei verschiedene GPS-Punkte sind nötig. Weiter aufzeichnen.', saved: 'Route gespeichert', done: 'Schließen', publish: 'Veröffentlichen', confirm: 'Die Route sowie Start und Ziel werden öffentlich.', cancel: 'Abbrechen', success: 'Route veröffentlicht', failure: 'Route konnte nicht gespeichert oder veröffentlicht werden.', names: 'Route gespeichert, aber einige Orte konnten nicht ermittelt werden. Koordinaten werden angezeigt.', name: 'GPS-Route', discard: 'Aufzeichnung verwerfen', discardConfirm: 'Die nicht gespeicherte Strecke geht verloren.', discardAction: 'Verwerfen' },
 };
 
 
@@ -200,7 +200,7 @@ export const routeRecordingTexts = {
     portugal: 'Portugal',
     generate: 'Generar Circuit',
     segment: 'Tram Cronometrat',
-    myProfile: 'Perfil del conductor',
+    myProfile: 'Pilot i garatge',
     driverName: 'Nom del conductor',
     vehicles: 'Vehicles',
     vehicleName: 'Nom o model',
@@ -436,7 +436,7 @@ export const routeRecordingTexts = {
     portugal: 'Portugal',
     generate: 'Generar Circuito',
     segment: 'Tramo Cronometrado',
-    myProfile: 'Perfil del conductor',
+    myProfile: 'Piloto y garaje',
     driverName: 'Nombre del conductor',
     vehicles: 'Vehículos',
     vehicleName: 'Nombre o modelo',
@@ -1045,7 +1045,7 @@ export const routeRecordingTexts = {
     portugal: 'Portugal',
     generate: 'Rennstrecke erzeugen',
     segment: 'Zeitmessabschnitt',
-    myProfile: 'Fahrerprofil',
+    myProfile: 'Fahrer & Garage',
     driverName: 'Fahrername',
     vehicles: 'Fahrzeuge',
     vehicleName: 'Name oder Modell',

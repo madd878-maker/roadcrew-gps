@@ -1,4 +1,4 @@
-import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, increment, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
 import { ensureFirebaseUser } from './firebaseAuth';
 import { initializeFirebase } from './firebaseConfig';
@@ -64,7 +64,7 @@ export async function subscribeCollection(path, onData, onError) {
   }, onError);
 }
 
-export async function createWallPost({ text, authorName, vehicleName, circuitLap, circuitOficial, multimedia, multimediaList, sharedRoute, participants, meetupId, visibility = 'public' }) {
+export async function createWallPost({ text, authorName, vehicleName, circuitLap, circuitOficial, multimedia, multimediaList, sharedRoute, participants, meetupId, locationTag, photoTags, visibility = 'public' }) {
   const user = await ensureFirebaseUser();
   if (!user?.uid) throw new Error('User not authenticated');
   const message = text.trim();
@@ -88,7 +88,7 @@ export async function createWallPost({ text, authorName, vehicleName, circuitLap
       } finally {
         blob.close?.();
       }
-      remoteMediaList.push({ type: item.type || 'image', uri: await getDownloadURL(uploadedRef) });
+      remoteMediaList.push({ type: item.type || 'image', uri: await getDownloadURL(uploadedRef), ...(item.filter && item.filter !== 'none' ? { filter: item.filter } : {}), ...(item.isReel ? { isReel: true } : {}), ...(item.sticker ? { sticker: item.sticker, stickerX: item.stickerX ?? 0.68, stickerY: item.stickerY ?? 0.64, stickerScale: item.stickerScale ?? 0.14 } : {}) });
     }
     const remoteMedia = remoteMediaList.at(0) || null;
     return await addDoc(collection(db, 'wall_posts'), {
@@ -99,6 +99,9 @@ export async function createWallPost({ text, authorName, vehicleName, circuitLap
       multimediaList: remoteMediaList.length > 0 ? remoteMediaList : null,
       sharedRoute: sharedRoute || null,
       participants: Array.isArray(participants) && participants.length > 0 ? participants : null,
+      locationTag: locationTag || null,
+      photoTags: Array.isArray(photoTags) && photoTags.length > 0 ? photoTags : null,
+      visibility: visibility || 'public',
       createdAt: serverTimestamp(),
     });
   } catch (error) {
@@ -118,16 +121,20 @@ export async function createComment(parent, parentId, text, authorName) {
   if (!user?.uid) throw new Error('User not authenticated');
   const value = text.trim();
   if (!value || value.length > (parent === 'wall_posts' ? 500 : 1000)) throw new Error('Invalid comment');
-  return addDoc(collection(database(), parent, parentId, 'comments'), {
+  const res = await addDoc(collection(database(), parent, parentId, 'comments'), {
     authorId: user.uid, authorName, text: value, createdAt: serverTimestamp(),
   });
+  await updateDoc(doc(database(), parent, parentId), { commentsCount: increment(1) }).catch(() => {});
+  return res;
 }
 
 export async function deleteComment(parent, parentId, commentId, authorId) {
   const user = await ensureFirebaseUser();
   if (!user?.uid) throw new Error('User not authenticated');
   if (user.uid !== authorId) throw new Error('Not the comment author');
-  return deleteDoc(doc(database(), parent, parentId, 'comments', commentId));
+  const res = await deleteDoc(doc(database(), parent, parentId, 'comments', commentId));
+  await updateDoc(doc(database(), parent, parentId), { commentsCount: increment(-1) }).catch(() => {});
+  return res;
 }
 
 export async function deleteWallPost(postId, authorId) {
@@ -821,7 +828,7 @@ export async function clearRouteFuelStop(groupId) {
   }, { merge: true });
 }
 
-export async function publishRouteHazard({ groupId, driverName, latitude, longitude, label }) {
+export async function publishRouteHazard({ groupId, driverName, latitude, longitude, label, hazardType }) {
   const user = await ensureFirebaseUser();
   if (!user?.uid) throw new Error('User not authenticated');
   const db = database();
@@ -832,6 +839,7 @@ export async function publishRouteHazard({ groupId, driverName, latitude, longit
     uid: user.uid,
     driverName: driverName || 'Rider',
     label: label || 'Perill a la via',
+    hazardType: hazardType || 'hazard',
     latitude,
     longitude,
     active: true,
@@ -1211,4 +1219,44 @@ export function subscribeToGroupMembersIntercomStatus(groupId, onMembers) {
       onMembers({});
     }
   );
+}
+
+
+export async function uploadVehiclePhoto(vehicleId, localUri) {
+  if (!localUri) return null;
+  const user = await ensureFirebaseUser();
+  if (!user?.uid) throw new Error('User not authenticated');
+  const blob = await readWallMedia(localUri);
+  try {
+    const storage = getStorage(initializeFirebase());
+    const photoRef = ref(storage, `garage_media/${user.uid}/${vehicleId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`);
+    await uploadBytes(photoRef, blob, { contentType: 'image/jpeg' });
+    return await getDownloadURL(photoRef);
+  } finally {
+    blob.close?.();
+  }
+}
+
+export async function syncUserGarageToCloud({ name, vehicle, vehicles, selectedVehicleId }) {
+  const user = await ensureFirebaseUser();
+  if (!user?.uid) return;
+  const cleanVehicles = (Array.isArray(vehicles) ? vehicles : []).map((v) => ({
+    id: v.id,
+    type: v.type || 'moto',
+    name: (v.name || '').trim(),
+    alias: (v.alias || '').trim(),
+    specs: (v.specs || '').trim(),
+    visibleOnWall: v.visibleOnWall !== false,
+    coverPhoto: v.coverPhoto || (Array.isArray(v.photos) && v.photos[0]) || '',
+    photos: Array.isArray(v.photos) ? v.photos.filter(Boolean) : [],
+    mods: typeof v.mods === 'string' ? v.mods.trim() : '',
+  }));
+  await setDoc(doc(database(), 'users', user.uid), {
+    uid: user.uid,
+    ...(name ? { name: name.trim() } : {}),
+    ...(vehicle ? { vehicle: vehicle.trim() } : {}),
+    vehicles: cleanVehicles,
+    selectedVehicleId: selectedVehicleId ?? null,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
 }

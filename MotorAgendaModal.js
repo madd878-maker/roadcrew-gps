@@ -2,14 +2,48 @@ import React, { useMemo, useState } from 'react';
 import { Linking, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+const AGENDA_I18N = {
+  ca: { header: "📅 Agenda del Motor", trackdays: "🏁 Trackdays", events: "🏍️ Events", portals: "🌐 Portals", searchPh: "Cercar circuit, ciutat, organitzador o data...", all: "Tots", motos: "🏍️ Motos", cars: "🚗 Cotxes", mixed: "🏍️🚗 Mixt", cancel: "Cancel·lar", pubTd: "+ PUBLICAR TRACKDAY / TANDADES", pubEv: "+ PUBLICAR EVENT", tdTitlePh: "Títol (ex: Tandes lliures per nivells)", evTitlePh: "Títol de l’event", orgPh: "Organitzador (ex: Motor Extremo, Motoclub...)", datePh: "Data (AAAA-MM-DD, ex: 2026-12-20)", circuitPh: "Circuit (ex: Montmeló, Alcarràs, Castellolí...)", placePh: "Població o punt de trobada (farà servir el teu GPS)", tdUrlPh: "🔗 Enllaç d’inscripció i informació (https://...)", evUrlPh: "🔗 Enllaç web o inscripció (opcional)", tdDescPh: "Nivells, horaris, preus, servei de pneumàtics...", evDescPh: "Explicació de l’event, horaris, programa...", saveBtn: "DESAR A L’AGENDA", emptyTd: "Encara no hi ha trackdays publicats. Publica el primer amb el seu enllaç d’inscripció!", emptyEv: "Encara no hi ha events publicats en aquesta pestanya.", organizes: "Organitza:", defaultDesc: "Event publicat per la comunitat RoadCrew.", signupBtn: "🔗 Inscripció i info", goBtn: "🧭 Anar-hi" },
+  es: { header: "📅 Agenda del Motor", trackdays: "🏁 Trackdays", events: "🏍️ Eventos", portals: "🌐 Portales", searchPh: "Buscar circuito, ciudad, organizador o fecha...", all: "Todos", motos: "🏍️ Motos", cars: "🚗 Coches", mixed: "🏍️🚗 Mixto", cancel: "Cancelar", pubTd: "+ PUBLICAR TRACKDAY / TANDAS", pubEv: "+ PUBLICAR EVENTO", tdTitlePh: "Título (ej: Tandas libres por niveles)", evTitlePh: "Título del evento", orgPh: "Organizador (ej: Motor Extremo, Motoclub...)", datePh: "Fecha (AAAA-MM-DD, ej: 2026-12-20)", circuitPh: "Circuito (ej: Montmeló, Alcarràs, Castellolí...)", placePh: "Población o punto de encuentro (usará tu GPS)", tdUrlPh: "🔗 Enlace de inscripción e información (https://...)", evUrlPh: "🔗 Enlace web o inscripción (opcional)", tdDescPh: "Niveles, horarios, precios, servicio de neumáticos...", evDescPh: "Explicación del evento, horarios, programa...", saveBtn: "GUARDAR EN LA AGENDA", emptyTd: "Aún no hay trackdays publicados. ¡Publica el primero con su enlace de inscripción!", emptyEv: "Aún no hay eventos publicados en esta pestaña.", organizes: "Organiza:", defaultDesc: "Evento publicado por la comunidad RoadCrew.", signupBtn: "🔗 Inscripción e info", goBtn: "🧭 Ir allí" },
+  en: { header: "📅 Motorsport Agenda", trackdays: "🏁 Trackdays", events: "🏍️ Events", portals: "🌐 Portals", searchPh: "Search track, city, organizer or date...", all: "All", motos: "🏍️ Bikes", cars: "🚗 Cars", mixed: "🏍️🚗 Mixed", cancel: "Cancel", pubTd: "+ POST TRACKDAY / OPEN PIT", pubEv: "+ POST EVENT", tdTitlePh: "Title (e.g. Open trackday by skill groups)", evTitlePh: "Event title", orgPh: "Organizer (e.g. Trackday Org, MotoClub...)", datePh: "Date (YYYY-MM-DD, e.g. 2026-12-20)", circuitPh: "Circuit (e.g. Barcelona, Mugello, Silverstone...)", placePh: "Town or meeting point (uses your GPS)", tdUrlPh: "🔗 Registration & info link (https://...)", evUrlPh: "🔗 Website or registration link (optional)", tdDescPh: "Groups, schedule, pricing, tire service...", evDescPh: "Event details, schedule, program...", saveBtn: "SAVE TO AGENDA", emptyTd: "No trackdays posted yet. Be the first to post one with its registration link!", emptyEv: "No events posted in this tab yet.", organizes: "Organizer:", defaultDesc: "Event shared by the RoadCrew community.", signupBtn: "🔗 Registration & info", goBtn: "🧭 Navigate there" },
+  fr: { header: "📅 Agenda Moteur", trackdays: "🏁 Trackdays", events: "🏍️ Événements", portals: "🌐 Portails", searchPh: "Rechercher circuit, ville, organisateur ou date...", all: "Tous", motos: "🏍️ Motos", cars: "🚗 Voitures", mixed: "🏍️🚗 Mixte", cancel: "Annuler", pubTd: "+ PUBLIER TRACKDAY / ROULAGE", pubEv: "+ PUBLIER ÉVÉNEMENT", tdTitlePh: "Titre (ex: Roulage libre par niveaux)", evTitlePh: "Titre de l’événement", orgPh: "Organisateur (ex: MotoClub, TrackOrg...)", datePh: "Date (AAAA-MM-JJ, ex: 2026-12-20)", circuitPh: "Circuit (ex: Le Mans, Paul Ricard, Barcelone...)", placePh: "Ville ou point de rendez-vous (utilise votre GPS)", tdUrlPh: "🔗 Lien d’inscription et infos (https://...)", evUrlPh: "🔗 Lien web ou inscription (optionnel)", tdDescPh: "Niveaux, horaires, tarifs, service pneus...", evDescPh: "Détails de l’événement, horaires, programme...", saveBtn: "ENREGISTRER DANS L’AGENDA", emptyTd: "Aucun trackday publié pour le moment. Publiez le premier avec son lien d’inscription !", emptyEv: "Aucun événement publié dans cet onglet.", organizes: "Organisateur :", defaultDesc: "Événement publié par la communauté RoadCrew.", signupBtn: "🔗 Inscription et infos", goBtn: "🧭 Y aller" },
+  de: { header: "📅 Motorsport-Kalender", trackdays: "🏁 Trackdays", events: "🏍️ Events", portals: "🌐 Portale", searchPh: "Strecke, Stadt, Veranstalter oder Datum suchen...", all: "Alle", motos: "🏍️ Motorräder", cars: "🚗 Autos", mixed: "🏍️🚗 Gemischt", cancel: "Abbrechen", pubTd: "+ TRACKDAY / FREIES FAHREN POSTEN", pubEv: "+ EVENT POSTEN", tdTitlePh: "Titel (z. B. Freies Fahren nach Gruppen)", evTitlePh: "Event-Titel", orgPh: "Veranstalter (z. B. MotoClub, TrackOrg...)", datePh: "Datum (JJJJ-MM-TT, z. B. 2026-12-20)", circuitPh: "Rennstrecke (z. B. Nürburgring, Hockenheim...)", placePh: "Ort oder Treffpunkt (nutzt dein GPS)", tdUrlPh: "🔗 Anmelde- und Info-Link (https://...)", evUrlPh: "🔗 Web- oder Anmeldelink (optional)", tdDescPh: "Gruppen, Zeitplan, Preise, Reifenservice...", evDescPh: "Event-Beschreibung, Zeitplan, Programm...", saveBtn: "IM KALENDER SPEICHERN", emptyTd: "Noch keine Trackdays veröffentlicht. Poste den ersten mit Anmeldelink!", emptyEv: "Noch keine Events in diesem Tab veröffentlicht.", organizes: "Veranstalter:", defaultDesc: "Von der RoadCrew-Community veröffentlichtes Event.", signupBtn: "🔗 Anmeldung & Infos", goBtn: "🧭 Dorthin navigieren" },
+};
+function localizeAgendaText(raw, lang) {
+  let s = String(raw || "");
+  if (!s || lang === "ca") return s;
+  const map = {
+    es: [["Jornada de tandes lliures per nivells", "Jornada de tandas libres por niveles"], ["Segona jornada del cap de setmana de tandes lliures per nivells", "Segunda jornada del fin de semana de tandas libres por niveles"], ["Jornada de tandes per a cotxes dividida per nivells amb briefing obligatori, cronometratge i segur inclòs.", "Jornada de tandas para coches dividida por niveles con briefing obligatorio, cronometraje y seguro incluido."], ["organitzada per ", "organizada por "], ["amb cronometratge i serveis en pista.", "con cronometraje y servicios en pista."], ["Curs de pilotatge i tandes", "Curso de pilotaje y tandas"], ["Jornada de tandes lliures", "Jornada de tandas libres"], ["Consulta nivells, preus i places al web oficial.", "Consulta niveles, precios y plazas en la web oficial."], ["Esdeveniment oficial verificat setmanalment.", "Evento oficial verificado semanalmente."], ["Ubicació GPS actual", "Ubicación GPS actual"]],
+    en: [["Jornada de tandes lliures per nivells", "Open trackday session by skill groups"], ["Segona jornada del cap de setmana de tandes lliures per nivells", "Second day of open trackday weekend by skill groups"], ["Jornada de tandes per a cotxes dividida per nivells amb briefing obligatori, cronometratge i segur inclòs.", "Car trackday by skill groups with mandatory briefing, lap timing and insurance."], ["organitzada per ", "organized by "], ["amb cronometratge i serveis en pista.", "with lap timing and trackside services."], ["Curs de pilotatge i tandes", "Riding school and track sessions"], ["Jornada de tandes lliures", "Open trackday session"], ["Consulta nivells, preus i places al web oficial.", "Check groups, pricing and spots on the official website."], ["Esdeveniment oficial verificat setmanalment.", "Official event verified weekly."], ["Ubicació GPS actual", "Current GPS location"]],
+    fr: [["Jornada de tandes lliures per nivells", "Journée de roulage libre par niveaux"], ["Segona jornada del cap de setmana de tandes lliures per nivells", "Deuxième journée du week-end de roulage libre par niveaux"], ["Jornada de tandes per a cotxes dividida per nivells amb briefing obligatori, cronometratge i segur inclòs.", "Journée circuit voitures par niveaux avec briefing, chronométrage et assurance."], ["organitzada per ", "organisée par "], ["amb cronometratge i serveis en pista.", "avec chronométrage et services sur piste."], ["Curs de pilotatge i tandes", "Stage de pilotage et roulage"], ["Jornada de tandes lliures", "Journée de roulage libre"], ["Consulta nivells, preus i places al web oficial.", "Consultez niveaux, tarifs et places sur le site officiel."], ["Esdeveniment oficial verificat setmanalment.", "Événement officiel vérifié chaque semaine."], ["Ubicació GPS actual", "Position GPS actuelle"]],
+    de: [["Jornada de tandes lliures per nivells", "Freies Fahren nach Leistungsgruppen"], ["Segona jornada del cap de setmana de tandes lliures per nivells", "Zweiter Tag des Trackday-Wochenendes nach Gruppen"], ["Jornada de tandes per a cotxes dividida per nivells amb briefing obligatori, cronometratge i segur inclòs.", "Auto-Trackday nach Gruppen inkl. Briefing, Zeitnahme und Versicherung."], ["organitzada per ", "veranstaltet von "], ["amb cronometratge i serveis en pista.", "mit Zeitnahme und Streckenservice."], ["Curs de pilotatge i tandes", "Fahrtraining und Trackday-Sessions"], ["Jornada de tandes lliures", "Freies Fahren (Trackday)"], ["Consulta nivells, preus i places al web oficial.", "Gruppen, Preise und Plätze auf der offiziellen Website prüfen."], ["Esdeveniment oficial verificat setmanalment.", "Offizielles Event, wöchentlich verifiziert."], ["Ubicació GPS actual", "Aktueller GPS-Standort"]],
+  };
+  for (const [a, b] of (map[lang] || map.en)) s = s.split(a).join(b);
+  return s;
+}
+
 export default function MotorAgendaModal({ visible, onClose, languageCode, motorEvents, refPt, onNavigateToPoint, onCreateEvent }) {
-  const isEs = languageCode === 'es';
+  const lang = AGENDA_I18N[languageCode] ? languageCode : 'ca';
+  const tr = AGENDA_I18N[lang];
   const formatLocalDate = (isoStr) => {
     const s = String(isoStr || '').trim();
     const parts = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!parts) return s;
     const d = new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]));
     return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  };
+
+  const parseEventDateMs = (raw) => {
+    const s = String(raw || "").trim();
+    const ymd = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+    if (ymd) return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3])).getTime();
+    const dmy = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+    if (dmy) {
+      let y = Number(dmy[3]);
+      if (y < 100) y += 2000;
+      return new Date(y, Number(dmy[2]) - 1, Number(dmy[1])).getTime();
+    }
+    return Number.MAX_SAFE_INTEGER;
   };
 
   const [activeTab, setActiveTab] = useState('trackday');
@@ -38,7 +72,7 @@ export default function MotorAgendaModal({ visible, onClose, languageCode, motor
       if (!q) return true;
       const hay = `${ev.title || ''} ${ev.locationName || ''} ${ev.organizer || ''} ${ev.dateStr || ''}`.toLowerCase();
       return hay.includes(q);
-    });
+    }).sort((a, b) => parseEventDateMs(a.dateStr) - parseEventDateMs(b.dateStr));
   }, [motorEvents, activeTab, searchQuery, vehicleFilter]);
 
   const handlePublish = async () => {
@@ -62,27 +96,27 @@ export default function MotorAgendaModal({ visible, onClose, languageCode, motor
   };
 
   const renderVehicleBadge = (vType) => {
-    if (vType === 'Cotxes') return isEs ? '🚗 Coches' : '🚗 Cotxes';
-    if (vType === 'Mixt') return isEs ? '🏍️🚗 Mixto' : '🏍️🚗 Mixt';
-    return '🏍️ Motos';
+    if (vType === 'Cotxes') return tr.cars;
+    if (vType === 'Mixt') return tr.mixed;
+    return tr.motos;
   };
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: '#0B0D10', paddingTop: 46, paddingHorizontal: 16, paddingBottom: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-          <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '900' }}>📅 Agenda del Motor</Text>
+          <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '900' }}>{tr.header}</Text>
           <TouchableOpacity onPress={onClose}><Ionicons name="close" size={28} color="#00E676" /></TouchableOpacity>
         </View>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
           <TouchableOpacity style={{ flex: 1, backgroundColor: activeTab === 'trackday' ? '#00E676' : '#151921', borderRadius: 10, paddingVertical: 10, alignItems: 'center' }} onPress={() => setActiveTab('trackday')}>
-            <Text style={{ color: activeTab === 'trackday' ? '#0B0D10' : '#FFFFFF', fontWeight: '900', fontSize: 12 }}>🏁 Trackdays</Text>
+            <Text style={{ color: activeTab === 'trackday' ? '#0B0D10' : '#FFFFFF', fontWeight: '900', fontSize: 12 }}>{tr.trackdays}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={{ flex: 1, backgroundColor: activeTab === 'events' ? '#00E676' : '#151921', borderRadius: 10, paddingVertical: 10, alignItems: 'center' }} onPress={() => setActiveTab('events')}>
-            <Text style={{ color: activeTab === 'events' ? '#0B0D10' : '#FFFFFF', fontWeight: '900', fontSize: 12 }}>{isEs ? '🏍️ Eventos' : '🏍️ Events'}</Text>
+            <Text style={{ color: activeTab === 'events' ? '#0B0D10' : '#FFFFFF', fontWeight: '900', fontSize: 12 }}>{tr.events}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={{ flex: 1, backgroundColor: activeTab === 'portals' ? '#00E676' : '#151921', borderRadius: 10, paddingVertical: 10, alignItems: 'center' }} onPress={() => setActiveTab('portals')}>
-            <Text style={{ color: activeTab === 'portals' ? '#0B0D10' : '#FFFFFF', fontWeight: '900', fontSize: 12 }}>{isEs ? '🌐 Portales' : '🌐 Portals'}</Text>
+            <Text style={{ color: activeTab === 'portals' ? '#0B0D10' : '#FFFFFF', fontWeight: '900', fontSize: 12 }}>{tr.portals}</Text>
           </TouchableOpacity>
         </View>
         {activeTab === 'portals' && (
@@ -110,7 +144,7 @@ export default function MotorAgendaModal({ visible, onClose, languageCode, motor
           <Ionicons name="search-outline" size={18} color="#8A94A6" />
           <TextInput
             style={{ flex: 1, color: '#FFFFFF', paddingVertical: 8, paddingHorizontal: 8, fontSize: 13 }}
-            placeholder={isEs ? 'Buscar circuito, ciudad, organizador o fecha...' : 'Cercar circuit, ciutat, organitzador o data...'}
+            placeholder={tr.searchPh}
             placeholderTextColor="#8A94A6"
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -123,9 +157,9 @@ export default function MotorAgendaModal({ visible, onClose, languageCode, motor
         </View>
         <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }}>
           {[
-            { k: 'ALL', label: isEs ? 'Todos' : 'Tots' },
-            { k: 'Motos', label: '🏍️ Motos' },
-            { k: 'Cotxes', label: isEs ? '🚗 Coches' : '🚗 Cotxes' },
+            { k: 'ALL', label: tr.all },
+            { k: 'Motos', label: tr.motos },
+            { k: 'Cotxes', label: tr.cars },
           ].map((f) => (
             <TouchableOpacity key={f.k} style={{ flex: 1, backgroundColor: vehicleFilter === f.k ? '#FF6600' : '#151921', borderRadius: 8, paddingVertical: 6, alignItems: 'center' }} onPress={() => setVehicleFilter(f.k)}>
               <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 11 }}>{f.label}</Text>
@@ -135,7 +169,7 @@ export default function MotorAgendaModal({ visible, onClose, languageCode, motor
         <ScrollView style={{ flex: 1 }}>
           <TouchableOpacity style={{ backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#00E676', borderRadius: 10, paddingVertical: 10, alignItems: 'center', marginBottom: 12 }} onPress={() => setCreating((v) => !v)}>
             <Text style={{ color: '#00E676', fontWeight: '900', fontSize: 12 }}>
-              {creating ? (isEs ? 'Cancelar' : 'Cancel·lar') : activeTab === 'trackday' ? (isEs ? '+ PUBLICAR TRACKDAY / TANDAS' : '+ PUBLICAR TRACKDAY / TANDADES') : (isEs ? '+ PUBLICAR EVENTO' : '+ PUBLICAR EVENT')}
+              {creating ? tr.cancel : activeTab === 'trackday' ? tr.pubTd : tr.pubEv}
             </Text>
           </TouchableOpacity>
           {creating && (
@@ -147,20 +181,20 @@ export default function MotorAgendaModal({ visible, onClose, languageCode, motor
                   </TouchableOpacity>
                 ))}
               </View>
-              <TextInput style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 8, padding: 10, color: '#FFFFFF' }} placeholder={activeTab === 'trackday' ? (isEs ? 'Título (ej: Tandas libres por niveles)' : 'Títol (ex: Tandes lliures per nivells)') : (isEs ? 'Título del evento' : 'Títol de l’event')} placeholderTextColor="#8A94A6" value={title} onChangeText={setTitle} />
-              <TextInput style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 8, padding: 10, color: '#FFFFFF' }} placeholder={isEs ? 'Organizador (ej: Motor Extremo, Motoclub...)' : 'Organitzador (ex: Motor Extremo, Motoclub...)'} placeholderTextColor="#8A94A6" value={organizer} onChangeText={setOrganizer} />
-              <TextInput style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 8, padding: 10, color: '#FFFFFF' }} placeholder="Data (AAAA-MM-DD, ex: 2026-12-20)" placeholderTextColor="#8A94A6" value={dateStr} onChangeText={setDateStr} />
-              <TextInput style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 8, padding: 10, color: '#FFFFFF' }} placeholder={activeTab === 'trackday' ? (isEs ? 'Circuito (ej: Montmeló, Alcarràs, Castellolí...)' : 'Circuit (ex: Montmeló, Alcarràs, Castellolí...)') : (isEs ? 'Población o punto de encuentro (usará tu GPS)' : 'Població o punt de trobada (farà servir el teu GPS)')} placeholderTextColor="#8A94A6" value={locationName} onChangeText={setLocationName} />
-              <TextInput style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#00E676', borderRadius: 8, padding: 10, color: '#FFFFFF' }} autoCapitalize="none" keyboardType="url" placeholder={activeTab === 'trackday' ? (isEs ? '🔗 Enlace de inscripción e información (https://...)' : '🔗 Enllaç d’inscripció i informació (https://...)') : (isEs ? '🔗 Enlace web o inscripción (opcional)' : '🔗 Enllaç web o inscripció (opcional)')} placeholderTextColor="#8A94A6" value={url} onChangeText={setUrl} />
-              <TextInput style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 8, padding: 10, color: '#FFFFFF', minHeight: 68, textAlignVertical: 'top' }} multiline placeholder={activeTab === 'trackday' ? (isEs ? 'Niveles, horarios, precios, servicio de neumáticos...' : 'Nivells, horaris, preus, servei de pneumàtics...') : (isEs ? 'Explicación del evento, horarios, programa...' : 'Explicació de l’event, horaris, programa...')} placeholderTextColor="#8A94A6" value={description} onChangeText={setDescription} />
+              <TextInput style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 8, padding: 10, color: '#FFFFFF' }} placeholder={activeTab === 'trackday' ? tr.tdTitlePh : tr.evTitlePh} placeholderTextColor="#8A94A6" value={title} onChangeText={setTitle} />
+              <TextInput style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 8, padding: 10, color: '#FFFFFF' }} placeholder={tr.orgPh} placeholderTextColor="#8A94A6" value={organizer} onChangeText={setOrganizer} />
+              <TextInput style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 8, padding: 10, color: '#FFFFFF' }} placeholder={tr.datePh} placeholderTextColor="#8A94A6" value={dateStr} onChangeText={setDateStr} />
+              <TextInput style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 8, padding: 10, color: '#FFFFFF' }} placeholder={activeTab === 'trackday' ? tr.circuitPh : tr.placePh} placeholderTextColor="#8A94A6" value={locationName} onChangeText={setLocationName} />
+              <TextInput style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#00E676', borderRadius: 8, padding: 10, color: '#FFFFFF' }} autoCapitalize="none" keyboardType="url" placeholder={activeTab === 'trackday' ? tr.tdUrlPh : tr.evUrlPh} placeholderTextColor="#8A94A6" value={url} onChangeText={setUrl} />
+              <TextInput style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#252C3A', borderRadius: 8, padding: 10, color: '#FFFFFF', minHeight: 68, textAlignVertical: 'top' }} multiline placeholder={activeTab === 'trackday' ? tr.tdDescPh : tr.evDescPh} placeholderTextColor="#8A94A6" value={description} onChangeText={setDescription} />
               <TouchableOpacity disabled={saving} style={{ backgroundColor: '#00E676', borderRadius: 8, paddingVertical: 10, alignItems: 'center' }} onPress={handlePublish}>
-                <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 13 }}>{saving ? '...' : (isEs ? 'GUARDAR EN LA AGENDA' : 'DESAR A L’AGENDA')}</Text>
+                <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 13 }}>{saving ? '...' : tr.saveBtn}</Text>
               </TouchableOpacity>
             </View>
           )}
           {filteredEvents.length === 0 && (
             <Text style={{ color: '#8A94A6', textAlign: 'center', marginTop: 24, fontSize: 13 }}>
-              {activeTab === 'trackday' ? (isEs ? 'Aún no hay trackdays publicados. ¡Publica el primero con su enlace de inscripción!' : 'Encara no hi ha trackdays publicats. Publica el primer amb el seu enllaç d’inscripció!') : (isEs ? 'Aún no hay eventos publicados en esta pestaña.' : 'Encara no hi ha events publicats en aquesta pestanya.')}
+              {activeTab === 'trackday' ? tr.emptyTd : tr.emptyEv}
             </Text>
           )}
           {filteredEvents.map((ev) => {
@@ -171,7 +205,7 @@ export default function MotorAgendaModal({ visible, onClose, languageCode, motor
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: '#00E676', fontSize: 11, fontWeight: '800' }}>📅 {formatLocalDate(ev.dateStr)} · {renderVehicleBadge(ev.vehicleType)}</Text>
                     <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14, marginTop: 2 }}>{ev.title}</Text>
-                    {!!ev.organizer && <Text style={{ color: '#FFD600', fontSize: 11, fontWeight: '700', marginTop: 2 }}>{isEs ? 'Organiza:' : 'Organitza:'} {ev.organizer}</Text>}
+                    {!!ev.organizer && <Text style={{ color: '#FFD600', fontSize: 11, fontWeight: '700', marginTop: 2 }}>{tr.organizes} {ev.organizer}</Text>}
                     {!!ev.locationName && <Text style={{ color: '#8A94A6', fontSize: 12, marginTop: 2 }}>{ev.locationName}</Text>}
                   </View>
                   <Ionicons name={isOpen ? 'chevron-up' : 'chevron-down'} size={20} color="#00E676" />
@@ -179,17 +213,17 @@ export default function MotorAgendaModal({ visible, onClose, languageCode, motor
                 {isOpen && (
                   <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#252C3A', gap: 8 }}>
                     <Text style={{ color: '#E2E8F0', fontSize: 13, lineHeight: 19 }}>
-                      {ev.description || (isEs ? 'Evento publicado por la comunidad RoadCrew.' : 'Event publicat per la comunitat RoadCrew.')}
+                      {ev.description ? localizeAgendaText(ev.description, lang) : tr.defaultDesc}
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
                       {!!ev.url && (
                         <TouchableOpacity style={{ flex: 1, backgroundColor: '#00E676', borderRadius: 8, paddingVertical: 9, alignItems: 'center' }} onPress={() => Linking.openURL(ev.url.startsWith('http') ? ev.url : `https://${ev.url}`).catch(() => {})}>
-                          <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 12 }}>{isEs ? '🔗 Inscripción e info' : '🔗 Inscripció i info'}</Text>
+                          <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 12 }}>{tr.signupBtn}</Text>
                         </TouchableOpacity>
                       )}
                       {Number.isFinite(Number(ev.latitude)) && Number(ev.latitude) !== 0 && (
                         <TouchableOpacity style={{ flex: 1, backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#00E676', borderRadius: 8, paddingVertical: 9, alignItems: 'center' }} onPress={() => { onClose(); onNavigateToPoint({ latitude: Number(ev.latitude), longitude: Number(ev.longitude) }, ev.title); }}>
-                          <Text style={{ color: '#00E676', fontWeight: '800', fontSize: 12 }}>{isEs ? '🧭 Ir allí' : '🧭 Anar-hi'}</Text>
+                          <Text style={{ color: '#00E676', fontWeight: '800', fontSize: 12 }}>{tr.goBtn}</Text>
                         </TouchableOpacity>
                       )}
                     </View>

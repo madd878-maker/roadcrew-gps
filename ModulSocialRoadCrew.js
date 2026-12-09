@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -297,112 +298,6 @@ function CircuitLapSummary({ lap, label }) {
         <Text style={styles.circuitLapSummaryMeta}>{lap.driverName} · {lap.vehicle}</Text>
       </View>
       <Text style={styles.circuitLapSummaryTime}>{formatCircuitLapTime(lap.timeMs)}</Text>
-      <Modal animationType="slide" visible={chatDocModalOpen} onRequestClose={() => setChatDocModalOpen(false)}>
-        <View style={styles.modalScreen}>
-          <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => setChatDocModalOpen(false)}><Ionicons name="close" size={28} color="#FFF" /></TouchableOpacity>
-            <Text style={styles.modalTitle}>{idioma === "es" ? "Compartir documento" : "Compartir document"}</Text>
-            <View style={{ width: 28 }} />
-          </View>
-          <TextInput style={styles.searchInput} placeholder={idioma === "es" ? "Nombre del documento o ruta GPX..." : "Nom del document o ruta GPX..."} placeholderTextColor="#666" value={docTitleInput} onChangeText={setDocTitleInput} />
-          <TextInput style={styles.searchInput} placeholder="https://... (opcional)" placeholderTextColor="#666" autoCapitalize="none" value={docUrlInput} onChangeText={setDocUrlInput} />
-          <TouchableOpacity style={styles.primaryBtn} onPress={enviarDocumentXat}>
-            <Text style={styles.primaryBtnText}>{idioma === "es" ? "ENVIAR AL CHAT" : "ENVIAR AL XAT"}</Text>
-          </TouchableOpacity>
-        </View>
-      </Modal>
-
-      <Modal animationType="slide" visible={groupInfoModalOpen} onRequestClose={() => setGroupInfoModalOpen(false)}>
-        <ScrollView style={styles.modalScreen} contentContainerStyle={{ paddingBottom: 40 }}>
-          <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => setGroupInfoModalOpen(false)}><Ionicons name="close" size={28} color="#FFF" /></TouchableOpacity>
-            <Text style={styles.modalTitle}>{currentChatObj?.isGroup ? (idioma === "es" ? "Gestión del grupo" : "Gestió del grup") : (idioma === "es" ? "Opciones del chat" : "Opcions del xat")}</Text>
-            <View style={{ width: 28 }} />
-          </View>
-          {currentChatObj?.isGroup && (
-            <>
-              <Text style={[styles.cardSub, { color: "#00E676", fontWeight: "700", marginBottom: 8 }]}>
-                {idioma === "es" ? "MIEMBROS ACTUALES" : "MEMBRES ACTUALS"} ({(currentChatObj.memberIds || []).length})
-              </Text>
-              {(currentChatObj.memberIds || []).map((uid) => {
-                const isMe = uid === currentUser?.uid;
-                const uObj = isMe ? { name: nomConductor, vehicle: nomVehicle } : allUsers.find((u) => u.uid === uid) || { name: uid.slice(0, 8) };
-                const memberIsAdmin = currentChatObj.adminId === uid || (!currentChatObj.adminId && isMe);
-                return (
-                  <View key={`gm-${uid}`} style={styles.chatRow}>
-                    <RiderAvatar uri={isMe ? avatarUrl : uObj.photoURL} size={38} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.cardAuthor}>{uObj.name} {isMe ? (idioma === "es" ? "(Tú)" : "(Tu)") : ""}</Text>
-                      {memberIsAdmin && <Text style={{ color: "#00E676", fontSize: 11, fontWeight: "700" }}>★ ADMIN</Text>}
-                    </View>
-                    {isChatAdmin && !isMe && (
-                      <View style={{ flexDirection: "row", gap: 6 }}>
-                        <TouchableOpacity style={[styles.iconPill, { borderColor: "#00E676", borderWidth: 1 }]} onPress={() => promoteGroupAdmin(currentChatObj.id, uid)}>
-                          <Ionicons name="shield-checkmark-outline" size={18} color="#00E676" />
-                        </TouchableOpacity>
-                        <TouchableOpacity style={[styles.iconPill, { borderColor: "#FF3B30", borderWidth: 1 }]} onPress={() => removeGroupMember(currentChatObj.id, uid)}>
-                          <Ionicons name="person-remove-outline" size={18} color="#FF3B30" />
-                        </TouchableOpacity>
-                      </View>
-                    )}
-                  </View>
-                );
-              })}
-
-              <Text style={[styles.cardSub, { color: "#00E676", fontWeight: "700", marginTop: 14, marginBottom: 8 }]}>
-                {idioma === "es" ? "AÑADIR MIEMBROS AL GRUPO" : "AFEGIR MEMBRES AL GRUP"}
-              </Text>
-              {allUsers.filter((u) => !(currentChatObj.memberIds || []).includes(u.uid)).length === 0 ? (
-                <Text style={styles.emptyText}>{idioma === "es" ? "No hay más pilotos disponibles para añadir." : "No hi ha més pilots disponibles per afegir."}</Text>
-              ) : (
-                allUsers
-                  .filter((u) => !(currentChatObj.memberIds || []).includes(u.uid))
-                  .map((u) => (
-                    <TouchableOpacity key={`addm-${u.uid}`} style={styles.chatRow} onPress={() => addGroupMembers(currentChatObj.id, [u.uid])}>
-                      <Ionicons name="add-circle-outline" size={22} color="#00E676" />
-                      <Text style={[styles.cardAuthor, { flex: 1 }]}>{u.name}</Text>
-                      <Text style={{ color: "#00E676", fontSize: 12, fontWeight: "700" }}>{idioma === "es" ? "Añadir" : "Afegir"}</Text>
-                    </TouchableOpacity>
-                  ))
-              )}
-            </>
-          )}
-
-          <TouchableOpacity style={[styles.secondaryBtn, { marginTop: 20, borderColor: "#FFB300" }]} onPress={handleSortirXat}>
-            <Ionicons name="exit-outline" size={18} color="#FFB300" />
-            <Text style={[styles.secondaryBtnText, { color: "#FFB300" }]}>{idioma === "es" ? "Salir del chat" : "Sortir del xat"}</Text>
-          </TouchableOpacity>
-          {(!currentChatObj?.isGroup || isChatAdmin) && (
-            <TouchableOpacity style={[styles.secondaryBtn, { marginTop: 10, borderColor: "#FF3B30" }]} onPress={handleEsborrarXat}>
-              <Ionicons name="trash-outline" size={18} color="#FF3B30" />
-              <Text style={[styles.secondaryBtnText, { color: "#FF3B30" }]}>{idioma === "es" ? "Eliminar chat" : "Esborrar xat"}</Text>
-            </TouchableOpacity>
-          )}
-        </ScrollView>
-      </Modal>
-      {chatRowMenuTarget !== null && (
-        <View style={[styles.backdrop, { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, elevation: 9999 }]}>
-          <TouchableOpacity style={{ flex: 1 }} onPress={() => setChatRowMenuTarget(null)} />
-          <View style={styles.bottomSheet}>
-            <Text style={[styles.cardAuthor, { marginBottom: 10, textAlign: "center" }]}>{chatRowMenuTarget?.name}</Text>
-            <TouchableOpacity style={styles.sheetOption} onPress={() => { const c = chatRowMenuTarget; setChatRowMenuTarget(null); if (c) { setActiveChat(c); setGroupInfoModalOpen(true); } }}>
-              <Ionicons name="people-outline" size={20} color="#00E676" />
-              <Text style={styles.cardAuthor}>{idioma === "es" ? "Gestionar miembros / info" : "Gestionar membres / info"}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.sheetOption} onPress={() => { const c = chatRowMenuTarget; setChatRowMenuTarget(null); if (c) leaveOnlineChat(c.id); }}>
-              <Ionicons name="exit-outline" size={20} color="#FFB300" />
-              <Text style={[styles.cardAuthor, { color: "#FFB300" }]}>{idioma === "es" ? "Salir del chat" : "Sortir del xat"}</Text>
-            </TouchableOpacity>
-            {(!chatRowMenuTarget?.isGroup || !chatRowMenuTarget?.adminId || chatRowMenuTarget?.adminId === currentUser?.uid) && (
-              <TouchableOpacity style={[styles.sheetOption, { borderBottomWidth: 0 }]} onPress={() => { const c = chatRowMenuTarget; setChatRowMenuTarget(null); if (c) deleteOnlineChat(c.id); }}>
-                <Ionicons name="trash-outline" size={20} color="#FF3B30" />
-                <Text style={[styles.cardAuthor, { color: "#FF3B30" }]}>{idioma === "es" ? "Eliminar chat" : "Esborrar xat"}</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-      )}
-
     </View>
   );
 }
@@ -430,27 +325,31 @@ function normalizeChatUrl(raw) {
   if (!u) return "";
   return /^https?:\/\//i.test(u) ? u : `https://${u}`;
 }
-function renderChatTextWithLinks(text) {
-  const parts = String(text || "").split(/(https?:\/\/[^\s]+|www\.[^\s]+|(?:maps\.app\.goo\.gl|goo\.gl\/maps|wikiloc\.com|youtube\.com|youtu\.be)\/[^\s]+)/gi);
+function renderChatTextWithLinks(text, onMentionPress) {
+  const parts = String(text || "").split(/(https?:\/\/[^\s]+|www\.[^\s]+|(?:maps\.app\.goo\.gl|goo\.gl\/maps|wikiloc\.com|youtube\.com|youtu\.be)\/[^\s]+|@[A-Za-zÀ-ÿ0-9_.-]{2,30})/gi);
   return parts.map((part, idx) => {
     if (/^(https?:\/\/|www\.|maps\.app\.goo\.gl\/|goo\.gl\/maps\/|wikiloc\.com\/|youtube\.com\/|youtu\.be\/)/i.test(part)) {
       return (
-        <Text
-          key={idx}
-          style={{ color: "#00E676", textDecorationLine: "underline", fontWeight: "700" }}
-          onPress={() => Linking.openURL(normalizeChatUrl(part)).catch(() => {})}
-        >
+        <Text key={idx} style={{ color: "#00E676", textDecorationLine: "underline", fontWeight: "700" }} onPress={() => Linking.openURL(normalizeChatUrl(part)).catch(() => {})}>
           {part}
         </Text>
       );
     }
-    return part;
+    if (/^@[A-Za-zÀ-ÿ0-9_.-]{2,30}$/.test(part)) {
+      return (
+        <Text key={idx} style={{ color: "#00E676", fontWeight: "900" }} onPress={() => onMentionPress?.(part.slice(1))}>
+          {part}
+        </Text>
+      );
+    }
+    return <Text key={idx}>{part}</Text>;
   });
 }
 function WallMedia({ media, labels, preview = false, mediaList = null, initialIndex = 0 }) {
   const [playing, setPlaying] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(initialIndex);
+  const [mediaBoxW, setMediaBoxW] = useState(320);
   const { width: winW } = useWindowDimensions();
   const src = media.uri || media.url;
   const gallery = useMemo(() => {
@@ -462,13 +361,53 @@ function WallMedia({ media, labels, preview = false, mediaList = null, initialIn
     const currentSrc = currentItem?.uri || currentItem?.url || src;
     return (
       <>
-        <TouchableOpacity activeOpacity={0.9} onPress={() => { if (src) { const start = Math.max(0, gallery.findIndex((g) => (g.uri || g.url) === src)); setActiveIdx(start); setViewerOpen(true); } }}>
+        <TouchableOpacity activeOpacity={0.9} onLayout={(e) => { const w = e.nativeEvent.layout.width; if (w > 20) setMediaBoxW(w); }}
+        style={[styles.wallMedia, preview ? styles.wallPreviewSize : styles.wallPostMedia, { overflow: 'hidden', position: 'relative' }, media.filter === 'neon' && { borderWidth: 2, borderColor: '#00E676' }]} onPress={() => { if (src) { const start = Math.max(0, gallery.findIndex((g) => (g.uri || g.url) === src)); setActiveIdx(start); setViewerOpen(true); } }}>
           <Image
             source={{ uri: src }}
-            style={[styles.wallMedia, preview ? styles.wallPreviewSize : styles.wallPostMedia]}
+            style={{ width: '100%', height: '100%' }}
             resizeMode="cover"
             onError={() => Alert.alert(labels.mediaError)}
           />
+          {media.filter === 'neon' && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 2, backgroundColor: 'rgba(0, 230, 118, 0.32)' }} />}
+          {media.filter === 'warm' && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 2, backgroundColor: 'rgba(255, 115, 0, 0.34)' }} />}
+          {media.filter === 'bw' && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 2, backgroundColor: 'rgba(15, 20, 28, 0.62)' }} />}
+          {media.filter === 'cinema' && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 2, backgroundColor: 'rgba(0, 145, 255, 0.32)' }} />}
+          {media.filter === 'telemetry' && (
+            <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 3, borderWidth: 3, borderColor: '#00E676', justifyContent: 'space-between', padding: 10 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ backgroundColor: 'rgba(11,13,16,0.78)', color: '#FF3B30', fontWeight: '900', fontSize: 11, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>● REC ONBOARD</Text>
+                <Text style={{ backgroundColor: 'rgba(11,13,16,0.78)', color: '#00E676', fontWeight: '900', fontSize: 11, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>54° LEAN · GP HUD</Text>
+              </View>
+              <Text style={{ alignSelf: 'flex-end', backgroundColor: 'rgba(11,13,16,0.78)', color: '#FFFFFF', fontWeight: '800', fontSize: 10, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>ROADCREW TELEMETRY</Text>
+            </View>
+          )}
+          {media.filter === 'retro' && (
+            <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 3, backgroundColor: 'rgba(255, 214, 150, 0.22)', borderWidth: 10, borderBottomWidth: 26, borderColor: '#F8FAFC', justifyContent: 'flex-end' }}>
+              <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 11, textAlign: 'center', marginBottom: -20 }}>📸 ROADCREW VINTAGE EDITION</Text>
+            </View>
+          )}
+          {media.filter === 'wanted' && (
+            <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 3, backgroundColor: 'rgba(180, 120, 40, 0.25)', borderWidth: 5, borderColor: '#D97706', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 }}>
+              <Text style={{ backgroundColor: '#78350F', color: '#FEF3C7', fontWeight: '900', fontSize: 13, letterSpacing: 2, paddingHorizontal: 14, paddingVertical: 3, borderRadius: 4 }}>⚠️ WANTED · RIDER ⚠️</Text>
+              <Text style={{ backgroundColor: '#78350F', color: '#FDE68A', fontWeight: '800', fontSize: 11, paddingHorizontal: 12, paddingVertical: 2, borderRadius: 4 }}>FULL GAS · NO LIMITS</Text>
+            </View>
+          )}
+          {!!media.sticker && (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: `${Math.max(4, Math.min(82, Math.round((media.stickerX ?? 0.72) * 100)))}%`,
+                top: `${Math.max(4, Math.min(82, Math.round((media.stickerY ?? 0.68) * 100)))}%`,
+                zIndex: 4,
+              }}
+            >
+              <Text style={{ fontSize: Math.max(16, Math.round(mediaBoxW * (media.stickerScale || 0.14))), textShadowColor: 'rgba(0,0,0,0.75)', textShadowOffset: { width: 1, height: 2 }, textShadowRadius: 4 }}>
+                {media.sticker}
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
         <Modal visible={viewerOpen} transparent animationType="fade" onRequestClose={() => setViewerOpen(false)}>
           <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.96)", justifyContent: "center", alignItems: "center" }}>
@@ -515,7 +454,20 @@ function WallMedia({ media, labels, preview = false, mediaList = null, initialIn
       </>
     );
   }
-  if (playing) return <WallVideo uri={media.uri || media.url} errorMessage={labels.mediaError} preview={preview} />;
+  const isReel = Boolean(media.isReel);
+  if (playing || isReel) {
+    return (
+      <View style={{ position: 'relative' }}>
+        <WallVideo uri={media.uri || media.url} errorMessage={labels.mediaError} preview={preview} />
+        {isReel && (
+          <View style={{ position: 'absolute', top: 10, left: 10, backgroundColor: 'rgba(11,13,16,0.82)', borderWidth: 1, borderColor: '#00E676', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Ionicons name="film-outline" size={13} color="#00E676" />
+            <Text style={{ color: '#00E676', fontSize: 10.5, fontWeight: '900', letterSpacing: 0.6 }}>REEL</Text>
+          </View>
+        )}
+      </View>
+    );
+  }
   return (
     <TouchableOpacity
       style={[styles.wallVideoButton, preview ? styles.wallPreviewSize : styles.wallPostMedia]}
@@ -533,6 +485,11 @@ function parseMeetupExpirationMs(q) {
   const tm = timeStr.match(/(\d{1,2})[:.](\d{2})/);
   const hh = tm ? Math.min(23, parseInt(tm[1], 10)) : 23;
   const mm = tm ? Math.min(59, parseInt(tm[2], 10)) : 59;
+  const ymdFirst = dateStr.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+  if (ymdFirst) {
+    const dt = new Date(parseInt(ymdFirst[1], 10), parseInt(ymdFirst[2], 10) - 1, parseInt(ymdFirst[3], 10), hh, mm, 0);
+    if (!Number.isNaN(dt.getTime())) return dt.getTime();
+  }
   const dmy = dateStr.match(/(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?/);
   if (dmy) {
     const day = parseInt(dmy[1], 10);
@@ -576,6 +533,7 @@ export default function ModulSocialRoadCrew({
   onOpenAgenda,
   pendingOpenChatId,
   onPendingChatOpened,
+  currentCoords = null,
   driverName = 'Rider',
   avatarUrl = '',
   vehicleName = 'RoadCrew Rider',
@@ -611,11 +569,22 @@ export default function ModulSocialRoadCrew({
   const [modalPostVisible, setModalPostVisible] = useState(false);
   const [nouPostText, setNouPostText] = useState('');
   const [multimediaAdjuntat, setMultimediaAdjuntat] = useState(null);
+  const [postFilter, setPostFilter] = useState('none');
+  const [postSticker, setPostSticker] = useState('');
+  const [stickerPos, setStickerPos] = useState({ x: 0.68, y: 0.64 });
+  const [stickerSize, setStickerSize] = useState(48);
+  const [photoEditorOpen, setPhotoEditorOpen] = useState(false);
+  const [editorBox, setEditorBox] = useState({ w: 320, h: 320 });
+  const [postLocationTag, setPostLocationTag] = useState('');
+  const [postPhotoTags, setPostPhotoTags] = useState([]);
+  const [tagDraft, setTagDraft] = useState('');
+  const [locLoading, setLocLoading] = useState(false);
   const [mostrarCircuits, setMostrarCircuits] = useState(false);
   const [circuitAdjuntat, setCircuitAdjuntat] = useState(null);
   const [mostrarTempsCircuit, setMostrarTempsCircuit] = useState(false);
   const [circuitLapAdjuntat, setCircuitLapAdjuntat] = useState(null);
   const [postMenuId, setPostMenuId] = useState(null);
+  const [activityModalOpen, setActivityModalOpen] = useState(false);
   const [carouselIdxByPost, setCarouselIdxByPost] = useState({});
   const [wallFeedWidth, setWallFeedWidth] = useState(0);
   const [postToForward, setPostToForward] = useState(null);
@@ -886,6 +855,54 @@ export default function ModulSocialRoadCrew({
     }
   };
 
+  const seleccionarReel = async (fromCam = true) => {
+    try {
+      if (fromCam && Platform.OS !== 'web') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) { Alert.alert(t.createTitle, t.cameraDenied); return; }
+      }
+      const opts = { mediaTypes: ['videos'], videoMaxDuration: 45, quality: 0.85 };
+      const res = fromCam ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+      if (res.canceled || !res.assets?.[0]?.uri) return;
+      const a = res.assets[0];
+      setMultimediaAdjuntat({ uri: a.uri, type: 'video', mimeType: a.mimeType || 'video/mp4', isReel: true, filter: postFilter, ...(postSticker ? { sticker: postSticker, stickerX: stickerPos.x, stickerY: stickerPos.y, stickerScale: Number((stickerSize / Math.max(1, editorBox.w)).toFixed(4)) } : {}) });
+    } catch { Alert.alert(t.createTitle, t.mediaError); }
+  };
+
+  const detectarUbicacioPost = async () => {
+    setLocLoading(true);
+    try {
+      let coords = currentCoords?.latitude ? currentCoords : null;
+      if (!coords) {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') { Alert.alert(t.createTitle, 'Permís GPS denegat'); return; }
+        const pos = (await Location.getLastKnownPositionAsync().catch(() => null))
+          || (await Promise.race([
+            Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 6000)),
+          ]).catch(() => null));
+        coords = pos?.coords || null;
+      }
+      if (!coords?.latitude) { Alert.alert(t.createTitle, 'No s’ha pogut detectar la ubicació'); return; }
+      let label = '';
+      try {
+        const geo = await Location.reverseGeocodeAsync(coords);
+        const g = geo?.[0];
+        label = [g?.city || g?.subregion || g?.district, g?.street || g?.region].filter(Boolean).join(', ');
+      } catch {}
+      if (!label) {
+        try {
+          const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${coords.latitude}&longitude=${coords.longitude}&localityLanguage=${idioma || 'ca'}`);
+          const j = await r.json();
+          label = [j?.city || j?.locality, j?.principalSubdivision].filter(Boolean).join(', ');
+        } catch {}
+      }
+      setPostLocationTag(label || `${Number(coords.latitude).toFixed(4)}, ${Number(coords.longitude).toFixed(4)}`);
+    } catch {
+      Alert.alert(t.createTitle, 'No s’ha pogut detectar la ubicació');
+    } finally { setLocLoading(false); }
+  };
+
   // Fix 3: Resetear wallPublishLock SIEMPRE (incluso si falla) + resetear estado visual
   const handleCrearPublicacio = async () => {
     const message = nouPostText.trim();
@@ -903,12 +920,29 @@ export default function ModulSocialRoadCrew({
         vehicleName: nomVehicle,
         circuitOficial: circuitAdjuntat?.name,
         circuitLap: circuitLapAdjuntat,
-        multimedia: Array.isArray(multimediaAdjuntat) ? multimediaAdjuntat[0] : multimediaAdjuntat,
-        multimediaList: Array.isArray(multimediaAdjuntat) ? multimediaAdjuntat : (multimediaAdjuntat ? [multimediaAdjuntat] : []),
+        locationTag: postLocationTag.trim() || undefined,
+        photoTags: (() => {
+          const extra = tagDraft.trim().replace(/\s+/g, '');
+          const normExtra = extra ? (extra.startsWith('#') ? extra : `#${extra}`) : '';
+          const merged = normExtra && !postPhotoTags.includes(normExtra) ? [...postPhotoTags, normExtra] : postPhotoTags;
+          return merged.length > 0 ? merged : undefined;
+        })(),
+        multimedia: (() => {
+          const m = Array.isArray(multimediaAdjuntat) ? multimediaAdjuntat[0] : multimediaAdjuntat;
+          return m ? { ...m, filter: postFilter, sticker: postSticker || null, stickerX: stickerPos.x, stickerY: stickerPos.y, stickerScale: Number((stickerSize / Math.max(1, editorBox.w)).toFixed(4)) } : null;
+        })(),
+        multimediaList: (() => {
+          const arr = Array.isArray(multimediaAdjuntat) ? multimediaAdjuntat : (multimediaAdjuntat ? [multimediaAdjuntat] : []);
+          return arr.map((m, idx) => ({ ...m, filter: postFilter, ...(idx === 0 && postSticker ? { sticker: postSticker, stickerX: stickerPos.x, stickerY: stickerPos.y, stickerScale: Number((stickerSize / Math.max(1, editorBox.w)).toFixed(4)) } : {}) }));
+        })(),
         visibility: postVisibility,
       });
       Vibration.vibrate(50);
       setNouPostText('');
+      setPostLocationTag('');
+      setPostPhotoTags([]);
+      setTagDraft('');
+      setPostFilter('none'); setPostSticker(''); setStickerPos({ x: 0.68, y: 0.64 }); setStickerSize(48);
       setCircuitAdjuntat(null);
       setCircuitLapAdjuntat(null);
       setMultimediaAdjuntat(null);
@@ -1363,6 +1397,7 @@ export default function ModulSocialRoadCrew({
           { key: 'mur', label: t.mur, icon: 'newspaper-outline', activeIcon: 'newspaper' },
           { key: 'xats', label: t.xats, icon: 'chatbubbles-outline', activeIcon: 'chatbubbles' },
           { key: 'rutes', label: t.quedades, icon: 'flag-outline', activeIcon: 'flag' },
+          { key: 'amics', label: idioma === 'es' ? 'Pilotos' : 'Pilots', icon: 'people-outline', activeIcon: 'people' },
           { key: 'agenda', label: 'Agenda', icon: 'calendar-outline', activeIcon: 'calendar' },
         ].map((tab) => {
           const isActive = pestanyaActiva === tab.key;
@@ -1384,18 +1419,19 @@ export default function ModulSocialRoadCrew({
         })}
       </View>
       )}
-      <View style={{ flex: 1, paddingHorizontal: 12 }}>
+      <View style={{ flex: 1, paddingHorizontal: pestanyaActiva === 'mur' ? 0 : 12 }}>
         {/* 1. PESTANYA MUR */}
         {pestanyaActiva === 'mur' && (
           <View style={{ flex: 1 }}>
             <FlatList
               ListHeaderComponent={
                 <View style={{ paddingBottom: 6 }}>
-                  <View style={[styles.tabsWrapper, { marginHorizontal: 0 }, isLandscape && { paddingVertical: 4, marginBottom: 6 }]}>
+                  <View style={[styles.tabsWrapper, { marginHorizontal: 8 }, isLandscape && { paddingVertical: 4, marginBottom: 6 }]}>
                     {[
                       { key: 'mur', label: t.mur, icon: 'newspaper-outline', activeIcon: 'newspaper' },
                       { key: 'xats', label: t.xats, icon: 'chatbubbles-outline', activeIcon: 'chatbubbles' },
                       { key: 'rutes', label: t.quedades, icon: 'flag-outline', activeIcon: 'flag' },
+          { key: 'amics', label: idioma === 'es' ? 'Pilotos' : 'Pilots', icon: 'people-outline', activeIcon: 'people' },
                       { key: 'agenda', label: 'Agenda', icon: 'calendar-outline', activeIcon: 'calendar' },
                     ].map((tab) => {
                       const isActive = pestanyaActiva === tab.key;
@@ -1416,20 +1452,73 @@ export default function ModulSocialRoadCrew({
                       );
                     })}
                   </View>
-                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-                    {['friends', 'all'].map((k) => (
-                      <TouchableOpacity key={k} style={[styles.secondaryBtn, { flex: 1, paddingVertical: isLandscape ? 7 : 10, borderColor: wallFilter === k ? '#00E676' : '#252C3A' }]} onPress={() => setWallFilter(k)}>
-                        <Text style={[styles.secondaryBtnText, { color: wallFilter === k ? '#00E676' : '#B0BEC5' }]}>
-                          {k === 'friends' ? (idioma === 'es' ? `Amigos y yo (${myFriends.length})` : `Amics i jo (${myFriends.length})`) : (idioma === 'es' ? 'Todos' : 'Tots')}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
+                  <View style={{ flexDirection: 'row', backgroundColor: '#0E1218', borderRadius: 12, padding: 3, borderWidth: 1, borderColor: '#252C3A', marginBottom: 10 }}>
+                    {['friends', 'all'].map((k) => {
+                      const sel = wallFilter === k;
+                      return (
+                        <TouchableOpacity key={k} style={{ flex: 1, paddingVertical: isLandscape ? 6 : 8, borderRadius: 9, backgroundColor: sel ? '#00E676' : 'transparent', alignItems: 'center' }} onPress={() => setWallFilter(k)}>
+                          <Text style={{ fontSize: 12.5, fontWeight: '800', color: sel ? '#0B0D10' : '#94A3B8' }}>
+                            {k === 'friends' ? (idioma === 'es' ? `Amigos y yo (${myFriends.length})` : `Amics i jo (${myFriends.length})`) : (idioma === 'es' ? 'Comunidad (Todos)' : 'Comunitat (Tots)')}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
-                  <TouchableOpacity style={[styles.primaryBtn, isLandscape && { paddingVertical: 8, marginBottom: 6 }]} onPress={() => setModalPostVisible(true)}>
-                    <Ionicons name="create-outline" size={20} color="#00E676" />
-                    <Text style={styles.primaryBtnText}>{t.newPost}</Text>
+                  <TouchableOpacity activeOpacity={0.85} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#151921', borderRadius: 14, paddingHorizontal: 12, paddingVertical: isLandscape ? 7 : 10, borderWidth: 1, borderColor: '#252C3A', marginBottom: 10 }} onPress={() => setModalPostVisible(true)}>
+                    <RiderAvatar uri={avatarUrl} size={34} />
+                    <Text style={{ flex: 1, color: '#8A94A6', fontSize: 13.5, fontWeight: '600' }} numberOfLines={1}>{t.newPost}...</Text>
+                    <View style={{ backgroundColor: 'rgba(0,230,118,0.14)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                      <Ionicons name="camera-outline" size={17} color="#00E676" />
+                      <Text style={{ color: '#00E676', fontSize: 12, fontWeight: '800' }}>Publicar</Text>
+                    </View>
                   </TouchableOpacity>
-                </View>
+                  {(() => {
+                    const myNameHandle = (nomConductor || '').trim().toLowerCase().replace(/\s+/g, '');
+                    const activityItems = [];
+                    postsDelMur.forEach((p) => {
+                      const isMine = p.authorId === currentUser?.uid;
+                      if (isMine && Array.isArray(p.likedBy)) {
+                        p.likedBy.filter((uid) => uid !== currentUser?.uid).forEach((uid) => {
+                          const who = allUsers.find((u) => u.uid === uid)?.name || 'Un pilot';
+                          activityItems.push({ id: `lk-${p.id}-${uid}`, icon: 'heart', color: '#FF3333', text: `${who} ha fet M'agrada a la teva publicació` });
+                        });
+                      }
+                      if (myNameHandle && (p.text || '').toLowerCase().replace(/\s+/g, '').includes(`@${myNameHandle}`)) {
+                        activityItems.push({ id: `mn-${p.id}`, icon: 'at', color: '#00E676', text: `${p.authorName || 'Un pilot'} t'ha mencionat en una publicació` });
+                      }
+                    });
+                    friendRequests.forEach((req) => {
+                      activityItems.push({ id: `fr-${req.uid || req.id}`, icon: 'person-add', color: '#00E676', text: `${req.name || 'Pilot'} vol connectar amb tu` });
+                    });
+                    return (
+                      <>
+                        <TouchableOpacity
+                          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#151921', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: activityItems.length > 0 ? '#00E676' : '#252C3A', marginBottom: 10 }}
+                          onPress={() => setActivityModalOpen((v) => !v)}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <Ionicons name={activityItems.length > 0 ? 'notifications' : 'notifications-outline'} size={18} color="#00E676" />
+                            <Text style={{ color: '#FFF', fontSize: 12.5, fontWeight: '800' }}>
+                              {idioma === 'es' ? `Actividad y menciones (${activityItems.length})` : `Activitat i mencions (${activityItems.length})`}
+                            </Text>
+                          </View>
+                          <Ionicons name={activityModalOpen ? 'chevron-up' : 'chevron-down'} size={17} color="#8A94A6" />
+                        </TouchableOpacity>
+                        {activityModalOpen && (
+                          <View style={{ backgroundColor: '#151921', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#252C3A', marginBottom: 10, gap: 6 }}>
+                            {activityItems.length === 0 ? (
+                              <Text style={{ color: '#8A94A6', fontSize: 12 }}>{idioma === 'es' ? 'Sin notificaciones nuevas.' : 'Sense notificacions noves.'}</Text>
+                            ) : activityItems.slice(0, 8).map((act) => (
+                              <View key={act.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
+                                <Ionicons name={act.icon} size={15} color={act.color} />
+                                <Text style={{ color: '#E2E8F0', fontSize: 12, flex: 1 }}>{act.text}</Text>
+                              </View>
+                            ))}
+                          </View>
+                        )}
+                      </>
+                    );
+                  })()}</View>
               }
               refreshControl={
                 <RefreshControl
@@ -1449,19 +1538,34 @@ export default function ModulSocialRoadCrew({
               contentContainerStyle={{ paddingBottom: 30 }}
               ListEmptyComponent={<Text style={styles.emptyText}>{wallStatus === 'loading' ? t.loading : t.noComments}</Text>}
               renderItem={({ item: post }) => (
-                <View style={styles.card}>
-                  <View style={[styles.cardHeader, { gap: 10, paddingHorizontal: 12, marginBottom: 8 }]}>
-                    <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }} disabled={!post.authorId || post.authorId === currentUser?.uid} onPress={() => setSelectedPilotCard(allUsers.find((u) => u.uid === post.authorId) || { uid: post.authorId, name: post.usuari, vehicle: post.moto, photoURL: post.authorPhotoURL })}>
-                      <View style={{ padding: 2, borderRadius: 24, borderWidth: 1.5, borderColor: friendIds.has(post.authorId) ? '#00E676' : '#FF6600' }}>
-                        <RiderAvatar uri={post.authorId === currentUser?.uid ? (avatarUrl || post.authorPhotoURL) : (allUsers.find((u) => u.uid === post.authorId)?.photoURL || post.authorPhotoURL)} size={38} />
+                <View style={[styles.card, { borderRadius: 0, borderLeftWidth: 0, borderRightWidth: 0, borderColor: '#232A38', paddingTop: 12, paddingBottom: 10, marginBottom: 10 }]}>
+                  <View style={[styles.cardHeader, { gap: 10, paddingHorizontal: 12, marginBottom: 10 }]}>
+                    <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }} disabled={!post.authorId} onPress={() => setSelectedPilotCard(allUsers.find((u) => u.uid === post.authorId) || { uid: post.authorId, name: post.usuari, vehicle: post.moto, photoURL: post.authorPhotoURL })}>
+                      <View style={{ padding: 2, borderRadius: 24, borderWidth: 2, borderColor: friendIds.has(post.authorId) ? '#00E676' : '#FF6600' }}>
+                        <RiderAvatar uri={post.authorId === currentUser?.uid ? (avatarUrl || post.authorPhotoURL) : (allUsers.find((u) => u.uid === post.authorId)?.photoURL || post.authorPhotoURL)} size={40} />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.cardAuthor}>{post.usuari}{friendIds.has(post.authorId) ? ' · 👥' : ''}</Text>
-                        <Text style={styles.cardSub}>{post.moto} · {post.data}{post.visibility === 'friends' ? ' · ⭐' : ''}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Text style={[styles.cardAuthor, { fontSize: 15 }]} numberOfLines={1}>{post.usuari}</Text>
+                          {friendIds.has(post.authorId) && (
+                            <View style={{ backgroundColor: 'rgba(0,230,118,0.14)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
+                              <Text style={{ color: '#00E676', fontSize: 10, fontWeight: '800' }}>{idioma === 'es' ? 'AMIGO' : 'AMIC'}</Text>
+                            </View>
+                          )}
+                          {post.visibility === 'friends' && <Ionicons name="star" size={12} color="#FFD600" />}
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                          {!!post.moto && (
+                            <View style={{ backgroundColor: '#0B0D10', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderColor: '#252C3A' }}>
+                              <Text style={{ color: '#CBD5E1', fontSize: 10.5, fontWeight: '700' }} numberOfLines={1}>🏍️ {post.moto}</Text>
+                            </View>
+                          )}
+                          <Text style={[styles.cardSub, { fontSize: 11 }]} numberOfLines={1}>{post.data}</Text>
+                        </View>
                       </View>
                     </TouchableOpacity>
-                    <TouchableOpacity style={{ padding: 6 }} onPress={() => setPostMenuId(post.id)}>
-                      <Ionicons name="ellipsis-horizontal" size={20} color="#CBD5E1" />
+                    <TouchableOpacity style={{ padding: 6, backgroundColor: '#0E1218', borderRadius: 10 }} onPress={() => setPostMenuId(post.id)}>
+                      <Ionicons name="ellipsis-horizontal" size={18} color="#94A3B8" />
                     </TouchableOpacity>
                   </View>
 
@@ -1502,9 +1606,24 @@ export default function ModulSocialRoadCrew({
                     post.multimedia && <View style={{ width: '100%' }}><WallMedia media={post.multimedia} labels={t} /></View>
                   )}
 
+                  {!!post.locationTag && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingTop: 8 }}>
+                      <Ionicons name="location-sharp" size={14} color="#00E676" />
+                      <Text style={{ color: '#00E676', fontSize: 12, fontWeight: '700' }}>{post.locationTag}</Text>
+                    </View>
+                  )}
                   {!!post.text && (
-                    <View style={{ paddingHorizontal: 12, paddingTop: 10 }}>
-                      <Text style={styles.cardBody}><Text style={{ fontWeight: '900', color: '#FFFFFF' }}>{post.usuari}  </Text>{renderChatTextWithLinks(post.text)}</Text>
+                    <View style={{ paddingHorizontal: 12, paddingTop: 8 }}>
+                      <Text style={styles.cardBody}><Text style={{ fontWeight: '900', color: '#FFFFFF' }}>{post.usuari}  </Text>{renderChatTextWithLinks(post.text, (handle) => { const found = allUsers.find((u) => (u.name || '').toLowerCase().replace(/\s+/g, '') === handle.toLowerCase() || (u.name || '').toLowerCase().startsWith(handle.toLowerCase())); if (found) setSelectedPilotCard(found); })}</Text>
+                    </View>
+                  )}
+                  {Array.isArray(post.photoTags) && post.photoTags.length > 0 && (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 12, paddingTop: 4 }}>
+                      {post.photoTags.map((tg, i) => (
+                        <View key={`ptg-${post.id}-${i}`} style={{ backgroundColor: 'rgba(0,230,118,0.12)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: 'rgba(0,230,118,0.35)' }}>
+                          <Text style={{ color: '#00E676', fontSize: 11.5, fontWeight: '700' }}>{tg.startsWith('#') ? tg : `#${tg}`}</Text>
+                        </View>
+                      ))}
                     </View>
                   )}
                   {post.circuitOficial && (
@@ -1551,20 +1670,14 @@ export default function ModulSocialRoadCrew({
                     );
                   })()}
 
-                  <View style={[styles.actionsRow, { borderTopWidth: 0, paddingHorizontal: 10, paddingTop: 6 }]}>
-                    <TouchableOpacity style={styles.actionPill} onPress={() => setWallLike(post.id, !post.meAgrada)}>
+                  <View style={[styles.actionsRow, { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)', marginTop: 10, paddingHorizontal: 12, paddingTop: 8, gap: 10 }]}>
+                    <TouchableOpacity style={[styles.actionPill, post.meAgrada && { backgroundColor: 'rgba(255,51,51,0.14)', borderColor: 'rgba(255,51,51,0.4)', borderWidth: 1 }]} onPress={() => setWallLike(post.id, !post.meAgrada)}>
                       <Ionicons name={post.meAgrada ? 'heart' : 'heart-outline'} size={18} color={post.meAgrada ? '#FF3333' : '#00E676'} />
-                      <Text style={styles.actionPillText}>{post.likes}</Text>
+                      <Text style={[styles.actionPillText, post.meAgrada && { color: '#FF6B6B', fontWeight: '800' }]}>{post.likes || 0}</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.actionPill}
-                      onPress={() => {
-                        setWallComments(null);
-                        setPostCommentsOpenId((prev) => (prev === post.id ? null : post.id));
-                      }}
-                    >
-                      <Ionicons name="chatbubble-outline" size={18} color="#00E676" />
-                      <Text style={styles.actionPillText}>{t.comments}</Text>
+                    <TouchableOpacity style={[styles.actionPill, postCommentsOpenId === post.id && { borderColor: '#00E676', borderWidth: 1 }]} onPress={() => { setWallComments(null); setPostCommentsOpenId((prev) => (prev === post.id ? null : post.id)); }}>
+                      <Ionicons name="chatbubble-outline" size={17} color="#00E676" />
+                      <Text style={styles.actionPillText}>{(() => { const n = Math.max(Number(post.commentsCount) || 0, Array.isArray(post.comments) ? post.comments.length : 0); return n > 0 ? `${n} · ${t.comments}` : t.comments; })()}</Text>
                     </TouchableOpacity>
                   </View>
 
@@ -1707,7 +1820,18 @@ export default function ModulSocialRoadCrew({
                       <View>{Boolean(dayLbl && dayLbl !== prevDay) && <View style={{ alignSelf: "center", backgroundColor: "#151921", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3, marginVertical: 8 }}><Text style={{ color: "#8A94A6", fontSize: 11, fontWeight: "700" }}>{dayLbl}</Text></View>}<View style={{ flexDirection: isMe ? "row-reverse" : "row", alignItems: "flex-end", gap: 6, marginBottom: 8 }}>
                         <RiderAvatar uri={senderPhoto} size={28} />
                         <View style={[styles.msgBubble, isMe && styles.msgBubbleMine, { marginBottom: 0 }]}>
-                          <Text style={styles.commentAuthor}>{msg.usuari}</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                            <Text style={styles.commentAuthor}>{msg.usuari}</Text>
+                            <TouchableOpacity
+                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              onPress={() => {
+                                const fwdText = msg.text || (msg.media ? '📷 Foto/Vídeo' : msg.audio ? '🎤 Nota de veu' : msg.document ? `📄 ${msg.document.name}` : msg.sharedRoute ? `🧭 ${msg.sharedRoute.name || 'Ruta'}` : 'Missatge');
+                                setPostToForward({ authorName: msg.usuari || msg.senderName || 'Rider', text: fwdText });
+                              }}
+                            >
+                              <Ionicons name="arrow-redo-outline" size={14} color="#8A94A6" />
+                            </TouchableOpacity>
+                          </View>
                           {!!msg.text && <Text style={styles.cardBody}>{renderChatTextWithLinks(msg.text)}</Text>}
                           {msg.media && <View style={{ width: 220, marginTop: 6 }}><WallMedia media={msg.media} labels={t} preview /></View>}
                           {msg.audio && <ChatAudioBubble audio={msg.audio} />}
@@ -1948,45 +2072,239 @@ export default function ModulSocialRoadCrew({
 {filteredUsers.length === 0 ? <Text style={styles.emptyText}>{t.noRiders}</Text> : filteredUsers.map((pilot) => { const isFriend = friendIds.has(pilot.uid); return (<View key={pilot.uid} style={styles.chatRow}><RiderAvatar uri={pilot.photoURL} size={40} /><View style={{ flex: 1 }}><Text style={styles.cardAuthor}>{pilot.name}</Text><Text style={styles.cardSub}>{pilot.vehicle || 'Rider'} {pilot.friendCode ? `· #${pilot.friendCode}` : ''}</Text></View><TouchableOpacity style={styles.iconPill} onPress={() => obrirXatAmbPilot(pilot)}><Ionicons name='chatbubble-outline' size={18} color='#00E676' /></TouchableOpacity><TouchableOpacity style={[styles.iconPill, isFriend && { borderColor: '#00E676', borderWidth: 1 }]} onPress={() => handleToggleFriend(pilot)}><Ionicons name={isFriend ? 'checkmark' : 'person-add-outline'} size={20} color={isFriend ? '#00E676' : '#FFF'} /></TouchableOpacity></View>); })}
 </ScrollView>)}
 </View>
-      <Modal visible={selectedPilotCard !== null} transparent animationType="fade" onRequestClose={() => setSelectedPilotCard(null)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.78)', justifyContent: 'center', padding: 20 }}>
-          {selectedPilotCard && (
-            <View style={{ backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#00E676', borderRadius: 18, padding: 18, gap: 10 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <RiderAvatar uri={selectedPilotCard.photoURL} size={48} />
-                <View style={{ flex: 1 }}><Text style={{ color: '#FFF', fontSize: 17, fontWeight: '900' }}>{selectedPilotCard.name}</Text><Text style={{ color: '#8A94A6', fontSize: 12 }}>{selectedPilotCard.vehicle || 'Rider'}</Text></View>
-                <TouchableOpacity onPress={() => setSelectedPilotCard(null)}><Ionicons name="close" size={24} color="#FFF" /></TouchableOpacity>
+      <Modal visible={selectedPilotCard !== null} transparent animationType="slide" onRequestClose={() => setSelectedPilotCard(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'flex-end' }}>
+          {selectedPilotCard && (() => {
+            const pilotObj = allUsers.find((u) => u.uid === selectedPilotCard.uid) || selectedPilotCard;
+            const isSelf = pilotObj.uid === currentUser?.uid;
+            const rawGarage = Array.isArray(pilotObj.vehicles) && pilotObj.vehicles.length > 0 ? pilotObj.vehicles : (pilotObj.vehicle ? [{ id: 1, type: 'moto', name: pilotObj.vehicle, coverPhoto: '', photos: [], mods: '', visibleOnWall: true }] : []);
+            const garageList = isSelf ? rawGarage : rawGarage.filter((v) => v.visibleOnWall !== false);
+            const pilotRoutes = postsDelMur.filter((p) => p.authorId === pilotObj.uid && p.sharedRoute);
+            return (
+              <View style={{ maxHeight: '90%', backgroundColor: '#12161E', borderTopWidth: 2, borderColor: '#00E676', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+                  <View style={{ padding: 2, borderRadius: 30, borderWidth: 2, borderColor: '#00E676' }}><RiderAvatar uri={pilotObj.photoURL} size={52} /></View>
+                  <View style={{ flex: 1 }}><Text style={{ color: '#FFF', fontSize: 18, fontWeight: '900' }}>{pilotObj.name}</Text><Text style={{ color: '#8A94A6', fontSize: 12.5 }}>{pilotObj.vehicle || 'Rider'}{pilotObj.friendCode ? ` · #${pilotObj.friendCode}` : ''}</Text></View>
+                  <TouchableOpacity style={{ backgroundColor: '#1B212D', borderRadius: 18, padding: 6 }} onPress={() => setSelectedPilotCard(null)}><Ionicons name="close" size={22} color="#FFF" /></TouchableOpacity>
+                </View>
+                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 16 }}>
+                  {!isSelf && (
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <TouchableOpacity style={[styles.primaryBtn, { flex: 1, marginBottom: 0 }]} onPress={() => { void handleToggleFriend(pilotObj); setSelectedPilotCard(null); }}>
+                        <Text style={styles.primaryBtnText}>{friendIds.has(pilotObj.uid) ? (idioma === 'es' ? '✓ Amigo' : '✓ Amic') : (idioma === 'es' ? '➕ Seguir' : '➕ Seguir')}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, justifyContent: 'center' }]} onPress={() => { setSelectedPilotCard(null); void obrirXatAmbPilot(pilotObj); }}>
+                        <Ionicons name="chatbubble-outline" size={17} color="#00E676" /><Text style={styles.secondaryBtnText}>{idioma === 'es' ? 'Mensaje' : 'Missatge'}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                  <Text style={{ color: '#00E676', fontSize: 12, fontWeight: '900', letterSpacing: 0.8 }}>🏍️ {idioma === 'es' ? `GARAJE (${garageList.length})` : `GARATGE (${garageList.length})`}</Text>
+                  {garageList.map((v, vIdx) => {
+                    const photos = Array.isArray(v.photos) && v.photos.length > 0 ? v.photos : (v.coverPhoto ? [v.coverPhoto] : []);
+                    const cover = v.coverPhoto || photos[0] || '';
+                    return (
+                      <View key={`pg-${v.id || vIdx}`} style={{ backgroundColor: '#181E29', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#252C3A', gap: 8 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <MaterialCommunityIcons name={v.type === 'car' || v.type === 'cotxe' ? 'car-outline' : 'motorbike'} size={22} color="#00E676" />
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ color: '#FFF', fontSize: 15.5, fontWeight: '900' }}>{(v.alias || '').trim() || v.name || `Vehicle ${vIdx + 1}`}</Text>
+                            {!!((v.alias && v.name) || v.specs) && <Text style={{ color: '#94A3B8', fontSize: 12, marginTop: 1 }}>{[(v.alias ? v.name : ''), v.specs].filter(Boolean).join(' · ')}</Text>}
+                          </View>
+                        </View>
+                        {cover ? <WallMedia media={{ type: 'image', uri: cover }} labels={t} mediaList={photos.map((u) => ({ type: 'image', uri: u }))} initialIndex={Math.max(0, photos.indexOf(cover))} preview /> : null}
+                        {photos.length > 1 && (
+                          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                            {photos.map((pUrl, pI) => (
+                              <View key={`gt-${vIdx}-${pI}`} style={{ width: 64, height: 64, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: '#2C3545' }}>
+                                <WallMedia media={{ type: 'image', uri: pUrl }} labels={t} mediaList={photos.map((u) => ({ type: 'image', uri: u }))} initialIndex={pI} preview />
+                              </View>
+                            ))}
+                          </ScrollView>
+                        )}
+                        {!!v.mods && (
+                          <View style={{ backgroundColor: '#0E1218', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#252C3A' }}>
+                            <Text style={{ color: '#00E676', fontSize: 11, fontWeight: '800', marginBottom: 4 }}>🔧 {idioma === 'es' ? 'PREPARACIONES' : 'PREPARACIONS'}</Text>
+                            <Text style={{ color: '#CBD5E1', fontSize: 13, lineHeight: 19 }}>{v.mods}</Text>
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })}
+                  {pilotRoutes.length > 0 && (
+                    <>
+                      <Text style={{ color: '#00E676', fontSize: 12, fontWeight: '900', letterSpacing: 0.8 }}>🧭 {idioma === 'es' ? `RUTAS COMPARTIDAS (${pilotRoutes.length})` : `RUTES COMPARTIDES (${pilotRoutes.length})`}</Text>
+                      {pilotRoutes.map((rp) => (
+                        <TouchableOpacity key={`pr-${rp.id}`} style={{ backgroundColor: '#181E29', borderRadius: 12, padding: 11, borderWidth: 1, borderColor: '#252C3A', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} onPress={() => { setSelectedPilotCard(null); onLoadSharedRoute?.(rp.sharedRoute); }}>
+                          <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13.5, flex: 1 }} numberOfLines={1}>{rp.sharedRoute?.name || rp.text || 'Ruta'}</Text>
+                          <Ionicons name="navigate" size={18} color="#00E676" />
+                        </TouchableOpacity>
+                      ))}
+                    </>
+                  )}
+                  {!isSelf && !myProfilePrivate && friendIds.has(pilotObj.uid) && (
+                    <TouchableOpacity style={[styles.secondaryBtn, { justifyContent: 'center', borderColor: '#FFD600' }]} onPress={() => void toggleCloseFriend(pilotObj.uid, !closeFriendIds.has(pilotObj.uid))}>
+                      <Ionicons name={closeFriendIds.has(pilotObj.uid) ? 'star' : 'star-outline'} size={17} color="#FFD600" />
+                      <Text style={[styles.secondaryBtnText, { color: '#FFD600' }]}>{closeFriendIds.has(pilotObj.uid) ? (idioma === 'es' ? 'Quitar Amigo íntimo' : 'Treure Amic proper') : (idioma === 'es' ? 'Añadir Amigo íntimo ⭐' : 'Afegir Amic proper ⭐')}</Text>
+                    </TouchableOpacity>
+                  )}
+                  {!isSelf && (
+                    <TouchableOpacity style={[styles.secondaryBtn, { justifyContent: 'center', borderColor: '#FF5252' }]} onPress={() => { setSelectedPilotCard(null); void blockOnlineUser(pilotObj); }}>
+                      <Ionicons name="ban-outline" size={17} color="#FF5252" />
+                      <Text style={[styles.secondaryBtnText, { color: '#FF5252' }]}>{idioma === 'es' ? 'Bloquear usuario' : 'Bloquejar usuari'}</Text>
+                    </TouchableOpacity>
+                  )}
+                </ScrollView>
               </View>
-              <TouchableOpacity style={styles.primaryBtn} onPress={() => { void handleToggleFriend(selectedPilotCard); setSelectedPilotCard(null); }}>
-                <Text style={styles.primaryBtnText}>{friendIds.has(selectedPilotCard.uid) ? (idioma === 'es' ? '✓ Amigo (Dejar de seguir)' : '✓ Amic (Deixar de seguir)') : (idioma === 'es' ? '➕ Seguir / Solicitar' : '➕ Seguir / Sol·licitar')}</Text>
-              </TouchableOpacity>
-              {!myProfilePrivate && friendIds.has(selectedPilotCard.uid) && (
-                <TouchableOpacity style={[styles.secondaryBtn, { justifyContent: 'center', borderColor: '#FFD600' }]} onPress={() => void toggleCloseFriend(selectedPilotCard.uid, !closeFriendIds.has(selectedPilotCard.uid))}>
-                  <Ionicons name={closeFriendIds.has(selectedPilotCard.uid) ? 'star' : 'star-outline'} size={18} color="#FFD600" />
-                  <Text style={[styles.secondaryBtnText, { color: '#FFD600' }]}>{closeFriendIds.has(selectedPilotCard.uid) ? (idioma === 'es' ? 'Quitar Amigo íntimo' : 'Treure Amic proper') : (idioma === 'es' ? 'Añadir Amigo íntimo ⭐' : 'Afegir Amic proper ⭐')}</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity style={[styles.secondaryBtn, { justifyContent: 'center' }]} onPress={() => { const p = selectedPilotCard; setSelectedPilotCard(null); void obrirXatAmbPilot(p); }}>
-                <Ionicons name="chatbubble-outline" size={18} color="#00E676" /><Text style={styles.secondaryBtnText}>{idioma === 'es' ? 'Mensaje privado' : 'Missatge privat'}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.secondaryBtn, { justifyContent: 'center', borderColor: '#FF5252' }]} onPress={() => { const p = selectedPilotCard; setSelectedPilotCard(null); void blockOnlineUser(p); }}>
-                <Ionicons name="ban-outline" size={18} color="#FF5252" /><Text style={[styles.secondaryBtnText, { color: '#FF5252' }]}>{idioma === 'es' ? 'Bloquear usuario' : 'Bloquejar usuari'}</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+            );
+          })()}
         </View>
       </Modal>
-<Modal animationType='slide' visible={modalPostVisible} onRequestClose={() => setModalPostVisible(false)}>{mostrarTempsCircuit ? (<View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => setMostrarTempsCircuit(false)}><Ionicons name='arrow-back' size={26} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.selectLap}</Text><View style={{ width: 26 }} /></View><FlatList data={availableCircuitLaps} keyExtractor={(lap) => lap.id} ListEmptyComponent={<Text style={styles.emptyText}>{t.noLapTimes}</Text>} renderItem={({ item: lap }) => (<TouchableOpacity style={styles.chatRow} onPress={() => { setCircuitLapAdjuntat(lap); setMostrarTempsCircuit(false); }}><Text style={[styles.cardAuthor, { flex: 1 }]}>{lap.circuitName}</Text><Text style={styles.circuitLapSummaryTime}>{formatCircuitLapTime(lap.timeMs)}</Text></TouchableOpacity>)} /></View>) : mostrarCircuits ? (<View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => setMostrarCircuits(false)}><Ionicons name='arrow-back' size={26} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.selectCircuit}</Text><View style={{ width: 26 }} /></View><FlatList data={officialCircuits} keyExtractor={(c) => c.name} ListEmptyComponent={<Text style={styles.emptyText}>{t.noCircuits}</Text>} renderItem={({ item: c }) => (<TouchableOpacity style={styles.chatRow} onPress={() => { setCircuitAdjuntat(c); setMostrarCircuits(false); }}><Text style={styles.cardAuthor}>{c.name}</Text></TouchableOpacity>)} /></View>) : (<ScrollView style={styles.modalScreen} keyboardShouldPersistTaps='handled'><View style={styles.modalHeader}><TouchableOpacity onPress={() => setModalPostVisible(false)}><Ionicons name='close' size={28} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.createTitle}</Text><View style={{ width: 28 }} /></View><TextInput style={[styles.searchInput, { minHeight: 110, textAlignVertical: 'top' }]} placeholder={t.placeholder} placeholderTextColor='#666' value={nouPostText} onChangeText={setNouPostText} multiline maxLength={MAX_POST_LENGTH} /><Text style={styles.charCount}>{MAX_POST_LENGTH - nouPostText.length} {t.remaining}</Text>{multimediaAdjuntat && (<View style={{ marginBottom: 14 }}><WallMedia media={multimediaAdjuntat} labels={t} preview /><TouchableOpacity style={styles.removeBtn} onPress={() => setMultimediaAdjuntat(null)}><Ionicons name='close-circle' size={26} color='#FF3B30' /></TouchableOpacity></View>)}<View style={[styles.actionsRow, { borderTopWidth: 0, marginBottom: 10 }]}><TouchableOpacity style={styles.secondaryBtn} onPress={() => seleccionarMultimedia('library')}><Ionicons name='images-outline' size={20} color='#00E676' /><Text style={styles.secondaryBtnText}>{t.addMedia}</Text></TouchableOpacity><TouchableOpacity style={styles.secondaryBtn} onPress={() => seleccionarMultimedia('camera')}><Ionicons name='camera-outline' size={20} color='#00E676' /><Text style={styles.secondaryBtnText}>{t.camera}</Text></TouchableOpacity></View><TouchableOpacity style={styles.secondaryBtn} onPress={() => setMostrarCircuits(true)}><Ionicons name='flag-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{circuitAdjuntat ? `${t.selectedCircuit}: ${circuitAdjuntat.name}` : t.attachCircuit}</Text></TouchableOpacity><TouchableOpacity style={[styles.secondaryBtn, { marginTop: 10 }]} onPress={() => setMostrarTempsCircuit(true)}><Ionicons name='timer-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{circuitLapAdjuntat ? `${t.sharedLap}: ${circuitLapAdjuntat.circuitName}` : t.attachLap}</Text></TouchableOpacity><View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+<Modal animationType='slide' visible={modalPostVisible} onRequestClose={() => setModalPostVisible(false)}>{mostrarTempsCircuit ? (<View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => setMostrarTempsCircuit(false)}><Ionicons name='arrow-back' size={26} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.selectLap}</Text><View style={{ width: 26 }} /></View><FlatList data={availableCircuitLaps} keyExtractor={(lap) => lap.id} ListEmptyComponent={<Text style={styles.emptyText}>{t.noLapTimes}</Text>} renderItem={({ item: lap }) => (<TouchableOpacity style={styles.chatRow} onPress={() => { setCircuitLapAdjuntat(lap); setMostrarTempsCircuit(false); }}><Text style={[styles.cardAuthor, { flex: 1 }]}>{lap.circuitName}</Text><Text style={styles.circuitLapSummaryTime}>{formatCircuitLapTime(lap.timeMs)}</Text></TouchableOpacity>)} /></View>) : mostrarCircuits ? (<View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => setMostrarCircuits(false)}><Ionicons name='arrow-back' size={26} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.selectCircuit}</Text><View style={{ width: 26 }} /></View><FlatList data={officialCircuits} keyExtractor={(c) => c.name} ListEmptyComponent={<Text style={styles.emptyText}>{t.noCircuits}</Text>} renderItem={({ item: c }) => (<TouchableOpacity style={styles.chatRow} onPress={() => { setCircuitAdjuntat(c); setMostrarCircuits(false); }}><Text style={styles.cardAuthor}>{c.name}</Text></TouchableOpacity>)} /></View>) : (<ScrollView style={styles.modalScreen} contentContainerStyle={{ paddingBottom: 48 }} keyboardShouldPersistTaps='handled'><View style={styles.modalHeader}><TouchableOpacity onPress={() => setModalPostVisible(false)}><Ionicons name='close' size={28} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.createTitle}</Text><TouchableOpacity disabled={wallSaving} onPress={handleCrearPublicacio} style={{ backgroundColor: '#00E676', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 }}><Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 12.5 }}>{wallSaving ? '...' : t.publish}</Text></TouchableOpacity></View><TextInput style={[styles.searchInput, { minHeight: 110, textAlignVertical: 'top' }]} placeholder={t.placeholder} placeholderTextColor='#666' value={nouPostText} onChangeText={setNouPostText} multiline maxLength={MAX_POST_LENGTH} /><Text style={styles.charCount}>{MAX_POST_LENGTH - nouPostText.length} {t.remaining}</Text>{multimediaAdjuntat && (
+  <View style={{ marginBottom: 12 }}>
+    <TouchableOpacity activeOpacity={0.9} onPress={() => setPhotoEditorOpen(true)}>
+      <WallMedia media={Array.isArray(multimediaAdjuntat) ? { ...multimediaAdjuntat[0], filter: postFilter, sticker: postSticker, stickerX: stickerPos.x, stickerY: stickerPos.y, stickerScale: Number((stickerSize / Math.max(1, editorBox.w)).toFixed(4)) } : { ...multimediaAdjuntat, filter: postFilter, sticker: postSticker, stickerX: stickerPos.x, stickerY: stickerPos.y, stickerScale: Number((stickerSize / Math.max(1, editorBox.w)).toFixed(4)) }} labels={t} preview />
+      <View style={{ position: 'absolute', bottom: 10, left: 10, backgroundColor: 'rgba(11,13,16,0.84)', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <Ionicons name='color-wand-outline' size={15} color='#00E676' />
+        <Text style={{ color: '#00E676', fontWeight: '800', fontSize: 12 }}>Filtres i Stickers</Text>
+      </View>
+    </TouchableOpacity>
+    <TouchableOpacity style={styles.removeBtn} onPress={() => { setMultimediaAdjuntat(null); setPostFilter('none'); setPostSticker(''); }}>
+      <Ionicons name='close-circle' size={26} color='#FF3B30' />
+    </TouchableOpacity>
+  </View>
+)}
+<View style={[styles.actionsRow, { borderTopWidth: 0, marginBottom: 10, gap: 6 }]}>
+  <TouchableOpacity style={styles.secondaryBtn} onPress={() => seleccionarMultimedia('library')}><Ionicons name='images-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{t.addMedia}</Text></TouchableOpacity>
+  <TouchableOpacity style={styles.secondaryBtn} onPress={() => seleccionarMultimedia('camera')}><Ionicons name='camera-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{t.camera}</Text></TouchableOpacity>
+  <TouchableOpacity style={[styles.secondaryBtn, { borderColor: '#00E676' }]} onPress={() => seleccionarReel(true)}><Ionicons name='film-outline' size={18} color='#00E676' /><Text style={[styles.secondaryBtnText, { color: '#00E676' }]}>Reel</Text></TouchableOpacity>
+</View>
+<View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+  <TextInput style={[styles.searchInput, { flex: 1, marginBottom: 0, paddingVertical: 9, fontSize: 13 }]} placeholder={({ ca: '📍 Afegir ubicació o port...', es: '📍 Añadir ubicación o puerto...', en: '📍 Add location or mountain pass...', fr: '📍 Ajouter un lieu ou un col...', de: '📍 Ort oder Gebirgspass hinzufügen...' }[idioma] || '📍 Add location...')} placeholderTextColor='#666' value={postLocationTag} onChangeText={setPostLocationTag} />
+  <TouchableOpacity style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' }} onPress={detectarUbicacioPost} disabled={locLoading}>
+    <Ionicons name='locate' size={20} color='#00E676' />
+  </TouchableOpacity>
+</View>
+<View style={{ marginBottom: 10 }}>
+  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
+    <TextInput
+      style={[styles.searchInput, { flex: 1, marginBottom: 0, paddingVertical: 8, fontSize: 13 }]}
+      placeholder={({ ca: '🏷️ Afegir etiqueta (ex. #Revolts)...', es: '🏷️ Añadir etiqueta (ej. #Curvas)...', en: '🏷️ Add tag (e.g. #Twisties)...', fr: '🏷️ Ajouter un tag (ex. #Virages)...', de: '🏷️ Tag hinzufügen (z. B. #Kurven)...' }[idioma] || '🏷️ Add tag...')}
+      placeholderTextColor='#666'
+      value={tagDraft}
+      onChangeText={setTagDraft}
+      onSubmitEditing={() => {
+        const parts = tagDraft.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean).map((s) => (s.startsWith('#') ? s : `#${s}`));
+        if (parts.length > 0) setPostPhotoTags((p) => [...p, ...parts.filter((c) => !p.includes(c))]);
+        setTagDraft('');
+      }}
+    />
+    <TouchableOpacity
+      style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' }}
+      onPress={() => {
+        const parts = tagDraft.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean).map((s) => (s.startsWith('#') ? s : `#${s}`));
+        if (parts.length > 0) setPostPhotoTags((p) => [...p, ...parts.filter((c) => !p.includes(c))]);
+        setTagDraft('');
+      }}
+    >
+      <Ionicons name='add' size={20} color='#00E676' />
+    </TouchableOpacity>
+  </View>
+  {postPhotoTags.length > 0 && (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+      {postPhotoTags.map((tg) => (
+        <TouchableOpacity key={`sel-${tg}`} onPress={() => setPostPhotoTags((p) => p.filter((x) => x !== tg))} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#00E676', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 }}>
+          <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#0B0D10' }}>{tg}</Text>
+          <Ionicons name='close' size={13} color='#0B0D10' />
+        </TouchableOpacity>
+      ))}
+    </View>
+  )}
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+    {['#RutaMatinal', '#Revolts', '#Circuit', '#Esmorzar', '#NightRide'].map((preset) => {
+      const active = postPhotoTags.includes(preset);
+      return (
+        <TouchableOpacity key={preset} onPress={() => setPostPhotoTags((p) => active ? p.filter((x) => x !== preset) : [...p, preset])} style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, backgroundColor: active ? 'rgba(0,230,118,0.2)' : '#151921', borderWidth: 1, borderColor: active ? '#00E676' : '#252C3A' }}>
+          <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#00E676' : '#8A94A6' }}>{preset}</Text>
+        </TouchableOpacity>
+      );
+    })}
+  </ScrollView>
+</View><TouchableOpacity style={styles.secondaryBtn} onPress={() => setMostrarCircuits(true)}><Ionicons name='flag-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{circuitAdjuntat ? `${t.selectedCircuit}: ${circuitAdjuntat.name}` : t.attachCircuit}</Text></TouchableOpacity><TouchableOpacity style={[styles.secondaryBtn, { marginTop: 10 }]} onPress={() => setMostrarTempsCircuit(true)}><Ionicons name='timer-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{circuitLapAdjuntat ? `${t.sharedLap}: ${circuitLapAdjuntat.circuitName}` : t.attachLap}</Text></TouchableOpacity><View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
   <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, justifyContent: 'center', borderColor: postVisibility === 'public' ? '#00E676' : '#252C3A' }]} onPress={() => setPostVisibility('public')}>
     <Ionicons name='globe-outline' size={18} color={postVisibility === 'public' ? '#00E676' : '#8A94A6'} />
-    <Text style={[styles.secondaryBtnText, { color: postVisibility === 'public' ? '#00E676' : '#8A94A6' }]}>{idioma === 'es' ? 'Público' : 'Públic'}</Text>
+    <Text style={[styles.secondaryBtnText, { color: postVisibility === 'public' ? '#00E676' : '#8A94A6' }]}>{{ ca: 'Públic', es: 'Público', en: 'Public', fr: 'Public', de: 'Öffentlich' }[idioma] || 'Public'}</Text>
   </TouchableOpacity>
   <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, justifyContent: 'center', borderColor: postVisibility === 'friends' ? '#00E676' : '#252C3A' }]} onPress={() => setPostVisibility('friends')}>
     <Ionicons name='people-outline' size={18} color={postVisibility === 'friends' ? '#00E676' : '#8A94A6'} />
-    <Text style={[styles.secondaryBtnText, { color: postVisibility === 'friends' ? '#00E676' : '#8A94A6' }]}>{idioma === 'es' ? 'Solo amigos' : 'Només amics'}</Text>
+    <Text style={[styles.secondaryBtnText, { color: postVisibility === 'friends' ? '#00E676' : '#8A94A6' }]}>{{ ca: 'Només amics', es: 'Solo amigos', en: 'Friends only', fr: 'Amis uniquement', de: 'Nur Freunde' }[idioma] || 'Friends'}</Text>
   </TouchableOpacity>
 </View>
-<TouchableOpacity style={[styles.primaryBtn, { marginTop: 14 }]} disabled={wallSaving} onPress={handleCrearPublicacio}><Text style={styles.primaryBtnText}>{t.publish}</Text></TouchableOpacity></ScrollView>)}</Modal>{postMenuId !== null && (
+<TouchableOpacity style={[styles.primaryBtn, { marginTop: 14, backgroundColor: '#00E676', borderColor: '#00E676' }]} disabled={wallSaving} onPress={handleCrearPublicacio}><Text style={[styles.primaryBtnText, { color: '#0B0D10', fontWeight: '900' }]}>{wallSaving ? '...' : t.publish}</Text></TouchableOpacity></ScrollView>)}</Modal>
+<Modal visible={photoEditorOpen} animationType='fade' onRequestClose={() => setPhotoEditorOpen(false)}>
+  <View style={{ flex: 1, backgroundColor: '#0B0D10', paddingTop: 42, paddingHorizontal: 14, paddingBottom: 18 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+      <TouchableOpacity onPress={() => setPhotoEditorOpen(false)}><Ionicons name='close' size={28} color='#FFF' /></TouchableOpacity>
+      <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 16 }}>Filtres i Stickers</Text>
+      <TouchableOpacity onPress={() => setPhotoEditorOpen(false)} style={{ backgroundColor: '#00E676', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 10 }}>
+        <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 13 }}>OK</Text>
+      </TouchableOpacity>
+    </View>
+    <View style={{ flex: 1, justifyContent: 'center' }}>
+    <View
+      onLayout={(e) => setEditorBox({ w: e.nativeEvent.layout.width || 320, h: e.nativeEvent.layout.height || 240 })}
+      style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 16, overflow: 'hidden', backgroundColor: '#151921', borderWidth: 1, borderColor: '#252C3A' }}
+    >
+      {multimediaAdjuntat && (
+        <Image source={{ uri: (Array.isArray(multimediaAdjuntat) ? multimediaAdjuntat[0] : multimediaAdjuntat)?.uri }} style={{ width: '100%', height: '100%' }} resizeMode='cover' />
+      )}
+      {postFilter === 'neon' && <View pointerEvents='none' style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,230,118,0.32)' }} />}
+      {postFilter === 'warm' && <View pointerEvents='none' style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,115,0,0.34)' }} />}
+      {postFilter === 'bw' && <View pointerEvents='none' style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15,20,28,0.62)' }} />}
+      {postFilter === 'cinema' && <View pointerEvents='none' style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,145,255,0.32)' }} />}
+      {postFilter === 'telemetry' && <View pointerEvents='none' style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 3, borderColor: '#00E676', justifyContent: 'space-between', padding: 12 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ backgroundColor: 'rgba(11,13,16,0.8)', color: '#FF3B30', fontWeight: '900', fontSize: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>● REC ONBOARD</Text><Text style={{ backgroundColor: 'rgba(11,13,16,0.8)', color: '#00E676', fontWeight: '900', fontSize: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>54° LEAN · GP HUD</Text></View></View>}
+      {postFilter === 'retro' && <View pointerEvents='none' style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,214,150,0.22)', borderWidth: 12, borderBottomWidth: 30, borderColor: '#F8FAFC' }} />}
+      {postFilter === 'wanted' && <View pointerEvents='none' style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(180,120,40,0.25)', borderWidth: 5, borderColor: '#D97706', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 }}><Text style={{ backgroundColor: '#78350F', color: '#FEF3C7', fontWeight: '900', fontSize: 14, paddingHorizontal: 14, paddingVertical: 3 }}>⚠️ WANTED · RIDER ⚠️</Text></View>}
+      {!!postSticker && (
+        <View
+          onStartShouldSetResponder={() => true}
+          onMoveShouldSetResponder={() => true}
+          onResponderMove={(e) => {
+            const nx = Math.max(0.04, Math.min(0.84, (e.nativeEvent.pageX - 14 - stickerSize * 0.5) / Math.max(1, editorBox.w)));
+            const ny = Math.max(0.04, Math.min(0.84, (e.nativeEvent.pageY - 92 - stickerSize * 0.5) / Math.max(1, editorBox.h)));
+            setStickerPos({ x: Number(nx.toFixed(3)), y: Number(ny.toFixed(3)) });
+          }}
+          style={{ position: 'absolute', left: `${Math.round(stickerPos.x * 100)}%`, top: `${Math.round(stickerPos.y * 100)}%`, padding: 6 }}
+        >
+          <Text style={{ fontSize: stickerSize }}>{postSticker}</Text>
+        </View>
+      )}
+    </View>
+    </View>
+    {!!postSticker && (
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 10 }}>
+        <Text style={{ color: '#8A94A6', fontSize: 12 }}>Arrossega el sticker · Mida:</Text>
+        <TouchableOpacity onPress={() => setStickerSize((s) => Math.max(24, s - 8))} style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ color: '#00E676', fontWeight: '900', fontSize: 16 }}>−</Text></TouchableOpacity>
+        <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 13 }}>{stickerSize}px</Text>
+        <TouchableOpacity onPress={() => setStickerSize((s) => Math.min(110, s + 8))} style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 4 }}><Text style={{ color: '#00E676', fontWeight: '900', fontSize: 16 }}>+</Text></TouchableOpacity>
+      </View>
+    )}
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 40, marginTop: 10 }} contentContainerStyle={{ gap: 6 }}>
+      {[{ id: 'none', l: 'Original' }, { id: 'telemetry', l: '🏁 GP HUD' }, { id: 'retro', l: '🎞️ Polaroid' }, { id: 'wanted', l: '🤠 Wanted' }, { id: 'neon', l: '🌃 Nit Neó' }, { id: 'warm', l: '🔥 Full Gas' }, { id: 'bw', l: '⚫ B/N' }, { id: 'cinema', l: '🎬 Cinema' }].map((f) => (
+        <TouchableOpacity key={f.id} onPress={() => setPostFilter(f.id)} style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 10, backgroundColor: postFilter === f.id ? '#00E676' : '#151921', borderWidth: 1, borderColor: postFilter === f.id ? '#00E676' : '#252C3A' }}>
+          <Text style={{ fontSize: 12, fontWeight: '800', color: postFilter === f.id ? '#0B0D10' : '#CBD5E1' }}>{f.l}</Text>
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 46, marginTop: 8 }} contentContainerStyle={{ gap: 6 }}>
+      {['', '🕶️', '🏍️💨', '🔥', '🏁', '👑', '⚡', '🤘', '🏆', '🪖', '💨', '❤️‍🔥', '💀', '🦅', '⚙️', '⛽', '🎯', '🚀', '😎', '🤙', '🍻'].map((st) => (
+        <TouchableOpacity key={`ed-${st || "no"}`} onPress={() => setPostSticker(st)} style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 10, backgroundColor: postSticker === st ? '#00E676' : '#151921', borderWidth: 1, borderColor: postSticker === st ? '#00E676' : '#252C3A' }}>
+          <Text style={{ fontSize: 18 }}>{st || '🚫'}</Text>
+        </TouchableOpacity>
+      ))}
+    </ScrollView>
+  </View>
+</Modal>
+{postMenuId !== null && (
         <View style={[styles.backdrop, { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, elevation: 9999 }]}>
           <TouchableOpacity style={{ flex: 1 }} onPress={() => setPostMenuId(null)} />
           <View style={styles.bottomSheet}>

@@ -8,7 +8,7 @@
     ],
     "version": "1.0.0",
     "orientation": "default",
-    "icon": "./assets/adaptive-icon.png",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
@@ -74,7 +74,7 @@
         "android.permission.WRITE_CONTACTS"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#505050",
+        "backgroundColor": "#828892",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "config": {
