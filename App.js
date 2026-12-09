@@ -7051,16 +7051,16 @@ useEffect(() => {
               )}
               {subSeccio === 'principal' ? (
                 <View style={[styles.menuBrandContainer, isLandscape ? { justifyContent: 'center', paddingRight: 42 } : { flex: 1, justifyContent: 'center', paddingLeft: 28 }]}>
-                  <View style={[styles.menuBrandLogoBox, isLandscape && { width: 36, height: 36, borderRadius: 9, marginRight: 10 }]}>
+                  <View style={[styles.menuBrandLogoBox, isLandscape && { width: 44, height: 44, borderRadius: 10, marginRight: 10 }]}>
                     <Image
                       source={require('./assets/logo.png')}
-                      style={[styles.menuBrandLogo, isLandscape && { transform: [{ scale: 2.05 }] }]}
+                      style={[styles.menuBrandLogo, isLandscape && { transform: [{ scale: 2.55 }] }]}
                       accessible={false}
                     />
                   </View>
                   <View style={{ flexDirection: "row", alignItems: "center" }}>
-                    <Text style={[styles.menuBrandTitle, isLandscape && { fontSize: 16 }, { color: "#FFFFFF" }]}>ROAD</Text>
-                    <Text style={[styles.menuBrandTitle, isLandscape && { fontSize: 16 }, { color: "#00E676" }]}>CREW</Text>
+                    <Text style={[styles.menuBrandTitle, isLandscape && { fontSize: 22, lineHeight: 24 }, { color: "#FFFFFF" }]}>ROAD</Text>
+                    <Text style={[styles.menuBrandTitle, isLandscape && { fontSize: 22, lineHeight: 24 }, { color: "#00E676" }]}>CREW</Text>
                   </View>
                 </View>
               ) : (
