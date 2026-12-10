@@ -398,8 +398,8 @@ function WallMedia({ media, labels, preview = false, mediaList = null, initialIn
               pointerEvents="none"
               style={{
                 position: 'absolute',
-                left: `${Math.max(4, Math.min(82, Math.round((media.stickerX ?? 0.72) * 100)))}%`,
-                top: `${Math.max(4, Math.min(82, Math.round((media.stickerY ?? 0.68) * 100)))}%`,
+                left: `${Math.max(0, Math.min(92, Number(((media.stickerX ?? 0.68) * 100).toFixed(1))))}%`,
+                top: `${Math.max(0, Math.min(92, Number(((media.stickerY ?? 0.64) * 100).toFixed(1))))}%`,
                 zIndex: 4,
               }}
             >
@@ -574,6 +574,9 @@ export default function ModulSocialRoadCrew({
   const [stickerPos, setStickerPos] = useState({ x: 0.68, y: 0.64 });
   const [stickerSize, setStickerSize] = useState(48);
   const [photoEditorOpen, setPhotoEditorOpen] = useState(false);
+  const [composerTool, setComposerTool] = useState(null);
+  const editorBoxRef = useRef(null);
+  const editorWinPosRef = useRef({ x: 14, y: 140, w: 320, h: 240 });
   const [editorBox, setEditorBox] = useState({ w: 320, h: 320 });
   const [postLocationTag, setPostLocationTag] = useState('');
   const [postPhotoTags, setPostPhotoTags] = useState([]);
@@ -2203,73 +2206,42 @@ export default function ModulSocialRoadCrew({
     </TouchableOpacity>
   </View>
 )}
-<View style={[styles.actionsRow, { borderTopWidth: 0, marginBottom: 10, gap: 6 }]}>
-  <TouchableOpacity style={styles.secondaryBtn} onPress={() => seleccionarMultimedia('library')}><Ionicons name='images-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{t.addMedia}</Text></TouchableOpacity>
-  <TouchableOpacity style={styles.secondaryBtn} onPress={() => seleccionarMultimedia('camera')}><Ionicons name='camera-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{t.camera}</Text></TouchableOpacity>
-  <TouchableOpacity style={[styles.secondaryBtn, { borderColor: '#00E676' }]} onPress={() => seleccionarReel(true)}><Ionicons name='film-outline' size={18} color='#00E676' /><Text style={[styles.secondaryBtnText, { color: '#00E676' }]}>Reel</Text></TouchableOpacity>
-</View>
-<View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-  <TextInput style={[styles.searchInput, { flex: 1, marginBottom: 0, paddingVertical: 9, fontSize: 13 }]} placeholder={({ ca: '📍 Afegir ubicació o port...', es: '📍 Añadir ubicación o puerto...', en: '📍 Add location or mountain pass...', fr: '📍 Ajouter un lieu ou un col...', de: '📍 Ort oder Gebirgspass hinzufügen...' }[idioma] || '📍 Add location...')} placeholderTextColor='#666' value={postLocationTag} onChangeText={setPostLocationTag} />
-  <TouchableOpacity style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' }} onPress={detectarUbicacioPost} disabled={locLoading}>
-    <Ionicons name='locate' size={20} color='#00E676' />
-  </TouchableOpacity>
-</View>
-<View style={{ marginBottom: 10 }}>
-  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
-    <TextInput
-      style={[styles.searchInput, { flex: 1, marginBottom: 0, paddingVertical: 8, fontSize: 13 }]}
-      placeholder={({ ca: '🏷️ Afegir etiqueta (ex. #Revolts)...', es: '🏷️ Añadir etiqueta (ej. #Curvas)...', en: '🏷️ Add tag (e.g. #Twisties)...', fr: '🏷️ Ajouter un tag (ex. #Virages)...', de: '🏷️ Tag hinzufügen (z. B. #Kurven)...' }[idioma] || '🏷️ Add tag...')}
-      placeholderTextColor='#666'
-      value={tagDraft}
-      onChangeText={setTagDraft}
-      onSubmitEditing={() => {
-        const parts = tagDraft.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean).map((s) => (s.startsWith('#') ? s : `#${s}`));
-        if (parts.length > 0) setPostPhotoTags((p) => [...p, ...parts.filter((c) => !p.includes(c))]);
-        setTagDraft('');
-      }}
-    />
-    <TouchableOpacity
-      style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' }}
-      onPress={() => {
-        const parts = tagDraft.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean).map((s) => (s.startsWith('#') ? s : `#${s}`));
-        if (parts.length > 0) setPostPhotoTags((p) => [...p, ...parts.filter((c) => !p.includes(c))]);
-        setTagDraft('');
-      }}
-    >
-      <Ionicons name='add' size={20} color='#00E676' />
-    </TouchableOpacity>
+{composerTool === 'location' && (
+  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+    <TextInput style={[styles.searchInput, { flex: 1, marginBottom: 0, paddingVertical: 8, fontSize: 13 }]} placeholder={idioma === 'es' ? 'Ubicación o puerto...' : 'Ubicació o port...'} placeholderTextColor='#666' value={postLocationTag} onChangeText={setPostLocationTag} autoFocus />
+    <TouchableOpacity style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' }} onPress={detectarUbicacioPost} disabled={locLoading}><Ionicons name='locate' size={19} color='#00E676' /></TouchableOpacity>
   </View>
-  {postPhotoTags.length > 0 && (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-      {postPhotoTags.map((tg) => (
-        <TouchableOpacity key={`sel-${tg}`} onPress={() => setPostPhotoTags((p) => p.filter((x) => x !== tg))} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#00E676', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 }}>
-          <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#0B0D10' }}>{tg}</Text>
-          <Ionicons name='close' size={13} color='#0B0D10' />
-        </TouchableOpacity>
-      ))}
+)}
+{composerTool === 'tags' && (
+  <View style={{ marginBottom: 10, gap: 6 }}>
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <TextInput style={[styles.searchInput, { flex: 1, marginBottom: 0, paddingVertical: 8, fontSize: 13 }]} placeholder='#Revolts, #RutaMatinal...' placeholderTextColor='#666' value={tagDraft} onChangeText={setTagDraft} autoFocus onSubmitEditing={() => { const p = tagDraft.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean).map((x) => x.startsWith('#') ? x : `#${x}`); if (p.length) setPostPhotoTags((prev) => [...prev, ...p.filter((c) => !prev.includes(c))]); setTagDraft(''); }} />
+      <TouchableOpacity style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' }} onPress={() => { const p = tagDraft.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean).map((x) => x.startsWith('#') ? x : `#${x}`); if (p.length) setPostPhotoTags((prev) => [...prev, ...p.filter((c) => !prev.includes(c))]); setTagDraft(''); }}><Ionicons name='add' size={20} color='#00E676' /></TouchableOpacity>
     </View>
-  )}
-  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-    {['#RutaMatinal', '#Revolts', '#Circuit', '#Esmorzar', '#NightRide'].map((preset) => {
-      const active = postPhotoTags.includes(preset);
-      return (
-        <TouchableOpacity key={preset} onPress={() => setPostPhotoTags((p) => active ? p.filter((x) => x !== preset) : [...p, preset])} style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, backgroundColor: active ? 'rgba(0,230,118,0.2)' : '#151921', borderWidth: 1, borderColor: active ? '#00E676' : '#252C3A' }}>
-          <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#00E676' : '#8A94A6' }}>{preset}</Text>
-        </TouchableOpacity>
-      );
-    })}
-  </ScrollView>
-</View><TouchableOpacity style={styles.secondaryBtn} onPress={() => setMostrarCircuits(true)}><Ionicons name='flag-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{circuitAdjuntat ? `${t.selectedCircuit}: ${circuitAdjuntat.name}` : t.attachCircuit}</Text></TouchableOpacity><TouchableOpacity style={[styles.secondaryBtn, { marginTop: 10 }]} onPress={() => setMostrarTempsCircuit(true)}><Ionicons name='timer-outline' size={18} color='#00E676' /><Text style={styles.secondaryBtnText}>{circuitLapAdjuntat ? `${t.sharedLap}: ${circuitLapAdjuntat.circuitName}` : t.attachLap}</Text></TouchableOpacity><View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-  <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, justifyContent: 'center', borderColor: postVisibility === 'public' ? '#00E676' : '#252C3A' }]} onPress={() => setPostVisibility('public')}>
-    <Ionicons name='globe-outline' size={18} color={postVisibility === 'public' ? '#00E676' : '#8A94A6'} />
-    <Text style={[styles.secondaryBtnText, { color: postVisibility === 'public' ? '#00E676' : '#8A94A6' }]}>{{ ca: 'Públic', es: 'Público', en: 'Public', fr: 'Public', de: 'Öffentlich' }[idioma] || 'Public'}</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+      {['#RutaMatinal', '#Revolts', '#Circuit', '#Esmorzar', '#NightRide'].map((pr) => { const act = postPhotoTags.includes(pr); return (<TouchableOpacity key={pr} onPress={() => setPostPhotoTags((p) => act ? p.filter((x) => x !== pr) : [...p, pr])} style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8, backgroundColor: act ? '#00E676' : '#151921' }}><Text style={{ fontSize: 11.5, fontWeight: '800', color: act ? '#0B0D10' : '#8A94A6' }}>{pr}</Text></TouchableOpacity>); })}
+    </ScrollView>
+  </View>
+)}
+<View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#1E2532', paddingVertical: 10, marginTop: 4 }}>
+  <TouchableOpacity onPress={() => seleccionarMultimedia('library')} style={{ alignItems: 'center', gap: 3 }}><Ionicons name='images-outline' size={22} color='#00E676' /><Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '700' }}>Foto</Text></TouchableOpacity>
+  <TouchableOpacity onPress={() => seleccionarMultimedia('camera')} style={{ alignItems: 'center', gap: 3 }}><Ionicons name='camera-outline' size={22} color='#00E676' /><Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '700' }}>Càmera</Text></TouchableOpacity>
+  <TouchableOpacity onPress={() => seleccionarReel(true)} style={{ alignItems: 'center', gap: 3 }}><Ionicons name='film-outline' size={22} color='#00E676' /><Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '700' }}>Reel</Text></TouchableOpacity>
+  <TouchableOpacity onPress={() => setComposerTool((c) => c === 'location' ? null : 'location')} style={{ alignItems: 'center', gap: 3 }}><Ionicons name='location-outline' size={22} color={composerTool === 'location' || postLocationTag ? '#00E676' : '#94A3B8'} /><Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '700' }}>Lloc</Text></TouchableOpacity>
+  <TouchableOpacity onPress={() => setComposerTool((c) => c === 'tags' ? null : 'tags')} style={{ alignItems: 'center', gap: 3 }}><Ionicons name='pricetag-outline' size={22} color={composerTool === 'tags' || postPhotoTags.length ? '#00E676' : '#94A3B8'} /><Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '700' }}>Tags</Text></TouchableOpacity>
+  <TouchableOpacity onPress={() => setMostrarCircuits(true)} style={{ alignItems: 'center', gap: 3 }}><Ionicons name='flag-outline' size={22} color={circuitAdjuntat ? '#00E676' : '#94A3B8'} /><Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '700' }}>Circuit</Text></TouchableOpacity>
+  <TouchableOpacity onPress={() => setMostrarTempsCircuit(true)} style={{ alignItems: 'center', gap: 3 }}><Ionicons name='timer-outline' size={22} color={circuitLapAdjuntat ? '#00E676' : '#94A3B8'} /><Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '700' }}>Volta</Text></TouchableOpacity>
+</View>
+<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
+  <TouchableOpacity onPress={() => setPostVisibility((v) => v === 'public' ? 'friends' : 'public')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#151921', borderWidth: 1, borderColor: '#252C3A', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 }}>
+    <Ionicons name={postVisibility === 'public' ? 'globe-outline' : 'people-outline'} size={15} color='#00E676' />
+    <Text style={{ color: '#CBD5E1', fontSize: 12, fontWeight: '700' }}>{postVisibility === 'public' ? (idioma === 'es' ? 'Público' : 'Públic') : (idioma === 'es' ? 'Solo amigos' : 'Només amics')}</Text>
   </TouchableOpacity>
-  <TouchableOpacity style={[styles.secondaryBtn, { flex: 1, justifyContent: 'center', borderColor: postVisibility === 'friends' ? '#00E676' : '#252C3A' }]} onPress={() => setPostVisibility('friends')}>
-    <Ionicons name='people-outline' size={18} color={postVisibility === 'friends' ? '#00E676' : '#8A94A6'} />
-    <Text style={[styles.secondaryBtnText, { color: postVisibility === 'friends' ? '#00E676' : '#8A94A6' }]}>{{ ca: 'Només amics', es: 'Solo amigos', en: 'Friends only', fr: 'Amis uniquement', de: 'Nur Freunde' }[idioma] || 'Friends'}</Text>
+  <TouchableOpacity style={{ backgroundColor: '#00E676', borderRadius: 18, paddingHorizontal: 24, paddingVertical: 10 }} disabled={wallSaving} onPress={handleCrearPublicacio}>
+    <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 13.5 }}>{wallSaving ? '...' : t.publish}</Text>
   </TouchableOpacity>
 </View>
-<TouchableOpacity style={[styles.primaryBtn, { marginTop: 14, backgroundColor: '#00E676', borderColor: '#00E676' }]} disabled={wallSaving} onPress={handleCrearPublicacio}><Text style={[styles.primaryBtnText, { color: '#0B0D10', fontWeight: '900' }]}>{wallSaving ? '...' : t.publish}</Text></TouchableOpacity></ScrollView>)}</Modal>
+</ScrollView>)}</Modal>
 <Modal visible={photoEditorOpen} animationType='fade' onRequestClose={() => setPhotoEditorOpen(false)}>
   <View style={{ flex: 1, backgroundColor: '#0B0D10', paddingTop: 42, paddingHorizontal: 14, paddingBottom: 18 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
@@ -2281,7 +2253,7 @@ export default function ModulSocialRoadCrew({
     </View>
     <View style={{ flex: 1, justifyContent: 'center' }}>
     <View
-      onLayout={(e) => setEditorBox({ w: e.nativeEvent.layout.width || 320, h: e.nativeEvent.layout.height || 240 })}
+      ref={editorBoxRef} onLayout={(e) => { const { width, height } = e.nativeEvent.layout; if (width > 0 && height > 0) { setEditorBox({ w: width, h: height }); editorBoxRef.current?.measureInWindow((fx, fy, fw, fh) => { if (fw > 0 && fh > 0) editorWinPosRef.current = { x: fx, y: fy, w: fw, h: fh }; }); } }}
       style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 16, overflow: 'hidden', backgroundColor: '#151921', borderWidth: 1, borderColor: '#252C3A' }}
     >
       {multimediaAdjuntat && (
@@ -2299,8 +2271,9 @@ export default function ModulSocialRoadCrew({
           onStartShouldSetResponder={() => true}
           onMoveShouldSetResponder={() => true}
           onResponderMove={(e) => {
-            const nx = Math.max(0.04, Math.min(0.84, (e.nativeEvent.pageX - 14 - stickerSize * 0.5) / Math.max(1, editorBox.w)));
-            const ny = Math.max(0.04, Math.min(0.84, (e.nativeEvent.pageY - 92 - stickerSize * 0.5) / Math.max(1, editorBox.h)));
+            const box = editorWinPosRef.current;
+            const nx = Math.max(0.02, Math.min(0.86, (e.nativeEvent.pageX - box.x - stickerSize * 0.5) / Math.max(1, box.w)));
+            const ny = Math.max(0.02, Math.min(0.86, (e.nativeEvent.pageY - box.y - stickerSize * 0.5) / Math.max(1, box.h)));
             setStickerPos({ x: Number(nx.toFixed(3)), y: Number(ny.toFixed(3)) });
           }}
           style={{ position: 'absolute', left: `${Math.round(stickerPos.x * 100)}%`, top: `${Math.round(stickerPos.y * 100)}%`, padding: 6 }}

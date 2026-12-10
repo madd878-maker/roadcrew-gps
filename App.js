@@ -1008,6 +1008,7 @@ function RoadCrewApp() {
   const [mostrarBannerTempesta, setMostrarBannerTempesta] = useState(false); // true per provar-ho
    const [stormLocation, setStormLocation] = useState(null);
   const [audioSettingsVisible, setAudioSettingsVisible] = useState(false);
+  const [showAllVoices, setShowAllVoices] = useState(false);
   const [groupVolume, setGroupVolume] = useState(70);
   const [voiceChannel, setVoiceChannel] = useState('group');
   const [emergencyFlash, setEmergencyFlash] = useState(false);
@@ -6544,9 +6545,16 @@ useEffect(() => {
             </View>
             <Text style={[styles.audioSettingLabel, { marginTop: 12 }]}>{{ca:'Veu de navegació',es:'Voz de navegación',en:'Navigation voice',fr:'Voix de navigation',de:'Navigationsstimme'}[languageCode] || 'Navigation voice'}</Text>
             <ScrollView style={{ maxHeight: 150, marginBottom: 10 }} nestedScrollEnabled>
-              {[{ identifier: '', name: { ca: 'Automàtica (Idioma del telèfon)', es: 'Automática (Idioma del teléfono)', en: 'Automatic (Phone language)', fr: 'Automatique (Langue du téléphone)', de: 'Automatisch (Telefonsprache)' }[languageCode] || 'Automatic', language: languageCode },
-                ...availableVoices.filter((v) => String(v?.language || '').toLowerCase().startsWith(String(languageCode || 'es').toLowerCase().split('-')[0]))
-              ].map((v, idx) => {
+              {(() => {
+                const langFiltered = availableVoices
+                  .filter((v) => String(v?.language || '').toLowerCase().startsWith(String(languageCode || 'es').toLowerCase().split('-')[0]))
+                  .sort((a, b) => (b.quality === 'Enhanced' ? 1 : 0) - (a.quality === 'Enhanced' ? 1 : 0));
+                const visibleList = showAllVoices ? langFiltered : langFiltered.slice(0, 3);
+                return [
+                  { identifier: '', name: { ca: 'Automàtica (Recomanada)', es: 'Automática (Recomendada)', en: 'Automatic (Recommended)', fr: 'Automatique (Recommandée)', de: 'Automatisch (Empfohlen)' }[languageCode] || 'Automatic', language: languageCode },
+                  ...visibleList,
+                ];
+              })().map((v, idx) => {
                 const act = selectedTtsVoice === (v.identifier || '');
                 return (
                   <TouchableOpacity
@@ -6573,6 +6581,9 @@ useEffect(() => {
                   </TouchableOpacity>
                 );
               })}
+              <TouchableOpacity onPress={() => setShowAllVoices((v) => !v)} style={{ alignSelf: 'center', paddingVertical: 6 }}>
+                <Text style={{ color: '#00E676', fontSize: 12, fontWeight: '800' }}>{showAllVoices ? '▲ Mostrar menys veus' : '▼ Mostrar totes les veus'}</Text>
+              </TouchableOpacity>
             </ScrollView>
             <Text style={styles.audioSettingLabel}>{t.voiceChannel}</Text>
             <View style={styles.channelOptions}>
