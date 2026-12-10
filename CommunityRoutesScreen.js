@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { matchesRoute, summarizeRoute, validRoute } from './communityRoutes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -118,7 +118,12 @@ export function getCommunityRouteTexts(language) {
   return { ...(translations[language] ?? translations.en), ...(onlineTexts[language] ?? onlineTexts.en) };
 }
 
-export default function CommunityRoutesScreen({ language, savedRoutes, historyStatus, onLoadRoute, onCopyRoute, driverName = 'Rider' }) {
+export default function CommunityRoutesScreen(props) {
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
+  return <CommunityRoutesInner {...props} isLandscape={isLandscape} />;
+}
+function CommunityRoutesInner({ language, savedRoutes, historyStatus, onLoadRoute, onCopyRoute, driverName = 'Rider' }) {
   const text = getCommunityRouteTexts(language);
   const [query, setQuery] = useState('');
   const [routes, setRoutes] = useState([]);
@@ -252,24 +257,35 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
   const eligible = savedRoutes.filter(validRoute);
   return (
     <View style={styles.container}>
-      <View style={styles.search}>
-        <Ionicons name="search-outline" size={20} color="#8E8E93" />
-        <TextInput accessibilityLabel={text.search} placeholder={text.search} placeholderTextColor="#8E8E93"
-          value={query} onChangeText={setQuery} style={styles.searchInput} />
-      </View>
-      <ScrollView keyboardShouldPersistTaps="handled">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 14, padding: 12, marginTop: 10, marginBottom: 4 }}>
-          <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#00E676', alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="map-outline" size={18} color="#00E676" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>{text.title}</Text>
-            <Text style={{ color: '#8A94A6', fontSize: 12, marginTop: 2 }}>{text.notice}</Text>
-          </View>
+      <View style={isLandscape ? { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 } : undefined}>
+        <View style={[styles.search, isLandscape && { flex: 1, marginBottom: 0, height: 42 }]}>
+          <Ionicons name="search-outline" size={20} color="#8E8E93" />
+          <TextInput accessibilityLabel={text.search} placeholder={text.search} placeholderTextColor="#8E8E93"
+            value={query} onChangeText={setQuery} style={styles.searchInput} />
         </View>
-        <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: sortBest }} style={styles.button} onPress={() => setSortBest((value) => !value)}>
-          <Text style={styles.buttonText}>{sortBest ? text.original : text.best}</Text>
-        </TouchableOpacity>
+        {isLandscape && (
+          <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: sortBest }} style={[styles.button, { marginTop: 0, paddingHorizontal: 14, height: 42, justifyContent: 'center' }]} onPress={() => setSortBest((value) => !value)}>
+            <Text style={styles.buttonText}>{sortBest ? text.original : text.best}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
+        {!isLandscape && (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 14, padding: 12, marginTop: 10, marginBottom: 4 }}>
+              <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#00E676', alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="map-outline" size={18} color="#00E676" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>{text.title}</Text>
+                <Text style={{ color: '#8A94A6', fontSize: 12, marginTop: 2 }}>{text.notice}</Text>
+              </View>
+            </View>
+            <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: sortBest }} style={styles.button} onPress={() => setSortBest((value) => !value)}>
+              <Text style={styles.buttonText}>{sortBest ? text.original : text.best}</Text>
+            </TouchableOpacity>
+          </>
+        )}
         {status === 'loading' ? <Text style={styles.body}>{text.loading}</Text> : status === 'error' || detailError ? (
           <View><Text style={styles.body}>{text.error}</Text>
             <TouchableOpacity style={styles.button} onPress={() => { setDetailError(false); setStatus('loading'); setRetry((value) => value + 1); }} accessibilityRole="button">
@@ -279,6 +295,7 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
         ) : (
           <>
             {filtered.length === 0 && <Text style={styles.body}>{routes.length ? text.noResults : text.empty}</Text>}
+            <View style={isLandscape ? { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' } : undefined}>
             {filtered.map((route) => {
               const summary = summarizeRoute(route);
               const routeId = String(route.id);
@@ -289,7 +306,7 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
               const ownRoute = route.authorId === userId;
               const isOpen = openRouteId === routeId;
               return (
-                <View key={String(route.id)} style={styles.card}>
+                <View key={String(route.id)} style={[styles.card, isLandscape && { width: '48.8%' }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <Text style={[styles.title, { flex: 1 }]}>{route.name}</Text>
                     {ownRoute && (
@@ -411,6 +428,7 @@ export default function CommunityRoutesScreen({ language, savedRoutes, historySt
                 </View>
               );
             })}
+            </View>
           </>
         )}
         <Text style={styles.heading}>{text.saved}</Text>
