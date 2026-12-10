@@ -7870,41 +7870,43 @@ useEffect(() => {
                   {!profileReady && (
                     <Text style={styles.profileLoadingText}>{t.loadingProfile}</Text>
                   )}
-                  <View style={{ alignItems: 'center', marginTop: 14, marginBottom: 16 }}>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      onPress={handlePickProfileAvatar}
-                      disabled={avatarUploading}
-                      style={{ width: 92, height: 92, borderRadius: 46, backgroundColor: '#151921', borderWidth: 2, borderColor: '#00E676', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}
-                    >
-                      {driverAvatarUrl ? (
-                        <Image source={{ uri: driverAvatarUrl }} style={{ width: 92, height: 92 }} />
-                      ) : (
-                        <Ionicons name="person" size={42} color="#00E676" />
-                      )}
-                      <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(11,13,16,0.78)', paddingVertical: 3, alignItems: 'center' }}>
-                        <Ionicons name="camera" size={14} color="#00E676" />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: isLandscape ? 6 : 12, marginBottom: isLandscape ? 10 : 14 }}>
+                    <View style={{ alignItems: 'center' }}>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        onPress={handlePickProfileAvatar}
+                        disabled={avatarUploading}
+                        style={{ width: isLandscape ? 58 : 74, height: isLandscape ? 58 : 74, borderRadius: isLandscape ? 29 : 37, backgroundColor: '#151921', borderWidth: 2, borderColor: '#00E676', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}
+                      >
+                        {driverAvatarUrl ? (
+                          <Image source={{ uri: driverAvatarUrl }} style={{ width: isLandscape ? 58 : 74, height: isLandscape ? 58 : 74 }} />
+                        ) : (
+                          <Ionicons name="person" size={isLandscape ? 28 : 36} color="#00E676" />
+                        )}
+                        <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(11,13,16,0.78)', paddingVertical: 2, alignItems: 'center' }}>
+                          <Ionicons name="camera" size={12} color="#00E676" />
+                        </View>
+                      </TouchableOpacity>
+                      {avatarUploading && <Text style={{ color: '#00E676', fontSize: 10, fontWeight: '700', marginTop: 3 }}>{languageCode === 'es' ? 'Subiendo...' : 'Pujant...'}</Text>}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.menuSectionHeader, { marginTop: 0, marginBottom: 4 }]}>{t.driverName}</Text>
+                      <View style={[styles.cockpitCard, { marginBottom: 0 }]}>
+                        <TextInput
+                          accessibilityLabel={t.driverName}
+                          style={styles.cockpitInput}
+                          editable={profileReady}
+                          value={driverName}
+                          onChangeText={setDriverName}
+                          onBlur={persistProfileNow}
+                          autoCorrect={false}
+                          spellCheck={false}
+                          placeholder={t.driverName}
+                          placeholderTextColor="#64748B"
+                          autoCapitalize="words"
+                        />
                       </View>
-                    </TouchableOpacity>
-                    <Text style={{ color: '#00E676', fontSize: 12, fontWeight: '700', marginTop: 6 }}>
-                      {avatarUploading ? (languageCode === 'es' ? 'Subiendo foto...' : 'Pujant foto...') : (languageCode === 'es' ? 'Cambiar foto de perfil' : 'Canviar foto de perfil')}
-                    </Text>
-                  </View>
-                  <Text style={styles.menuSectionHeader}>{t.driverName}</Text>
-                  <View style={styles.cockpitCard}>
-                    <TextInput
-                      accessibilityLabel={t.driverName}
-                      style={styles.cockpitInput}
-                      editable={profileReady}
-                      value={driverName}
-                      onChangeText={setDriverName}
-                      onBlur={persistProfileNow}
-                      autoCorrect={false}
-                      spellCheck={false}
-                      placeholder={t.driverName}
-                      placeholderTextColor="#64748B"
-                      autoCapitalize="words"
-                    />
+                    </View>
                   </View>
 
                   <Text style={styles.menuSectionHeader}>
