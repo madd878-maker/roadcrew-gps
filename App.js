@@ -2073,121 +2073,56 @@ function RoadCrewApp() {
   };
 
   const handleSectionRadarUpdate = useCallback((coordinates) => {
-    if (radarLegalMode === "disabled") { setSectionRadarStatus(null); return; }
-    const now = Date.now();
-    const active = sectionRadarRef.current;
-    const myHeading = headingRef.current;
-
+    if (radarLegalMode === "disabled") { setSectionRadarStatus(null); sectionRadarRef.current = null; return; }
+    const now = Date.now(), active = sectionRadarRef.current, myHeading = headingRef.current;
     if (!active) {
       const allRadars = radarsSincronitzats.length > 0 ? [...radarsSincronitzats, ...SECTION_RADARS] : SECTION_RADARS;
       const triggerDist = radarLegalMode === "danger_zone" ? 1.5 : 0.35;
-      const fixedNear = allRadars.find(
-        (item) => item?.kind === "fixed" && item?.start && getDistanceKm(coordinates, item.start) <= triggerDist && !alertedFixedRadarsRef.current.has(item.id),
-      );
+      const fixedNear = allRadars.find((item) => item?.kind === "fixed" && item?.start && getDistanceKm(coordinates, item.start) <= triggerDist && !alertedFixedRadarsRef.current.has(item.id));
       if (fixedNear) {
         alertedFixedRadarsRef.current.add(fixedNear.id);
         const limTxt = fixedNear.limit ? (languageCode === "es" ? `, límite ${fixedNear.limit}` : languageCode === "en" ? `, limit ${fixedNear.limit}` : `, límit ${fixedNear.limit}`) : "";
-        const camMsg = radarLegalMode === "danger_zone"
-          ? t.dangerZoneWarning
-          : `${t.fixedRadarWarning}`.replace('{limit}', limTxt);
-        enqueueSpeech(camMsg, { interrupt: true });
+        enqueueSpeech(radarLegalMode === "danger_zone" ? t.dangerZoneWarning : `${t.fixedRadarWarning}`.replace('{limit}', limTxt), { interrupt: true });
       }
-      let matchedRadar = null;
-      let matchedRoadPath = null;
-      let matchedTotalKm = 0;
-      let matchedRemainingKm = 0;
-      let isMidJoin = false;
-
       for (const item of allRadars) {
-        if (!item?.start || !item?.end) continue;
-        if ((sectionRadarCooldownRef.current[item.id] || 0) > now) continue;
+        if (!item?.start || !item?.end || (sectionRadarCooldownRef.current[item.id] || 0) > now) continue;
         const roadPath = sectionRadarPathsRef.current[item.id] || [item.start, item.end];
         const prog = getClosestPathProgress(coordinates, roadPath);
-        if (!prog) continue;
-        // Use progress instead of distanceMeters to avoid false exits when crossing bridges
-        const isNearSection = prog.progress >= 0 && prog.progress <= 1 && prog.distanceMeters <= 50;
-        const isWayTooFar = prog.progress < -0.1 || prog.progress > 1.1 || prog.distanceMeters > 200;
-        if (isWayTooFar) continue;
-        if (!isNearSection && !(-0.05 <= prog.progress && prog.progress <= 1.05)) continue;
-        
+        if (!prog || prog.progress < -0.02 || prog.progress > 1.02 || prog.distanceMeters > 30) continue;
         const segIdx = Math.max(0, Math.min(roadPath.length - 2, Math.floor(prog.progress * (roadPath.length - 1))));
         const roadBearing = computeSegmentBearing(roadPath[segIdx], roadPath[segIdx + 1]);
-        if (myHeading !== null && roadBearing !== null && angleDiffDeg(myHeading, roadBearing) > 50) continue;
-        
+        if (myHeading !== null && roadBearing !== null) {
+          const diff = angleDiffDeg(myHeading, roadBearing);
+          if (diff > 35 && diff < 145) continue;
+        }
         const totalKm = Math.max(0.1, prog.totalLengthMeters / 1000);
-        const ratio = prog.progress;
-        if (ratio > 0.95) continue;
-        
-        matchedRadar = item;
-        matchedRoadPath = roadPath;
-        matchedTotalKm = totalKm;
-        matchedRemainingKm = Math.max(0.05, (1 - ratio) * totalKm);
-        isMidJoin = ratio > 0.08;
+        const isReverse = myHeading !== null && roadBearing !== null && angleDiffDeg(myHeading, roadBearing) >= 145;
+        sectionRadarRef.current = { radar: item, roadPath, totalKm, isReverse, isMidJoin: isReverse ? prog.progress < 0.92 : prog.progress > 0.08, confirmed: false, startedAt: now, lastPoint: coordinates, traveledKm: 0, lastWarningAt: 0 };
         break;
-      }
-
-      if (matchedRadar && matchedRoadPath) {
-        sectionRadarRef.current = {
-          radar: matchedRadar,
-          roadPath: matchedRoadPath,
-          totalKm: matchedTotalKm,
-          startedAt: now,
-          lastPoint: coordinates,
-          traveledKm: 0,
-          lastWarningAt: 0,
-        };
-        const roadLabel = matchedRadar.road ? ` en ${matchedRadar.road}` : "";
-        const roadLabelCa = matchedRadar.road ? ` a ${matchedRadar.road}` : "";
-        const tKey = isMidJoin ? 'radarSectionWarning' : 'radarSectionStartWarning';
-        const entryMsg = isMidJoin 
-          ? t[tKey].replace('{road}', roadLabel).replace('{limit}', matchedRadar.limit)
-          : t[tKey].replace('{road}', roadLabelCa).replace('{limit}', matchedRadar.limit);
-        enqueueSpeech(entryMsg, { interrupt: true });
-        setSectionRadarStatus({
-          road: matchedRadar.road || "Tram",
-          limit: matchedRadar.limit,
-          averageKmh: 0,
-          remainingKm: matchedRemainingKm,
-          overLimit: false,
-        });
       }
       return;
     }
-
     active.traveledKm += getDistanceKm(active.lastPoint, coordinates);
     active.lastPoint = coordinates;
     const roadPath = sectionRadarPathsRef.current[active.radar.id] || active.roadPath || [active.radar.start, active.radar.end];
     const progNow = getClosestPathProgress(coordinates, roadPath);
-    const distToEndKm = getDistanceKm(coordinates, active.radar.end);
-    const remainingKm = progNow
-      ? Math.max(0, (1 - progNow.progress) * progNow.totalLengthMeters / 1000)
-      : distToEndKm;
-    // Use progress for better reliability - bridges won't cause false exits
-    const progressRatio = progNow ? Math.max(0, progNow.progress) : 0;
+    if (!progNow || progNow.distanceMeters > 50) { sectionRadarRef.current = null; setSectionRadarStatus(null); return; }
+    if (!active.confirmed) {
+      if (active.traveledKm < 0.12) return;
+      active.confirmed = true;
+      const rLbl = active.radar.road ? (active.isMidJoin ? ` en ${active.radar.road}` : ` a ${active.radar.road}`) : "";
+      enqueueSpeech(t[active.isMidJoin ? 'radarSectionWarning' : 'radarSectionStartWarning'].replace('{road}', rLbl).replace('{limit}', active.radar.limit), { interrupt: true });
+    }
+    const distToEndKm = getDistanceKm(coordinates, active.isReverse ? active.radar.start : active.radar.end);
+    const remainingKm = Math.max(0, (active.isReverse ? progNow.progress : (1 - progNow.progress)) * progNow.totalLengthMeters / 1000);
     const elapsedHours = (now - active.startedAt) / 3600000;
     const averageKmh = elapsedHours > 0 ? active.traveledKm / elapsedHours : 0;
-
-    // Exit conditions: reached 95% progress, went beyond 1.1 progress, or timeout
-    const hasLeftRadar = progNow && (progNow.progress >= 0.95 || progNow.progress > 1.1);
-    if (
-      distToEndKm <= 0.065 ||
-      progressRatio >= 0.95 ||
-      hasLeftRadar ||
-      now - active.startedAt > SECTION_RADAR_MAX_DURATION_MS
-    ) {
+    if (distToEndKm <= 0.065 || (active.isReverse ? progNow.progress <= 0.05 : progNow.progress >= 0.95) || now - active.startedAt > SECTION_RADAR_MAX_DURATION_MS) {
       sectionRadarCooldownRef.current[active.radar.id] = now + 60000;
-      const finalAvg = Math.round(averageKmh);
-      const exitMsg = languageCode === "es"
-        ? `Fin radar de tramo. Media: ${finalAvg}`
-        : languageCode === "en"
-          ? `Average speed zone ended. Average: ${finalAvg}`
-          : `Fi radar de tram. Mitjana: ${finalAvg}`;
-      enqueueSpeech(exitMsg, { interrupt: true });
-      sectionRadarRef.current = null;
-      setSectionRadarStatus(null);
-      return;
+      const avg = Math.round(averageKmh);
+      enqueueSpeech(languageCode === "es" ? `Fin radar de tramo. Media: ${avg}` : languageCode === "en" ? `Average speed zone ended. Average: ${avg}` : `Fi radar de tram. Mitjana: ${avg}`, { interrupt: true });
+      sectionRadarRef.current = null; setSectionRadarStatus(null); return;
     }
-
     const overLimit = averageKmh > active.radar.limit;
     if (overLimit && now - active.lastWarningAt > 10000) {
       active.lastWarningAt = now;
@@ -2796,7 +2731,7 @@ function RoadCrewApp() {
         navKeepAlivePlayer.play();
       }
     } catch {}
-    await new Promise((r) => setTimeout(r, 280));
+    await new Promise((r) => setTimeout(r, 550));
     if (speechGenRef.current !== gen) return;
 
     const volumeValue = Math.min(1, Math.max(0.1, Number(savedVol) || 1.0));
@@ -2997,40 +2932,36 @@ function RoadCrewApp() {
       const progressInfo = activePath.length >= 2 ? getClosestPathProgress(position, activePath) : null;
       const offRouteMeters = progressInfo ? progressInfo.distanceMeters : Infinity;
 
+      const liveNodes = routeNodesRef.current.length > 0 ? routeNodesRef.current : (Array.isArray(routeNodes) ? routeNodes : []);
+      liveNodes.forEach((n, idx) => {
+        if (!validCoordinate(n)) return;
+        const wpKey = `${idx}_${Number(n.latitude).toFixed(5)}_${Number(n.longitude).toFixed(5)}`;
+        if (visitedWaypointKeysRef.current.has(wpKey)) return;
+        const distWpM = getDistanceKm(position, n) * 1000;
+        const wpProg = activePath.length >= 2 ? getClosestPathProgress(n, activePath) : null;
+        const passed = progressInfo && wpProg && wpProg.distanceMeters < 150 && (progressInfo.progress - wpProg.progress) > 0.03;
+        if (distWpM <= 120 || passed) visitedWaypointKeysRef.current.add(wpKey);
+      });
+
       if (offRouteMeters > 65 && Date.now() - lastRerouteAtRef.current > 8000) {
         lastRerouteAtRef.current = Date.now();
         const cutIdx = Math.max(0, Math.min(activePath.length - 1, progressInfo?.segmentIndex ?? 0));
         const traveledBeforeReroute = activePath.slice(0, cutIdx + 1);
-        if (traveledBeforeReroute.length > 0) {
-          completedRoutePrefixRef.current = [...completedRoutePrefixRef.current, ...traveledBeforeReroute];
-        }
+        if (traveledBeforeReroute.length > 0) completedRoutePrefixRef.current = [...completedRoutePrefixRef.current, ...traveledBeforeReroute];
         enqueueSpeech(navTexts.rerouting, { interrupt: true });
-        const currentNodes = routeNodesRef.current.length > 0 ? routeNodesRef.current : (Array.isArray(routeNodes) ? routeNodes : []);
-        currentNodes.forEach((n, idx) => {
-          if (validCoordinate(n) && getDistanceKm(position, n) * 1000 <= 45) {
-            visitedWaypointKeysRef.current.add(`${idx}_${Number(n.latitude).toFixed(5)}_${Number(n.longitude).toFixed(5)}`);
-          }
-        });
-        const pendingWaypoints = currentNodes
+        const pendingWaypoints = liveNodes
           .filter((n, idx) => {
             if (!validCoordinate(n)) return false;
             const wpKey = `${idx}_${Number(n.latitude).toFixed(5)}_${Number(n.longitude).toFixed(5)}`;
-            return !visitedWaypointKeysRef.current.has(wpKey) && getDistanceKm(position, n) * 1000 > 45;
+            return !visitedWaypointKeysRef.current.has(wpKey) && getDistanceKm(position, n) * 1000 > 120;
           })
           .map((n) => ({ latitude: n.latitude, longitude: n.longitude }));
-        const currentStepIndex = nextStepIndex;
-        const currentSteps = guidanceSteps;
         planRoute([position, ...pendingWaypoints, destination]).then((newRoute) => {
           if (!newRoute || newRoute.length < 2) return;
           setRouteCoordinates(newRoute);
           setNavigationRoute(newRoute);
-          const closestStepIdx = currentSteps.findIndex((s, i) => 
-            i > currentStepIndex && getDistanceKm(position, s.location) * 1000 < 100
-          );
-          const nextIdx = closestStepIdx >= 0 ? closestStepIdx : currentStepIndex;
-          setNextStepIndex(nextIdx);
-          lastSpokenThresholdRef.current = { stepIndex: nextIdx, bucket: 'reroute' };
-          
+          setNextStepIndex(0);
+          lastSpokenThresholdRef.current = { stepIndex: 0, bucket: 'reroute' };
           // Sync reroute with group if in active group route
           if (activeRouteGroupId) {
             syncRouteReroute({

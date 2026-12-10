@@ -316,24 +316,6 @@ function CommunityRoutesInner({ isLandscape = false, language, savedRoutes, hist
             </View>
           </>
         )}
-        <Text style={styles.heading}>{text.saved}</Text>
-        <Text style={styles.notice}>{text.missing}</Text>
-        {historyStatus === 'loading' ? <Text style={styles.body}>{text.loading}</Text>
-          : historyStatus === 'error' ? <Text style={styles.body}>{text.historyError}</Text>
-          : eligible.length === 0 ? <Text style={styles.body}>{text.noSaved}</Text>
-          : eligible.map((route) => {
-            const added = routes.some((item) => item.authorId === userId && item.sourceId === String(route.id));
-            return (
-              <View key={String(route.id)} style={styles.card}>
-                <Text style={styles.title}>{route.name}</Text>
-                <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: saving || status !== 'ready' || detailError || added }}
-                  disabled={saving || status !== 'ready' || detailError || added} style={[styles.button, (saving || status !== 'ready' || detailError || added) && styles.disabled]}
-                  onPress={() => addRoute(route)}>
-                  <Text style={styles.buttonText}>{added ? text.added : text.add}</Text>
-                </TouchableOpacity>
-              </View>
-            );
-          })}
       </ScrollView>
       <Modal visible={Boolean(openRouteId)} transparent animationType="slide" onRequestClose={() => setOpenRouteId(null)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.82)', justifyContent: 'center', padding: 16 }}>
