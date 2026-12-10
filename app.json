@@ -74,7 +74,7 @@
         "android.permission.WRITE_CONTACTS"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#828892",
+        "backgroundColor": "#0B0D10",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "config": {
@@ -174,12 +174,17 @@
       }
     },
     "owner": "selrac982s-team",
-    "backgroundColor": "#242424",
+    "backgroundColor": "#0B0D10",
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "updates": {
       "url": "https://u.expo.dev/c90d30b0-418e-4577-b219-48e35065f652"
+    },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0B0D10"
     }
   }
 }
