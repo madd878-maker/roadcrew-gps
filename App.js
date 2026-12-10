@@ -681,6 +681,7 @@ function RoadCrewApp() {
   const [vehicles, setVehicles] = useState([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState(null);
   const [vehicleFormModal, setVehicleFormModal] = useState(null);
+  const [garageUploading, setGarageUploading] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
   const [modeCorbes, setModeCorbes] = useState(false);
   const [avoidHighways, setAvoidHighways] = useState(false);
@@ -5151,13 +5152,13 @@ useEffect(() => {
         )}
                {(smoothUserLocation || userLocation) && (
           <Marker
-            key={`user-ptr-${pointerIcon}-${missileExploding ? 'boom' : 'normal'}`}
+            key={`user-ptr-${pointerIcon}-${missileExploding ? 'boom' : 'normal'}-${pointerIcon.startsWith('hud_') ? `${Boolean(destination && nextStep)}_${nextStep ? getStepIcon(nextStep) : 'nav'}_${Math.round((nextStepDistanceM || 0) / 15)}` : ''}`}
             coordinate={smoothUserLocation || userLocation}
             title={t.vehicle}
-            anchor={{ x: 0.5, y: 0.42 }}
-            flat={!headingUp}
-            rotation={headingUp ? 0 : userHeading}
-            tracksViewChanges={Boolean(POINTER_OPTIONS.find((item) => item.id === pointerIcon)?.custom) || missileExploding || catCatching || dogArriving || funArriving}
+            anchor={{ x: 0.5, y: pointerIcon.startsWith('hud_') ? 0.38 : 0.42 }}
+            flat={!headingUp && !pointerIcon.startsWith('hud_')}
+            rotation={headingUp || pointerIcon.startsWith('hud_') ? 0 : userHeading}
+            tracksViewChanges={(!pointerIcon.startsWith('hud_') && Boolean(POINTER_OPTIONS.find((item) => item.id === pointerIcon)?.custom)) || missileExploding || catCatching || dogArriving || funArriving}
           >
             {pointerIcon === 'moto_rider' ? (<MotoRiderPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'rally_drift' ? (<RallyDriftPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'ufo_beam' ? (<UfoPointerView speedKmh={speedKmh} arriving={funArriving} size={68} />) : pointerIcon === 'pac_rider' ? (<PacRiderPointerView speedKmh={speedKmh} arriving={funArriving} size={66} />) : pointerIcon.startsWith('hud_') ? (<HudManeuverPointerView styleType={pointerIcon === 'hud_road' ? 'road' : 'neon'} iconName={nextStep ? getStepIcon(nextStep) : 'navigation'} distanceM={nextStepDistanceM} hasRoute={Boolean(destination && nextStep)} heading={userHeading} speedKmh={speedKmh} speedLimitKmh={sectionRadarStatus?.limit || null} roundaboutExit={nextStep?.roundaboutExit || nextStep?.exitNumber || null} size={76} />) : pointerIcon.startsWith('missile') ? (
               <ComicMissileView speedKmh={speedKmh} exploding={missileExploding} dark={pointerIcon === 'missile_dark'} size={68} />
@@ -8073,9 +8074,9 @@ useEffect(() => {
               </View>
               <Text style={{ color: "#00E676", fontSize: 12, fontWeight: "900", marginTop: 4 }}>📸 GALERIA (toca una foto per posar-la de perfil)</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, alignItems: "center" }}>
-                <TouchableOpacity onPress={async () => { const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, selectionLimit: 10, quality: 0.82 }); if (res.canceled || !Array.isArray(res.assets)) return; const urls = []; for (const a of res.assets) { if (a?.uri) { const u = await uploadVehiclePhoto(vehicleFormModal.id, a.uri); if (u) urls.push(u); } } if (urls.length > 0) setVehicleFormModal((p) => { const next = [...(p.photos || []), ...urls]; return { ...p, photos: next, coverPhoto: p.coverPhoto || next[0] || "" }; }); }} style={{ width: 82, height: 82, borderRadius: 12, backgroundColor: "#151921", borderWidth: 1.5, borderColor: "#00E676", borderStyle: "dashed", alignItems: "center", justifyContent: "center" }}>
-                  <Ionicons name="camera-outline" size={24} color="#00E676" />
-                  <Text style={{ color: "#00E676", fontSize: 11, fontWeight: "800", marginTop: 4 }}>+ Fotos</Text>
+                <TouchableOpacity disabled={garageUploading} onPress={async () => { try { const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, selectionLimit: 10, quality: 0.82 }); if (res.canceled || !Array.isArray(res.assets)) return; setGarageUploading(true); const urls = []; for (const a of res.assets) { if (!a?.uri) continue; let finalUrl = null; try { finalUrl = await uploadVehiclePhoto(vehicleFormModal.id, a.uri); } catch {} if (!finalUrl && FileSystem.documentDirectory) { try { const dest = `${FileSystem.documentDirectory}garage_${vehicleFormModal.id}_${Date.now()}_${Math.random().toString(36).slice(2,6)}.jpg`; await FileSystem.copyAsync({ from: a.uri, to: dest }); finalUrl = dest; } catch {} } if (finalUrl) urls.push(finalUrl); } if (urls.length > 0) setVehicleFormModal((p) => { if (!p) return p; const next = [...(Array.isArray(p.photos) ? p.photos : []), ...urls]; return { ...p, photos: next, coverPhoto: p.coverPhoto || next[0] || "" }; }); } finally { setGarageUploading(false); } }} style={{ width: 82, height: 82, borderRadius: 12, backgroundColor: "#151921", borderWidth: 1.5, borderColor: "#00E676", borderStyle: "dashed", alignItems: "center", justifyContent: "center", opacity: garageUploading ? 0.5 : 1 }}>
+                  <Ionicons name={garageUploading ? "cloud-upload-outline" : "camera-outline"} size={24} color="#00E676" />
+                  <Text style={{ color: "#00E676", fontSize: 10, fontWeight: "800", marginTop: 4 }}>{garageUploading ? "Pujant..." : "+ Fotos"}</Text>
                 </TouchableOpacity>
                 {(Array.isArray(vehicleFormModal.photos) ? vehicleFormModal.photos : []).map((photoUrl, pIdx) => {
                   const isCover = (vehicleFormModal.coverPhoto || vehicleFormModal.photos?.[0]) === photoUrl;
@@ -8088,8 +8089,8 @@ useEffect(() => {
                   );
                 })}
               </ScrollView>
-              <TouchableOpacity onPress={() => { const { isNew, ...cleanVehicle } = vehicleFormModal; setVehicles((curr) => isNew ? [...curr, cleanVehicle] : curr.map((item) => item.id === cleanVehicle.id ? cleanVehicle : item)); if (isNew && !selectedVehicleId) setSelectedVehicleId(cleanVehicle.id); setVehicleFormModal(null); }} style={{ backgroundColor: "#00E676", borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 8 }}>
-                <Text style={{ color: "#0B0D10", fontWeight: "900", fontSize: 14 }}>DESAR VEHICLE</Text>
+              <TouchableOpacity disabled={garageUploading} onPress={() => { const { isNew, ...cleanVehicle } = vehicleFormModal; const nextVehicles = isNew ? [...vehicles, cleanVehicle] : vehicles.map((item) => item.id === cleanVehicle.id ? cleanVehicle : item); const nextSelId = (isNew && !selectedVehicleId) ? cleanVehicle.id : selectedVehicleId; setVehicles(nextVehicles); if (isNew && !selectedVehicleId) setSelectedVehicleId(cleanVehicle.id); setVehicleFormModal(null); AsyncStorage.setItem(DRIVER_PROFILE_STORAGE_KEY, JSON.stringify({ driverName, driverAvatarUrl, vehicles: nextVehicles, selectedVehicleId: nextSelId })).catch(() => {}); const actV = nextVehicles.find((item) => item.id === nextSelId) || nextVehicles[0]; void syncUserGarageToCloud({ name: driverName, vehicle: actV?.name || '', vehicles: nextVehicles, selectedVehicleId: nextSelId }).catch(() => {}); }} style={{ backgroundColor: garageUploading ? "#252C3A" : "#00E676", borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 8 }}>
+                <Text style={{ color: garageUploading ? "#8A94A6" : "#0B0D10", fontWeight: "900", fontSize: 14 }}>{garageUploading ? "ESPERA, PUJANT FOTOS..." : "DESAR VEHICLE"}</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>

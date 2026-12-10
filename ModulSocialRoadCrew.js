@@ -599,6 +599,7 @@ export default function ModulSocialRoadCrew({
   const [closeFriendIds, setCloseFriendIds] = useState(new Set());
   const [blockedUsers, setBlockedUsers] = useState([]);
   const [selectedPilotCard, setSelectedPilotCard] = useState(null);
+  const [garageViewer, setGarageViewer] = useState(null);
 
   // --- ESTAT QUEDADES ---
   const [quedades, setQuedades] = useState([]);
@@ -2072,7 +2073,7 @@ export default function ModulSocialRoadCrew({
 {filteredUsers.length === 0 ? <Text style={styles.emptyText}>{t.noRiders}</Text> : filteredUsers.map((pilot) => { const isFriend = friendIds.has(pilot.uid); return (<View key={pilot.uid} style={styles.chatRow}><RiderAvatar uri={pilot.photoURL} size={40} /><View style={{ flex: 1 }}><Text style={styles.cardAuthor}>{pilot.name}</Text><Text style={styles.cardSub}>{pilot.vehicle || 'Rider'} {pilot.friendCode ? `· #${pilot.friendCode}` : ''}</Text></View><TouchableOpacity style={styles.iconPill} onPress={() => obrirXatAmbPilot(pilot)}><Ionicons name='chatbubble-outline' size={18} color='#00E676' /></TouchableOpacity><TouchableOpacity style={[styles.iconPill, isFriend && { borderColor: '#00E676', borderWidth: 1 }]} onPress={() => handleToggleFriend(pilot)}><Ionicons name={isFriend ? 'checkmark' : 'person-add-outline'} size={20} color={isFriend ? '#00E676' : '#FFF'} /></TouchableOpacity></View>); })}
 </ScrollView>)}
 </View>
-      <Modal visible={selectedPilotCard !== null} transparent animationType="slide" onRequestClose={() => setSelectedPilotCard(null)}>
+      <Modal visible={selectedPilotCard !== null} transparent animationType="slide" onRequestClose={() => { setGarageViewer(null); setSelectedPilotCard(null); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'flex-end' }}>
           {selectedPilotCard && (() => {
             const pilotObj = allUsers.find((u) => u.uid === selectedPilotCard.uid) || selectedPilotCard;
@@ -2085,7 +2086,7 @@ export default function ModulSocialRoadCrew({
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
                   <View style={{ padding: 2, borderRadius: 30, borderWidth: 2, borderColor: '#00E676' }}><RiderAvatar uri={pilotObj.photoURL} size={52} /></View>
                   <View style={{ flex: 1 }}><Text style={{ color: '#FFF', fontSize: 18, fontWeight: '900' }}>{pilotObj.name}</Text><Text style={{ color: '#8A94A6', fontSize: 12.5 }}>{pilotObj.vehicle || 'Rider'}{pilotObj.friendCode ? ` · #${pilotObj.friendCode}` : ''}</Text></View>
-                  <TouchableOpacity style={{ backgroundColor: '#1B212D', borderRadius: 18, padding: 6 }} onPress={() => setSelectedPilotCard(null)}><Ionicons name="close" size={22} color="#FFF" /></TouchableOpacity>
+                  <TouchableOpacity style={{ backgroundColor: '#1B212D', borderRadius: 18, padding: 6 }} onPress={() => { setGarageViewer(null); setSelectedPilotCard(null); }}><Ionicons name="close" size={22} color="#FFF" /></TouchableOpacity>
                 </View>
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 16 }}>
                   {!isSelf && (
@@ -2111,13 +2112,21 @@ export default function ModulSocialRoadCrew({
                             {!!((v.alias && v.name) || v.specs) && <Text style={{ color: '#94A3B8', fontSize: 12, marginTop: 1 }}>{[(v.alias ? v.name : ''), v.specs].filter(Boolean).join(' · ')}</Text>}
                           </View>
                         </View>
-                        {cover ? <WallMedia media={{ type: 'image', uri: cover }} labels={t} mediaList={photos.map((u) => ({ type: 'image', uri: u }))} initialIndex={Math.max(0, photos.indexOf(cover))} preview /> : null}
+                        {cover ? (
+                          <TouchableOpacity activeOpacity={0.9} onPress={() => setGarageViewer({ photos, index: Math.max(0, photos.indexOf(cover)), title: (v.alias || '').trim() || v.name || 'Galeria' })} style={{ width: '100%', height: 190, borderRadius: 12, overflow: 'hidden', backgroundColor: '#0E1218' }}>
+                            <Image source={{ uri: cover }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                            <View style={{ position: 'absolute', bottom: 8, right: 8, backgroundColor: 'rgba(11,13,16,0.85)', borderWidth: 1, borderColor: '#00E676', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                              <Ionicons name="images-outline" size={13} color="#00E676" />
+                              <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>{photos.length > 1 ? `1 / ${photos.length} · Obrir galeria` : 'Obrir foto'}</Text>
+                            </View>
+                          </TouchableOpacity>
+                        ) : null}
                         {photos.length > 1 && (
                           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                             {photos.map((pUrl, pI) => (
-                              <View key={`gt-${vIdx}-${pI}`} style={{ width: 64, height: 64, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: '#2C3545' }}>
-                                <WallMedia media={{ type: 'image', uri: pUrl }} labels={t} mediaList={photos.map((u) => ({ type: 'image', uri: u }))} initialIndex={pI} preview />
-                              </View>
+                              <TouchableOpacity key={`gt-${vIdx}-${pI}`} activeOpacity={0.85} onPress={() => setGarageViewer({ photos, index: pI, title: (v.alias || '').trim() || v.name || 'Galeria' })} style={{ width: 64, height: 64, borderRadius: 8, overflow: 'hidden', borderWidth: 1.5, borderColor: pUrl === cover ? '#00E676' : '#2C3545' }}>
+                                <Image source={{ uri: pUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                              </TouchableOpacity>
                             ))}
                           </ScrollView>
                         )}
@@ -2157,6 +2166,27 @@ export default function ModulSocialRoadCrew({
               </View>
             );
           })()}
+          {garageViewer && Array.isArray(garageViewer.photos) && garageViewer.photos.length > 0 && (
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6,8,12,0.98)', zIndex: 999, justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+              <View style={{ position: 'absolute', top: 44, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 10 }}>
+                <Text style={{ color: '#00E676', fontWeight: '900', fontSize: 14, flex: 1 }} numberOfLines={1}>{garageViewer.title} ({garageViewer.index + 1}/{garageViewer.photos.length})</Text>
+                <TouchableOpacity onPress={() => setGarageViewer(null)} style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 18, padding: 6 }}>
+                  <Ionicons name="close" size={24} color="#00E676" />
+                </TouchableOpacity>
+              </View>
+              <Image source={{ uri: garageViewer.photos[garageViewer.index] }} style={{ width: '100%', height: '74%' }} resizeMode="contain" />
+              {garageViewer.photos.length > 1 && (
+                <View style={{ position: 'absolute', bottom: 36, flexDirection: 'row', gap: 24, alignItems: 'center' }}>
+                  <TouchableOpacity onPress={() => setGarageViewer((g) => ({ ...g, index: (g.index - 1 + g.photos.length) % g.photos.length }))} style={{ backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#00E676', borderRadius: 24, padding: 12 }}>
+                    <Ionicons name="chevron-back" size={24} color="#00E676" />
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setGarageViewer((g) => ({ ...g, index: (g.index + 1) % g.photos.length }))} style={{ backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#00E676', borderRadius: 24, padding: 12 }}>
+                    <Ionicons name="chevron-forward" size={24} color="#00E676" />
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
         </View>
       </Modal>
 <Modal animationType='slide' visible={modalPostVisible} onRequestClose={() => setModalPostVisible(false)}>{mostrarTempsCircuit ? (<View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => setMostrarTempsCircuit(false)}><Ionicons name='arrow-back' size={26} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.selectLap}</Text><View style={{ width: 26 }} /></View><FlatList data={availableCircuitLaps} keyExtractor={(lap) => lap.id} ListEmptyComponent={<Text style={styles.emptyText}>{t.noLapTimes}</Text>} renderItem={({ item: lap }) => (<TouchableOpacity style={styles.chatRow} onPress={() => { setCircuitLapAdjuntat(lap); setMostrarTempsCircuit(false); }}><Text style={[styles.cardAuthor, { flex: 1 }]}>{lap.circuitName}</Text><Text style={styles.circuitLapSummaryTime}>{formatCircuitLapTime(lap.timeMs)}</Text></TouchableOpacity>)} /></View>) : mostrarCircuits ? (<View style={styles.modalScreen}><View style={styles.modalHeader}><TouchableOpacity onPress={() => setMostrarCircuits(false)}><Ionicons name='arrow-back' size={26} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.selectCircuit}</Text><View style={{ width: 26 }} /></View><FlatList data={officialCircuits} keyExtractor={(c) => c.name} ListEmptyComponent={<Text style={styles.emptyText}>{t.noCircuits}</Text>} renderItem={({ item: c }) => (<TouchableOpacity style={styles.chatRow} onPress={() => { setCircuitAdjuntat(c); setMostrarCircuits(false); }}><Text style={styles.cardAuthor}>{c.name}</Text></TouchableOpacity>)} /></View>) : (<ScrollView style={styles.modalScreen} contentContainerStyle={{ paddingBottom: 48 }} keyboardShouldPersistTaps='handled'><View style={styles.modalHeader}><TouchableOpacity onPress={() => setModalPostVisible(false)}><Ionicons name='close' size={28} color='#FFF' /></TouchableOpacity><Text style={styles.modalTitle}>{t.createTitle}</Text><TouchableOpacity disabled={wallSaving} onPress={handleCrearPublicacio} style={{ backgroundColor: '#00E676', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 }}><Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 12.5 }}>{wallSaving ? '...' : t.publish}</Text></TouchableOpacity></View><TextInput style={[styles.searchInput, { minHeight: 110, textAlignVertical: 'top' }]} placeholder={t.placeholder} placeholderTextColor='#666' value={nouPostText} onChangeText={setNouPostText} multiline maxLength={MAX_POST_LENGTH} /><Text style={styles.charCount}>{MAX_POST_LENGTH - nouPostText.length} {t.remaining}</Text>{multimediaAdjuntat && (

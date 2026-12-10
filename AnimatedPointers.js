@@ -427,7 +427,7 @@ export function HudManeuverPointerView({ styleType = "neon", iconName = "arrow-u
   const isFork = iconLow.includes("fork") || iconLow.includes("ramp");
   const forkRight = iconLow.includes("right");
   const turnCallout = isRoundabout ? "ROTONDA!" : iconLow.includes("u-turn") ? "CANVI SENTIT!" : "GIRA!";
-  const distLabel = urgent ? turnCallout : !hasRoute || d === null ? `${Math.round(heading || 0)}°` : d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${d} m`;
+  const distLabel = !hasRoute || d === null ? null : urgent ? turnCallout : d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${d} m`;
 
   const spd = Number(speedKmh) || 0;
   const lim = Number(speedLimitKmh);
@@ -481,9 +481,11 @@ export function HudManeuverPointerView({ styleType = "neon", iconName = "arrow-u
           )}
         </Svg>
       </View>
-      <View style={{ backgroundColor: signBg, borderWidth: 1.8, borderColor: signBorder, borderRadius: isRally ? 4 : 8, paddingHorizontal: 8, paddingVertical: 1.5, marginTop: 2, shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 3, elevation: 4 }}>
-        <Text style={{ color: signText, fontWeight: "900", fontSize: 11, letterSpacing: 0.3 }}>{distLabel}</Text>
-      </View>
+      {distLabel ? (
+        <View style={{ backgroundColor: signBg, borderWidth: 1.8, borderColor: signBorder, borderRadius: isRally ? 4 : 8, paddingHorizontal: 8, paddingVertical: 1.5, marginTop: 2, shadowColor: "#000", shadowOpacity: 0.45, shadowRadius: 3, elevation: 4 }}>
+          <Text style={{ color: signText, fontWeight: "900", fontSize: 11, letterSpacing: 0.3 }}>{distLabel}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
