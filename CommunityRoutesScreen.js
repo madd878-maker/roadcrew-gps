@@ -123,7 +123,7 @@ export default function CommunityRoutesScreen(props) {
   const isLandscape = width > height;
   return <CommunityRoutesInner {...props} isLandscape={isLandscape} />;
 }
-function CommunityRoutesInner({ language, savedRoutes, historyStatus, onLoadRoute, onCopyRoute, driverName = 'Rider' }) {
+function CommunityRoutesInner({ isLandscape = false, language, savedRoutes, historyStatus, onLoadRoute, onCopyRoute, driverName = 'Rider' }) {
   const text = getCommunityRouteTexts(language);
   const [query, setQuery] = useState('');
   const [routes, setRoutes] = useState([]);
@@ -271,20 +271,9 @@ function CommunityRoutesInner({ language, savedRoutes, historyStatus, onLoadRout
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
         {!isLandscape && (
-          <>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 14, padding: 12, marginTop: 10, marginBottom: 4 }}>
-              <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#00E676', alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="map-outline" size={18} color="#00E676" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>{text.title}</Text>
-                <Text style={{ color: '#8A94A6', fontSize: 12, marginTop: 2 }}>{text.notice}</Text>
-              </View>
-            </View>
-            <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: sortBest }} style={styles.button} onPress={() => setSortBest((value) => !value)}>
-              <Text style={styles.buttonText}>{sortBest ? text.original : text.best}</Text>
-            </TouchableOpacity>
-          </>
+          <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: sortBest }} style={styles.button} onPress={() => setSortBest((value) => !value)}>
+            <Text style={styles.buttonText}>{sortBest ? text.original : text.best}</Text>
+          </TouchableOpacity>
         )}
         {status === 'loading' ? <Text style={styles.body}>{text.loading}</Text> : status === 'error' || detailError ? (
           <View><Text style={styles.body}>{text.error}</Text>
@@ -306,126 +295,22 @@ function CommunityRoutesInner({ language, savedRoutes, historyStatus, onLoadRout
               const ownRoute = route.authorId === userId;
               const isOpen = openRouteId === routeId;
               return (
-                <View key={String(route.id)} style={[styles.card, isLandscape && { width: '48.8%' }]}>
+                <TouchableOpacity key={String(route.id)} activeOpacity={0.85} onPress={() => { setOpenRouteId(routeId); setDraft(''); }} style={[styles.card, isLandscape && { width: '48.8%' }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <Text style={[styles.title, { flex: 1 }]}>{route.name}</Text>
+                    <Text style={[styles.title, { flex: 1 }]} numberOfLines={1}>{route.name}</Text>
                     {ownRoute && (
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel={`${text.delete}: ${route.name}`}
-                        style={{ padding: 6, borderRadius: 10, backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#FF5252' }}
-                        onPress={() => {
-                          setConfirmModal({
-                            title: text.delete,
-                            message: `${text.delete}: "${route.name}"?`,
-                            confirmText: text.delete,
-                            danger: true,
-                            onConfirm: async () => {
-                              setConfirmModal(null);
-                              try {
-                                await deleteOnlineRoute(route.id);
-                              } catch (err) {
-                                Alert.alert(text.error);
-                              }
-                            },
-                          });
-                        }}
-                      >
-                        <Ionicons name="trash-outline" size={18} color="#FF5252" />
+                      <TouchableOpacity style={{ padding: 5, borderRadius: 8, backgroundColor: '#0B0D10', borderWidth: 1, borderColor: '#FF5252' }} onPress={() => setConfirmModal({ title: text.delete, message: `${text.delete}: "${route.name}"?`, confirmText: text.delete, danger: true, onConfirm: async () => { setConfirmModal(null); try { await deleteOnlineRoute(route.id); } catch { Alert.alert(text.error); } } })}>
+                        <Ionicons name="trash-outline" size={16} color="#FF5252" />
                       </TouchableOpacity>
                     )}
+                    <Ionicons name="chevron-forward" size={18} color="#00E676" />
                   </View>
-                  {(route.isCircular ?? summary.circular) && <Text style={styles.badge}>{text.circular}</Text>}
-                  {!!route.routeType && <Text style={[styles.badge, { color: '#00E676' }]}>🏍️ {route.routeType}</Text>}
-                  <Text style={styles.body}>{summary.itinerary}</Text>
-                  {!!route.description && <Text style={[styles.body, { color: '#B0BEC5', fontStyle: 'italic' }]}>{route.description}</Text>}
-                  <Text style={styles.body}>{text.distance}: {summary.distanceKm.toFixed(1)} km · {summary.durationMinutes === null ? text.duration : `${Math.round(summary.durationMinutes)} min`}</Text>
-                  <Text style={styles.badge}>☆ {ratings[routeId] ? (result.average === null ? text.unrated : `${result.average.toFixed(1)} (${result.count})`) : '...'} · {text.comments}: {comments[routeId] ? routeComments.length : '...'}</Text>
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: isOpen }}
-                      disabled={commentSaving} style={[styles.button, { flex: 1, marginTop: 0 }]} onPress={() => {
-                        setOpenRouteId(isOpen ? null : routeId);
-                        setDraft('');
-                      }}>
-                      <Text style={styles.buttonText}>{isOpen ? text.close : text.opinions}</Text>
-                    </TouchableOpacity>
-                    {!ownRoute && (
-                      <TouchableOpacity accessibilityRole="button" accessibilityLabel={text.copyToMy}
-                        disabled={commentSaving} style={[styles.button, { flex: 1, marginTop: 0, backgroundColor: '#1B5E20' }]}
-                        onPress={() => handleCopyRoute(route)}>
-                        <Text style={styles.buttonText}>{text.copyToMy}</Text>
-                      </TouchableOpacity>
-                    )}
+                  <Text style={styles.body} numberOfLines={2}>{summary.itinerary}</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                    <Text style={{ color: '#B0BEC5', fontSize: 12, fontWeight: '700' }}>{summary.distanceKm.toFixed(1)} km · {summary.durationMinutes === null ? text.duration : `${Math.round(summary.durationMinutes)} min`}</Text>
+                    <Text style={styles.badge}>☆ {ratings[routeId] ? (result.average === null ? '-' : `${result.average.toFixed(1)} (${result.count})`) : '...'} · 💬 {comments[routeId] ? routeComments.length : '...'}</Text>
                   </View>
-                  {isOpen && (
-                    <View>
-                      {ownRoute && <Text style={styles.notice}>{text.rating}</Text>}
-                      <View style={styles.ratingRow}>
-                        {[1, 2, 3, 4, 5].map((value) => (
-                          <TouchableOpacity key={value} accessibilityRole="button"
-                            accessibilityLabel={`${value} ${text.star}`} accessibilityState={{ disabled: ownRoute || commentSaving || !ratings[routeId], selected: myRating === value }}
-                            disabled={ownRoute || commentSaving || !ratings[routeId]} style={[styles.starButton, (ownRoute || !ratings[routeId]) && styles.disabled]}
-                            onPress={async () => {
-                              setCommentSaving(true);
-                              try { await rateOnlineRoute(routeId, value); }
-                              catch (error) { console.warn('Route rating failed:', error); Alert.alert(text.error); }
-                              finally { setCommentSaving(false); }
-                            }}>
-                            <Ionicons name={value <= myRating ? 'star' : 'star-outline'} size={25} color="#00E676" />
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                      <Text style={styles.notice}>{text.commentNotice}</Text>
-
-                      <TextInput value={draft} onChangeText={setDraft} maxLength={1000}
-                        multiline accessibilityLabel={text.commentPlaceholder} placeholder={text.commentPlaceholder}
-                        placeholderTextColor="#8E8E93" style={styles.commentInput} />
-                      <TouchableOpacity accessibilityRole="button"
-                        accessibilityState={{ disabled: commentSaving || !draft.trim() }}
-                        disabled={commentSaving || !draft.trim()}
-                        style={[styles.button, (commentSaving || !draft.trim()) && styles.disabled]}
-                        onPress={async () => {
-                          setCommentSaving(true);
-                          try {
-                            await createComment('community_routes', routeId, draft, driverName.trim() || 'Rider');
-                            setDraft('');
-                          } catch (error) {
-                            console.warn('Community comment save failed:', error);
-                            Alert.alert(text.commentError);
-                          } finally {
-                            setCommentSaving(false);
-                          }
-                        }}>
-                        <Text style={styles.buttonText}>{text.send}</Text>
-                      </TouchableOpacity>
-                      {comments[routeId] && routeComments.length === 0 && <Text style={styles.notice}>{text.none}</Text>}
-                      {routeComments.map((comment) => (
-                        <View key={comment.id} style={styles.comment}>
-                          <Text style={styles.body}>{comment.text}</Text>
-                          {comment.authorId === userId && <TouchableOpacity accessibilityRole="button"
-                            accessibilityLabel={`${text.delete}: ${comment.text}`}
-                            accessibilityState={{ disabled: commentSaving }} disabled={commentSaving}
-                            style={styles.deleteButton} onPress={async () => {
-                              setCommentSaving(true);
-                              try {
-                                await deleteComment('community_routes', routeId, comment.id, comment.authorId);
-                              } catch (error) {
-                                console.warn('Community comment delete failed:', error);
-                                Alert.alert(text.commentError);
-                              } finally {
-                                setCommentSaving(false);
-                              }
-                            }}>
-                            <Text style={styles.chipText}>{text.delete}</Text>
-                          </TouchableOpacity>}
-                        </View>
-                      ))}
-                    </View>
-                  )}
-                  <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={() => onLoadRoute(route)}>
-                    <Text style={styles.buttonText}>{text.load}</Text>
-                  </TouchableOpacity>
-                </View>
+                </TouchableOpacity>
               );
             })}
             </View>
@@ -450,6 +335,50 @@ function CommunityRoutesInner({ language, savedRoutes, historyStatus, onLoadRout
             );
           })}
       </ScrollView>
+      <Modal visible={Boolean(openRouteId)} transparent animationType="slide" onRequestClose={() => setOpenRouteId(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.82)', justifyContent: 'center', padding: 16 }}>
+          {(() => {
+            const r = routes.find((x) => String(x.id) === String(openRouteId));
+            if (!r) return null;
+            const rId = String(r.id), sum = summarizeRoute(r), rCom = comments[rId] ?? [], rRat = ratings[rId] ?? [], res = score(rId);
+            const myRat = rRat.find((x) => x.id === userId)?.value ?? 0, isOwn = r.authorId === userId;
+            return (
+              <View style={{ backgroundColor: '#151921', borderRadius: 16, padding: 16, borderWidth: 1.5, borderColor: '#00E676', maxHeight: '90%' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                  <Text style={[styles.title, { flex: 1, fontSize: 17 }]} numberOfLines={2}>{r.name}</Text>
+                  <TouchableOpacity onPress={() => setOpenRouteId(null)}><Ionicons name="close" size={26} color="#00E676" /></TouchableOpacity>
+                </View>
+                <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                  <View style={{ backgroundColor: '#0B0D10', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#252C3A', marginBottom: 10 }}>
+                    <Text style={{ color: '#00E676', fontWeight: '800', fontSize: 12, marginBottom: 4 }}>{text.distance}: {sum.distanceKm.toFixed(1)} km · {sum.durationMinutes === null ? text.duration : `${Math.round(sum.durationMinutes)} min`}</Text>
+                    <Text style={{ color: '#FFFFFF', fontSize: 13 }}>{sum.itinerary}</Text>
+                    {!!r.description && <Text style={{ color: '#B0BEC5', fontSize: 12, fontStyle: 'italic', marginTop: 6 }}>{r.description}</Text>}
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                    <TouchableOpacity style={[styles.button, { flex: 1, marginTop: 0, backgroundColor: '#00E676' }]} onPress={() => { setOpenRouteId(null); onLoadRoute(r); }}>
+                      <Text style={[styles.buttonText, { color: '#0B0D10', fontWeight: '900' }]}>{text.load}</Text>
+                    </TouchableOpacity>
+                    {!isOwn && <TouchableOpacity disabled={commentSaving} style={[styles.button, { flex: 1, marginTop: 0 }]} onPress={() => handleCopyRoute(r)}><Text style={styles.buttonText}>{text.copyToMy}</Text></TouchableOpacity>}
+                  </View>
+                  <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>☆ {ratings[rId] ? (res.average === null ? text.unrated : `${res.average.toFixed(1)} (${res.count})`) : '...'}</Text>
+                  <View style={styles.ratingRow}>
+                    {[1, 2, 3, 4, 5].map((v) => (
+                      <TouchableOpacity key={v} disabled={isOwn || commentSaving || !ratings[rId]} style={[styles.starButton, (isOwn || !ratings[rId]) && styles.disabled]} onPress={async () => { setCommentSaving(true); try { await rateOnlineRoute(rId, v); } catch { Alert.alert(text.error); } finally { setCommentSaving(false); } }}>
+                        <Ionicons name={v <= myRat ? 'star' : 'star-outline'} size={25} color="#00E676" />
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <TextInput value={draft} onChangeText={setDraft} maxLength={1000} multiline placeholder={text.commentPlaceholder} placeholderTextColor="#8E8E93" style={styles.commentInput} />
+                  <TouchableOpacity disabled={commentSaving || !draft.trim()} style={[styles.button, (commentSaving || !draft.trim()) && styles.disabled]} onPress={async () => { setCommentSaving(true); try { await createComment('community_routes', rId, draft, driverName.trim() || 'Rider'); setDraft(''); } catch { Alert.alert(text.commentError); } finally { setCommentSaving(false); } }}>
+                    <Text style={styles.buttonText}>{text.send}</Text>
+                  </TouchableOpacity>
+                  {rCom.map((c) => <View key={c.id} style={styles.comment}><Text style={styles.body}>{c.text}</Text></View>)}
+                </ScrollView>
+              </View>
+            );
+          })()}
+        </View>
+      </Modal>
       <Modal visible={Boolean(confirmModal)} transparent animationType="fade" onRequestClose={() => setConfirmModal(null)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', padding: 24 }}>
           <View style={{ backgroundColor: '#151921', borderRadius: 16, padding: 20, borderWidth: 1.5, borderColor: '#00E676' }}>
