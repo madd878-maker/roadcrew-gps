@@ -6904,7 +6904,7 @@ useEffect(() => {
               >
                 <Ionicons name="arrow-back" size={24} color="#00E676" />
               </TouchableOpacity>
-              <Text style={styles.menuTitle}>{t.timedSegments}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.menuTitle, { flex: 1, textAlign: "center" }]}>{t.timedSegments}</Text>
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel={t.close}
