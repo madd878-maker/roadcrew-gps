@@ -7033,7 +7033,7 @@ useEffect(() => {
         onDismiss={handleMenuDismiss}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.menuContainer, isLandscape && { paddingTop: 10, paddingBottom: 4, paddingHorizontal: 14 }, subSeccio === 'mural' && { paddingHorizontal: 0 }]}>
+          <View style={[styles.menuContainer, isLandscape && { paddingTop: 26, paddingBottom: 4, paddingHorizontal: 16 }, subSeccio === 'mural' && { paddingHorizontal: 0 }]}>
             <View style={[styles.menuHeader, isLandscape && { paddingBottom: 4, marginBottom: 4 }, isLandscape && subSeccio === 'principal' && { flexDirection: 'row-reverse' }]}>
               {subSeccio !== 'principal' && (
                 <TouchableOpacity
