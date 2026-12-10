@@ -15,6 +15,8 @@ export function subscribeAutoState(fn) {
 }
 export function triggerAutoAction(id) { autoActions?.[id]?.(); }
 
+global.__ROADCREW_AUTO__ = { getAutoState, subscribeAutoState, triggerAutoAction };
+
 const noopAdapter = { isSupported: false, start: () => () => {}, setRoute: () => {}, clearRoute: () => {} };
 const ROUTE_COLOR = 'systemOrange';
 const MAP_BUTTONS = [
@@ -53,63 +55,68 @@ function createCarPlayAdapter() {
 
 function createAndroidAutoAdapter() {
   let mapTemplate = null;
-  let pushed = false;
+  let rootSet = false;
   let listenerRegistered = false;
+  let started = false;
+  let actionsGetter = null;
 
-  const getAutoPlay = () => {
-    try {
-      const AutoPlay = require('@iternio/react-native-auto-play');
-      if (AutoPlay && AutoPlay.HybridAutoPlay) return AutoPlay.HybridAutoPlay;
-      const { NitroModules } = require('react-native-nitro-modules');
-      return NitroModules.createHybridObject('AutoPlay');
-    } catch {
-      return null;
+  const ensureMapTemplate = () => {
+    const AutoPlay = require('@iternio/react-native-auto-play');
+    const AndroidAutoRoot = require('./AndroidAutoRoot').default;
+    if (!mapTemplate && AutoPlay && AutoPlay.MapTemplate) {
+      mapTemplate = new AutoPlay.MapTemplate({
+        component: AndroidAutoRoot,
+        onStopNavigation: () => { triggerAutoAction('stop'); },
+      });
     }
+    return { AutoPlay, HybridAutoPlay: AutoPlay?.HybridAutoPlay };
   };
 
   const pushRoot = async () => {
     try {
-      const AutoPlay = require('@iternio/react-native-auto-play');
-      const AndroidAutoRoot = require('./AndroidAutoRoot').default;
-      const HybridAutoPlay = getAutoPlay();
-      if (!AutoPlay || !AutoPlay.MapTemplate || !HybridAutoPlay) return;
+      const { HybridAutoPlay } = ensureMapTemplate();
+      if (!HybridAutoPlay || !mapTemplate) return;
 
       if (!listenerRegistered) {
         listenerRegistered = true;
         HybridAutoPlay.addListener('didConnect', () => {
-          pushed = false;
-          console.log('AA_TRACE: didConnect');
-          setTimeout(pushRoot, 350);
+          rootSet = false;
+          pushRoot();
+        });
+        HybridAutoPlay.addListener('didDisconnect', () => {
+          rootSet = false;
         });
       }
 
-      if (!HybridAutoPlay.isConnected()) return;
+      const connected = typeof HybridAutoPlay.isConnected === 'function'
+        ? HybridAutoPlay.isConnected()
+        : Boolean(HybridAutoPlay.isConnected);
+      if (!connected || rootSet) return;
 
-      if (!mapTemplate) {
-        mapTemplate = new AutoPlay.MapTemplate({
-          component: AndroidAutoRoot,
-          onStopNavigation: () => {},
-        });
-      }
-      console.log('AA_TRACE: pushRoot id=', mapTemplate.id);
-      await HybridAutoPlay.setRootTemplate(mapTemplate.id);
-      if (!pushed) {
-        pushed = true;
-        await HybridAutoPlay.pushTemplate(mapTemplate.id);
-      }
-      console.log('AA_TRACE: pushRoot OK');
-    } catch (e) {
-      console.log('AA_TRACE: ERR=', String(e && e.message ? e.message : e));
-    }
+      await mapTemplate.setRootTemplate();
+      rootSet = true;
+    } catch {}
   };
 
   return {
     isSupported: true,
     start: (getActions) => {
-      if (getActions) autoActions = getActions();
-      const timer = setInterval(() => { pushRoot(); }, 2000);
-      setTimeout(pushRoot, 500);
-      return () => clearInterval(timer);
+      if (getActions) {
+        actionsGetter = getActions;
+        autoActions = getActions();
+      }
+      if (!started) {
+        started = true;
+        try {
+          ensureMapTemplate();
+          pushRoot();
+        } catch {}
+        setInterval(() => {
+          if (actionsGetter) autoActions = actionsGetter();
+          pushRoot();
+        }, 1500);
+      }
+      return () => {};
     },
     setRoute: (coordinates) => {
       if (!mapTemplate || !Array.isArray(coordinates) || coordinates.length < 2) return;
@@ -123,3 +130,7 @@ function createAndroidAutoAdapter() {
 }
 
 export const carService = Platform.OS === 'ios' ? createCarPlayAdapter() : Platform.OS === 'android' ? createAndroidAutoAdapter() : noopAdapter;
+
+if (Platform.OS === 'android') {
+  try { carService.start(); } catch {}
+}

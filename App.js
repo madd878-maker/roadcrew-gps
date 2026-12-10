@@ -4593,16 +4593,66 @@ function RoadCrewApp() {
   };
 
   const carActionsRef = useRef({});
+  const bestCircuitLapMs = React.useMemo(() => {
+    if (!activeCircuit) return 0;
+    const found = savedCircuits.find((c) => c.id === activeCircuit.id || c.name === activeCircuit.name);
+    const laps = Array.isArray(found?.laps) ? found.laps : [];
+    const valid = laps.map((l) => Number(l?.durationMs || l?.lapTimeMs || 0)).filter((ms) => ms > 0);
+    return valid.length > 0 ? Math.min(...valid) : 0;
+  }, [activeCircuit, savedCircuits]);
+
   useEffect(() => {
     carActionsRef.current = {
+      police: () => handleHazardAlert('police'),
+      roadwork: () => handleHazardAlert('roadwork'),
+      hazard: () => handleHazardAlert('hazard'),
       emergency: handleEmergencyAlert,
       fuel: () => (destination ? handleFuelStop() : Alert.alert(t.fuel, t.longRoute)),
-      hazard: handleHazardAlert,
+      toggleLapTimer: () => {
+        const lt = activeCircuitTimerRef.current;
+        if (!lt) return;
+        if (circuitLapRunning) {
+          const elapsed = lt.startedAt ? Date.now() - lt.startedAt : currentCircuitLapMs;
+          lt.phase = 'paused';
+          lt.pausedElapsedMs = elapsed;
+          setCircuitLapRunning(false);
+          setCurrentCircuitLapMs(elapsed);
+        } else {
+          const now = Date.now();
+          const carry = lt.pausedElapsedMs || 0;
+          lt.phase = 'running';
+          lt.isOutLap = true;
+          lt.hasLeftStart = true;
+          lt.startedAt = now - carry;
+          lt.splitStartedAt = now;
+          lt.pausedElapsedMs = 0;
+          setCircuitLapRunning(true);
+        }
+      },
     };
   });
 
   useEffect(() => carService.start(() => carActionsRef.current), []);
-  useEffect(() => { updateAutoState({ speedKmh, destinationLabel: destinationLabel || '', nextInstruction: nextStep?.instruction || '', radarAlert: sectionRadarStatus?.title || '' }); }, [speedKmh, destinationLabel, nextStep, sectionRadarStatus]);
+  useEffect(() => {
+    updateAutoState({
+      location,
+      routeCoordinates,
+      dangerMarkers,
+      speedKmh,
+      destinationLabel: destinationLabel || '',
+      nextInstruction: nextStep?.instruction || '',
+      nextStepDistanceM,
+      radarAlert: sectionRadarStatus?.title || '',
+      speedLimitKmh: sectionRadarStatus?.limit || null,
+      pointerIcon: pointerIcon || 'hud_neon',
+      stepIcon: nextStep ? getStepIcon(nextStep) : 'navigation',
+      activeCircuitName: activeCircuit?.name || '',
+      circuitLapRunning,
+      circuitLapCount,
+      currentCircuitLapMs,
+      bestCircuitLapMs,
+    });
+  }, [location, routeCoordinates, dangerMarkers, speedKmh, destinationLabel, nextStep, nextStepDistanceM, sectionRadarStatus, activeCircuit, circuitLapRunning, circuitLapCount, currentCircuitLapMs, bestCircuitLapMs]);
 
   useEffect(() => {
     if (routeCoordinates.length > 1) carService.setRoute(routeCoordinates);
