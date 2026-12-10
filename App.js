@@ -6900,7 +6900,7 @@ useEffect(() => {
                   setSubSeccio('circuits');
                   setMenuVisible(true);
                 }}
-                style={{ paddingRight: 10 }}
+                style={{ width: 40, alignItems: "flex-start", justifyContent: "center" }}
               >
                 <Ionicons name="arrow-back" size={24} color="#00E676" />
               </TouchableOpacity>
@@ -7089,7 +7089,7 @@ useEffect(() => {
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel={t.close}
-                style={subSeccio === 'principal' ? styles.menuBrandClose : undefined}
+                style={subSeccio === 'principal' ? styles.menuBrandClose : { width: 40, alignItems: "flex-end", justifyContent: "center" }}
                 onPress={() => setMenuVisible(false)}
               >
                 <Ionicons name="close" size={28} color="#00E676" />
