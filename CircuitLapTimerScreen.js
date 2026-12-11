@@ -49,7 +49,7 @@ const UI = {
 
 export default function CircuitLapTimerScreen({
   activeCircuit, isLandscape, t, styles, formatTime, languageCode = 'ca',
-  circuitLapRunning, circuitLapCount, currentCircuitLapMs,
+  circuitLapRunning, circuitLapPhase = 'waiting', circuitLapCount, currentCircuitLapMs,
   vehicleType, gpsHz, lapSensorResetKey,
   telemetrySensorsEnabled, onToggleTelemetrySensors, obdPanelEnabled = true, onToggleObdPanel, obdSelectedMetrics, obdUnits, onStatsChange,
   onExit, onStopLapTimer, onShareLap, currentCoords = null, circuitKey = '',
@@ -108,7 +108,7 @@ export default function CircuitLapTimerScreen({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <TouchableOpacity onPress={onExit} style={{ padding: 2 }}><Ionicons name="arrow-back" size={20} color="#00E676" /></TouchableOpacity>
           <View style={{ backgroundColor: '#00E676', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 11 }}>{lapTag}</Text></View>
-          <TouchableOpacity onPress={onStopLapTimer} style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: circuitLapRunning ? '#FFB300' : '#00E676', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}><Ionicons name={circuitLapRunning ? 'pause' : 'play'} size={14} color={circuitLapRunning ? '#FFB300' : '#00E676'} /></TouchableOpacity>
+          <TouchableOpacity onPress={onStopLapTimer} style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: circuitLapRunning ? '#FFB300' : '#00E676', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, flexDirection: 'row', alignItems: 'center', gap: 4 }}><Ionicons name={circuitLapRunning ? 'pause' : 'play'} size={14} color={circuitLapRunning ? '#FFB300' : '#00E676'} />{!circuitLapRunning && <Text style={{ color: circuitLapPhase === 'paused' ? '#FFB300' : '#00E676', fontSize: 9.5, fontWeight: '900' }}>{circuitLapPhase === 'paused' ? 'EN BOX' : (languageCode === 'es' ? 'ESPERANDO META' : 'ESPERANT META')}</Text>}</TouchableOpacity>
           {isMoto && <TouchableOpacity onPress={() => setPocketSelector(true)} style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}><Ionicons name="eye-off-outline" size={14} color="#00E676" /></TouchableOpacity>}
         </View>
         <View style={{ alignItems: 'flex-end' }}>
