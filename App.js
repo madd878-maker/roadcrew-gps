@@ -41,6 +41,8 @@ import { CatPointerView, MouseDestinationView, DogPointerView, ParkDestinationVi
 import { fetchOsrmRoute } from './osrm';
 import { findNearestGasStation } from './fuelService';
 import FoodStopModal from './FoodStopModal';
+import VehicleFormModal from './VehicleFormModal';
+import AudioSettingsModal from './AudioSettingsModal';
 import MotorAgendaModal from './MotorAgendaModal';
 import TrackSetupModal from './TrackSetupModal';
 import { ObdConfigModal } from './ObdLivePanel';
@@ -78,384 +80,7 @@ Notifications.setNotificationHandler({
   }),
 });
 
-const APP_LINK_SCHEME = 'roadcrew';
-const SHARED_SEGMENT_LINK_PATH = 'tram';
-const DRIVER_PROFILE_STORAGE_KEY = '@roadcrew/driver-profile-v1';
-const CIRCUIT_HISTORY_STORAGE_KEY = '@roadcrew/circuit-history-v1';
-export const ROUTES_HISTORY_STORAGE_KEY = '@roadcrew/routes-history-v1';
-const TIMED_SEGMENTS_STORAGE_KEY = '@roadcrew/timed-segments-v1';
-const LEGAL_ACCEPTANCE_STORAGE_KEY = '@roadcrew/legal-accepted-v1';
-const LEGACY_STORAGE_KEYS = {
-  [DRIVER_PROFILE_STORAGE_KEY]: '@gps-motero/driver-profile-v1',
-  [CIRCUIT_HISTORY_STORAGE_KEY]: '@gps-motero/circuit-history-v1',
-  [ROUTES_HISTORY_STORAGE_KEY]: '@gps-motero/routes-history-v1',
-  [TIMED_SEGMENTS_STORAGE_KEY]: '@gps-motero/timed-segments-v1',
-};
-const CIRCUIT_START_RADIUS_METERS = 35;
-const MIN_CIRCUIT_DURATION_MS = 15000;
-const TIMED_SEGMENT_RADIUS_METERS = 45;
-const MIN_TIMED_SEGMENT_DURATION_MS = 5000;
-const CIRCUIT_SPLIT_COUNT = 4;
-
-const darkMapStyle = [
-  { elementType: 'geometry', stylers: [{ color: '#202124' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#c4c7c9' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#202124' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#555b61' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#858078' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#292b2d' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#111820' }] },
-  { featureType: 'poi', elementType: 'geometry', stylers: [{ color: '#272c29' }] },
-];
-async function getMigratedStorageItem(key) {
-  const value = await AsyncStorage.getItem(key);
-  if (value !== null) return value;
-
-  const legacyKey = LEGACY_STORAGE_KEYS[key];
-  if (!legacyKey) return null;
-
-  const legacyValue = await AsyncStorage.getItem(legacyKey);
-  if (legacyValue !== null) {
-    await AsyncStorage.setItem(key, legacyValue);
-  }
-  return legacyValue;
-}
-
-async function readRouteHistory() {
-  const stored = await getMigratedStorageItem(ROUTES_HISTORY_STORAGE_KEY);
-  if (stored === null) return [];
-  let routes;
-  try {
-    routes = JSON.parse(stored);
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(routes)) return [];
-  const ids = new Set();
-  const validList = [];
-  for (const raw of routes) {
-    if (!raw || !['string', 'number'].includes(typeof raw.id)) continue;
-    const idStr = String(raw.id).trim();
-    if (!idStr || ids.has(idStr)) continue;
-    if (typeof raw.name !== 'string' || !raw.name.trim()) continue;
-    if (!validCommunityRoute(raw) && !validCoordinate(raw)) continue;
-    ids.add(idStr);
-    validList.push({
-      ...raw,
-      description: typeof raw.description === 'string' ? raw.description : '',
-    });
-  }
-  return validList;
-}
-
-
-
-const officialCircuitCountries = [
-  {
-    country: 'spain',
-    circuits: [
-      { name: 'Circuit de Barcelona-Catalunya 🇪🇸', latitude: 41.570, longitude: 2.261 },
-      { name: 'MotorLand Aragón 🇪🇸', latitude: 41.078, longitude: -0.202 },
-      { name: 'Circuit de Calafat 🇪🇸', latitude: 40.934, longitude: 0.841 },
-      { name: 'Parcmotor Castellolí 🇪🇸', latitude: 41.597, longitude: 1.674 },
-      { name: 'Circuito del Jarama 🇪🇸', latitude: 40.617, longitude: -3.585 },
-      { name: 'Circuit d’Alcarràs 🇪🇸', latitude: 41.602, longitude: 0.455 },
-      { name: 'Circuito de Jerez-Ángel Nieto 🇪🇸', latitude: 36.708, longitude: -6.034 },
-      { name: 'Circuit Ricardo Tormo 🇪🇸', latitude: 39.486, longitude: -0.628 },
-    ],
-  },
-  {
-    country: 'germany',
-    circuits: [{ name: 'Nürburgring Nordschleife 🇩🇪', latitude: 50.334, longitude: 6.942 }],
-  },
-  {
-    country: 'italy',
-    circuits: [{ name: 'Autodromo Nazionale Monza 🇮🇹', latitude: 45.618, longitude: 9.281 }],
-  },
-  {
-    country: 'unitedKingdom',
-    circuits: [{ name: 'Silverstone Circuit 🇬🇧', latitude: 52.078, longitude: -1.016 }],
-  },
-  {
-    country: 'france',
-    circuits: [{ name: 'Circuit de la Sarthe (Le Mans) 🇫🇷', latitude: 47.938, longitude: 0.222 }],
-  },
-  {
-    country: 'portugal',
-    circuits: [{ name: 'Autódromo Internacional do Algarve 🇵🇹', latitude: 37.231, longitude: -8.628 }],
-  },
-];
-
-const initialLocation = { latitude: 41.385, longitude: 2.173 };
-
-function buildSimulatedRoadLeg(origin, destination, useCurves) {
-  const meanLatitude = ((origin.latitude + destination.latitude) / 2) * (Math.PI / 180);
-  const longitudeScale = Math.max(Math.abs(Math.cos(meanLatitude)), 0.01);
-  const deltaX = (destination.longitude - origin.longitude) * longitudeScale;
-  const deltaY = destination.latitude - origin.latitude;
-  const distance = Math.hypot(deltaX, deltaY);
-
-  if (distance === 0) return [origin, destination];
-
-  return Array.from({ length: 11 }, (_, index) => {
-    const progress = index / 10;
-    const curve =
-      distance *
-      (useCurves ? 0.13 : 0.004) *
-      Math.sin(progress * Math.PI) *
-      Math.sin(progress * Math.PI * 3);
-
-    return {
-      latitude: origin.latitude + deltaY * progress + (deltaX / distance) * curve,
-      longitude:
-        origin.longitude + (deltaX * progress - (deltaY / distance) * curve) / longitudeScale,
-    };
-  });
-}
-
-// Dades d'exemple amb coordenades fictícies: substitueix-les per radars reals verificats.
-const SECTION_RADARS = [
-  {
-    id: 'tram_c17_nord',
-    limit: 100,
-    road: 'C-17',
-    start: { latitude: 41.6521, longitude: 2.2543 },
-    end: { latitude: 41.6894, longitude: 2.2612 },
-  },
-];
-const SECTION_RADAR_MAX_DURATION_MS = 30 * 60 * 1000;
-
-function getDistanceKm(origin, destination) {
-  const radians = (degrees) => (degrees * Math.PI) / 180;
-  const latitudeDifference = radians(destination.latitude - origin.latitude);
-  const longitudeDifference = radians(destination.longitude - origin.longitude);
-  const originLatitude = radians(origin.latitude);
-  const destinationLatitude = radians(destination.latitude);
-  const haversine =
-    Math.sin(latitudeDifference / 2) ** 2 +
-    Math.cos(originLatitude) *
-      Math.cos(destinationLatitude) *
-      Math.sin(longitudeDifference / 2) ** 2;
-
-  return 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
-}
-
-function formatTime(milliseconds) {
-  const safeTime = Math.max(0, milliseconds);
-  const minutes = Math.floor(safeTime / 60000);
-  const seconds = Math.floor((safeTime % 60000) / 1000);
-  const centiseconds = Math.floor((safeTime % 1000) / 10);
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(centiseconds).padStart(2, '0')}`;
-}
-
-function isValidCoordinate(point) {
-  return (
-    Number.isFinite(point?.latitude) &&
-    Math.abs(point.latitude) <= 90 &&
-    Number.isFinite(point?.longitude) &&
-    Math.abs(point.longitude) <= 180
-  );
-}
-
-function formatWeatherCompact(weatherCode, temperatureC) {
-  const tempText = Number.isFinite(temperatureC) ? ` ${Math.round(temperatureC)}°C` : '';
-  if (!Number.isFinite(weatherCode)) return Number.isFinite(temperatureC) ? `🌡️${tempText}` : '🌤️ --°C';
-  if (weatherCode === 0) return `☀️${tempText}`;
-  if (weatherCode >= 1 && weatherCode <= 2) return `⛅${tempText}`;
-  if (weatherCode === 3) return `☁️${tempText}`;
-  if (weatherCode >= 45 && weatherCode <= 48) return `🌫️${tempText}`;
-  if (weatherCode >= 51 && weatherCode <= 57) return `🌦️${tempText}`;
-  if ((weatherCode >= 61 && weatherCode <= 67) || (weatherCode >= 80 && weatherCode <= 82)) return `🌧️${tempText}`;
-  if ((weatherCode >= 71 && weatherCode <= 77) || (weatherCode >= 85 && weatherCode <= 86)) return `❄️${tempText}`;
-  if (weatherCode >= 95 && weatherCode <= 99) return `⛈️${tempText}`;
-  return `🌤️${tempText}`;
-}
-
-function formatWeatherSummary(weatherCode, temperatureC, lang, t) {
-  const isEs = lang === 'es';
-  const tempText = Number.isFinite(temperatureC) ? ` · ${Math.round(temperatureC)}°C` : '';
-  if (!Number.isFinite(weatherCode)) {
-    return Number.isFinite(temperatureC) ? `🌡️ ${Math.round(temperatureC)}°C` : (t?.noDataWeather || 'No data');
-  }
-  if (weatherCode === 0) return `☀️ ${t?.sunWeather || 'Sun'}${tempText}`;
-  if (weatherCode >= 1 && weatherCode <= 2) return `⛅ ${t?.partlyCloudyWeather || 'Partly cloudy'}${tempText}`;
-  if (weatherCode === 3) return `☁️ ${t?.cloudyWeather || 'Cloudy'}${tempText}`;
-  if (weatherCode >= 45 && weatherCode <= 48) return `🌫️ ${t?.fogWeather || 'Foggy'}${tempText}`;
-  if (weatherCode >= 51 && weatherCode <= 57) return `🌦️ ${t?.drizzleWeather || 'Drizzle'}${tempText}`;
-  if ((weatherCode >= 61 && weatherCode <= 67) || (weatherCode >= 80 && weatherCode <= 82)) return `🌧️ ${t?.rainWeather || 'Rain'}${tempText}`;
-  if ((weatherCode >= 71 && weatherCode <= 77) || (weatherCode >= 85 && weatherCode <= 86)) return `❄️ ${t?.snowWeather || 'Snow'}${tempText}`;
-  if (weatherCode >= 95 && weatherCode <= 99) return `⛈️ ${t?.stormWeather || 'Stormy'}${tempText}`;
-  return `🌤️${tempText || ' --'}`;
-}
-
-async function fetchCurrentWeatherSnapshot(coords) {
-  if (!coords || !Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude)) return null;
-  try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.latitude}&longitude=${coords.longitude}&current=temperature_2m,weather_code&current_weather=true`;
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const cur = data?.current || data?.current_weather;
-    if (!cur) return null;
-    const temp = typeof cur.temperature_2m === 'number' ? cur.temperature_2m : cur.temperature;
-    const code = typeof cur.weather_code === 'number' ? cur.weather_code : cur.weathercode;
-    console.log('🌤️ Meteo carregada:', temp, code);
-    return {
-      temperatureC: typeof temp === 'number' ? temp : null,
-      weatherCode: typeof code === 'number' ? code : null,
-    };
-  } catch (e) {
-    console.warn('⚠️ Error meteo:', e);
-    return null;
-  }
-}
-
-function createTimedSegmentShareUrl(segment) {
-  const data = JSON.stringify({
-    v: 1,
-    n: segment.name,
-    a: [segment.startPoint.latitude, segment.startPoint.longitude],
-    b: [segment.endPoint.latitude, segment.endPoint.longitude],
-  });
-  return Linking.createURL(SHARED_SEGMENT_LINK_PATH, {
-    scheme: APP_LINK_SCHEME,
-    queryParams: { data },
-  });
-}
-
-// Returns null for unrelated links and { invalid: true } for malformed segment links.
-function parseSharedTimedSegmentUrl(url) {
-  let parsed;
-  try {
-    parsed = Linking.parse(url);
-  } catch {
-    return null;
-  }
-  if (parsed.hostname !== SHARED_SEGMENT_LINK_PATH && parsed.path !== SHARED_SEGMENT_LINK_PATH) {
-    return null;
-  }
-  try {
-    const shared = JSON.parse(String(parsed.queryParams?.data));
-    const name = typeof shared?.n === 'string' ? shared.n.trim() : '';
-    const startPoint = { latitude: shared?.a?.[0], longitude: shared?.a?.[1] };
-    const endPoint = { latitude: shared?.b?.[0], longitude: shared?.b?.[1] };
-    const distanceKm = getDistanceKm(startPoint, endPoint);
-    if (
-      shared.v !== 1 ||
-      !name ||
-      name.length > 60 ||
-      !isValidCoordinate(startPoint) ||
-      !isValidCoordinate(endPoint) ||
-      distanceKm < 0.02 ||
-      distanceKm > 500
-    ) {
-      return { invalid: true };
-    }
-    return { name, startPoint, endPoint, distanceKm };
-  } catch {
-    return { invalid: true };
-  }
-}
-
-function parseGroupInvitationId(value) {
-  const input = value.trim();
-  if (/^[a-z0-9-]{1,80}$/i.test(input)) return input;
-
-  const url = input.match(/[a-z][a-z0-9+.-]*:\/\/[^\s]+/i)?.[0];
-  if (!url) return null;
-
-  let parsed;
-  try {
-    parsed = Linking.parse(url);
-  } catch {
-    return null;
-  }
-  const path = parsed.path?.replace(/^\/+/, '');
-  const groupId = parsed.queryParams?.id;
-  return (parsed.hostname === 'group' || path === 'group') &&
-    typeof groupId === 'string' &&
-    /^[a-z0-9-]{1,80}$/i.test(groupId)
-    ? groupId
-    : null;
-}
-
-function createTimedSegmentId(existingIds) {
-  return Math.max(Date.now(), ...existingIds);
-}
-
-function getClosestPathProgress(point, path) {
-  const meanLatitude = (point.latitude * Math.PI) / 180;
-  const metersPerLongitudeDegree = 111320 * Math.max(Math.cos(meanLatitude), 0.01);
-  const metersPerLatitudeDegree = 110540;
-  let totalDistance = 0;
-  const distances = path.slice(1).map((coordinate, index) => {
-    const previous = path[index];
-    const deltaX = (coordinate.longitude - previous.longitude) * metersPerLongitudeDegree;
-    const deltaY = (coordinate.latitude - previous.latitude) * metersPerLatitudeDegree;
-    const length = Math.hypot(deltaX, deltaY);
-    totalDistance += length;
-    return length;
-  });
-  if (totalDistance === 0) return null;
-
-  let traversedDistance = 0;
-  let closestDistance = Infinity;
-  let closestProgress = null;
-  let traveledMetersAtClosest = 0;
-  path.slice(1).forEach((coordinate, index) => {
-    const previous = path[index];
-    const startX = (previous.longitude - point.longitude) * metersPerLongitudeDegree;
-    const startY = (previous.latitude - point.latitude) * metersPerLatitudeDegree;
-    const deltaX = (coordinate.longitude - previous.longitude) * metersPerLongitudeDegree;
-    const deltaY = (coordinate.latitude - previous.latitude) * metersPerLatitudeDegree;
-    const lengthSquared = deltaX * deltaX + deltaY * deltaY;
-    const fraction = lengthSquared === 0
-      ? 0
-      : Math.max(0, Math.min(1, -(startX * deltaX + startY * deltaY) / lengthSquared));
-    const distance = Math.hypot(startX + fraction * deltaX, startY + fraction * deltaY);
-    if (distance < closestDistance) {
-      closestDistance = distance;
-      closestProgress = (traversedDistance + distances[index] * fraction) / totalDistance;
-      traveledMetersAtClosest = traversedDistance + distances[index] * fraction;
-    }
-    traversedDistance += distances[index];
-  });
-
-  return { distanceMeters: closestDistance, progress: closestProgress, traveledMeters: traveledMetersAtClosest, totalLengthMeters: totalDistance };
-}
-
-function normalizeSearchText(value) {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-}
-
-const POINTER_OPTIONS = [
-  { id: 'arrow', img: require('./assets/pointers/arrow.png'), l: { ca: 'Fletxa', es: 'Flecha', en: 'Arrow', fr: 'Flèche', de: 'Pfeil' } },
-  { id: 'arrow_yellow', img: require('./assets/pointers/arrow_yellow.png'), l: { ca: 'Fletxa Groga', es: 'Flecha Amarilla', en: 'Yellow Arrow', fr: 'Flèche Jaune', de: 'Gelber Pfeil' } },
-  { id: 'arrow_red', img: require('./assets/pointers/arrow_red.png'), l: { ca: 'Fletxa Vermella', es: 'Flecha Roja', en: 'Red Arrow', fr: 'Flèche Rouge', de: 'Roter Pfeil' } },
-  { id: 'arrow_blue', img: require('./assets/pointers/arrow_blue.png'), l: { ca: 'Fletxa Blava', es: 'Flecha Azul', en: 'Blue Arrow', fr: 'Flèche Bleue', de: 'Blauer Pfeil' } },
-  { id: 'arrow3d_orange', img: require('./assets/pointers/arrow3d_orange.png'), l: { ca: 'Delta Taronja', es: 'Delta Naranja', en: 'Orange Delta', fr: 'Delta Orange', de: 'Oranges Delta' } },
-  { id: 'arrow3d_green', img: require('./assets/pointers/arrow3d_green.png'), l: { ca: 'Delta Verd', es: 'Delta Verde', en: 'Green Delta', fr: 'Delta Vert', de: 'Grünes Delta' } },
-  { id: 'arrow3d_blue', img: require('./assets/pointers/arrow3d_blue.png'), l: { ca: 'Delta Blau', es: 'Delta Azul', en: 'Blue Delta', fr: 'Delta Bleu', de: 'Blaues Delta' } },
-  { id: 'arrow3d_red', img: require('./assets/pointers/arrow3d_red.png'), l: { ca: 'Delta Vermell', es: 'Delta Rojo', en: 'Red Delta', fr: 'Delta Rouge', de: 'Rotes Delta' } },
-  { id: 'moto_yellow', img: require('./assets/pointers/moto_yellow.png'), l: { ca: 'Moto Groga', es: 'Moto Amarilla', en: 'Yellow Moto', fr: 'Moto Jaune', de: 'Gelbes Bike' } },
-  { id: 'moto_orange', img: require('./assets/pointers/moto_orange.png'), l: { ca: 'Moto Taronja', es: 'Moto Naranja', en: 'Orange Moto', fr: 'Moto Orange', de: 'Oranges Bike' } },
-  { id: 'moto_blue', img: require('./assets/pointers/moto_blue.png'), l: { ca: 'Moto Blava', es: 'Moto Azul', en: 'Blue Moto', fr: 'Moto Bleue', de: 'Blaues Bike' } },
-  { id: 'moto_red', img: require('./assets/pointers/moto_red.png'), l: { ca: 'Moto Vermella', es: 'Moto Roja', en: 'Red Moto', fr: 'Moto Rouge', de: 'Rotes Bike' } },
-  { id: 'car_orange', img: require('./assets/pointers/car_orange.png'), l: { ca: 'Cotxe Taronja', es: 'Coche Naranja', en: 'Orange Car', fr: 'Auto Orange', de: 'Auto Orange' } },
-  { id: 'car_yellow', img: require('./assets/pointers/car_yellow.png'), l: { ca: 'Cotxe Groc', es: 'Coche Amarillo', en: 'Yellow Car', fr: 'Auto Jaune', de: 'Auto Gelb' } },
-  { id: 'car_blue', img: require('./assets/pointers/car_blue.png'), l: { ca: 'Cotxe Blau', es: 'Coche Azul', en: 'Blue Car', fr: 'Auto Bleu', de: 'Auto Blau' } },
-  { id: 'car_red', img: require('./assets/pointers/car_red.png'), l: { ca: 'Cotxe Vermell', es: 'Coche Rojo', en: 'Red Car', fr: 'Auto Rouge', de: 'Auto Rot' } },
-  { id: 'missile', custom: 'missile', l: { ca: 'Coet 3D', es: 'Cohete 3D', en: '3D Rocket', fr: 'Fusée 3D', de: '3D-Rakete' } },
-  { id: 'cat_mouse', custom: 'cat', l: { ca: 'Gat & Ratolí', es: 'Gato & Ratón', en: 'Cat & Mouse', fr: 'Chat & Souris', de: 'Katze & Maus' } },
-  { id: 'dog_walk', custom: 'dog', l: { ca: 'Gos de Passeig', es: 'Perro de Paseo', en: 'Walking Dog', fr: 'Chien en Balade', de: 'Gassi-Hund' } },
-  { id: 'hud_neon', custom: 'hud_neon', l: { ca: 'Fletxa HUD Neó', es: 'Flecha HUD Neón', en: 'Neon HUD Arrow', fr: 'Flèche HUD Néon', de: 'Neon-HUD-Pfeil' } },
-  { id: 'hud_road', custom: 'hud_road', l: { ca: 'HUD Senyal Ral·li', es: 'HUD Señal Rally', en: 'Rally HUD Sign', fr: 'HUD Panneau Rallye', de: 'Rallye-HUD-Schild' } },
-  { id: 'moto_rider', custom: 'moto_rider', l: { ca: 'Pilotaire Moto', es: 'Piloto Moto', en: 'Moto Rider', fr: 'Pilote Moto', de: 'Moto-Fahrer' } },
-  { id: 'rally_drift', custom: 'rally_drift', l: { ca: 'Cotxe Ral·li Drift', es: 'Coche Rally Drift', en: 'Rally Drift Car', fr: 'Voiture Rallye Drift', de: 'Rallye-Drift-Auto' } },
-  { id: 'ufo_beam', custom: 'ufo_beam', l: { ca: 'OVNI Galàctic', es: 'OVNI Galáctico', en: 'Galactic UFO', fr: 'OVNI Galactique', de: 'Galaktisches UFO' } },
-  { id: 'pac_rider', custom: 'pac_rider', l: { ca: 'Pac-Rider Arcade', es: 'Pac-Rider Arcade', en: 'Pac-Rider Arcade', fr: 'Pac-Rider Arcade', de: 'Pac-Rider Arcade' } },
-];
-
+import { APP_LINK_SCHEME, SHARED_SEGMENT_LINK_PATH, DRIVER_PROFILE_STORAGE_KEY, CIRCUIT_HISTORY_STORAGE_KEY, ROUTES_HISTORY_STORAGE_KEY, TIMED_SEGMENTS_STORAGE_KEY, LEGAL_ACCEPTANCE_STORAGE_KEY, LEGACY_STORAGE_KEYS, CIRCUIT_START_RADIUS_METERS, MIN_CIRCUIT_DURATION_MS, TIMED_SEGMENT_RADIUS_METERS, MIN_TIMED_SEGMENT_DURATION_MS, CIRCUIT_SPLIT_COUNT, darkMapStyle, getMigratedStorageItem, readRouteHistory, officialCircuitCountries, initialLocation, buildSimulatedRoadLeg, SECTION_RADARS, SECTION_RADAR_MAX_DURATION_MS, getDistanceKm, formatTime, isValidCoordinate, formatWeatherCompact, formatWeatherSummary, fetchCurrentWeatherSnapshot, createTimedSegmentShareUrl, parseSharedTimedSegmentUrl, parseGroupInvitationId, createTimedSegmentId, getClosestPathProgress, normalizeSearchText, POINTER_OPTIONS } from './appHelpers';
 export default function App() {
   useKeepAwake();
   return (
@@ -6491,124 +6116,24 @@ useEffect(() => {
           </View>
         </View>
       </Modal>
-      <Modal
+      <AudioSettingsModal
         visible={audioSettingsVisible}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setAudioSettingsVisible(false)}
-      >
-        <View style={styles.audioModalBackdrop}>
-          <View style={styles.audioSettingsCard}>
-            <View style={styles.audioSettingsHeader}>
-              <Text style={styles.audioSettingsTitle}>{t.audioSettings}</Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={t.close}
-                style={styles.audioCloseButton}
-                onPress={() => setAudioSettingsVisible(false)}
-              >
-                <Ionicons name="close-outline" size={22} color="#fff" />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.audioSettingLabel}>{t.groupVolume}</Text>
-            <View style={styles.volumeControl}>
-              <TouchableOpacity
-                accessibilityLabel="-10%"
-                style={styles.volumeButton}
-                onPress={() => setGroupVolume((volume) => Math.max(0, volume - 10))}
-              >
-                <Ionicons name="remove" size={20} color="#fff" />
-              </TouchableOpacity>
-              <Text style={styles.volumeValue}>{groupVolume}%</Text>
-              <TouchableOpacity
-                accessibilityLabel="+10%"
-                style={styles.volumeButton}
-                onPress={() => setGroupVolume((volume) => Math.min(100, volume + 10))}
-              >
-                <Ionicons name="add" size={20} color="#fff" />
-              </TouchableOpacity>
-            </View>
-            <Text style={[styles.audioSettingLabel, { marginTop: 12 }]}>{{ca:'Volum Veu GPS',es:'Volumen Voz GPS',en:'GPS Voice Volume',fr:'Volume Voix GPS',de:'GPS-Stimmlautstärke'}[languageCode] || 'GPS Voice Volume'}</Text>
-            <View style={styles.volumeControl}>
-              <TouchableOpacity style={styles.volumeButton} onPress={() => { const v = Math.max(0, ttsVolume - 10); setTtsVolume(v); AsyncStorage.setItem('roadcrew_tts_volume', String(v / 100)).catch(() => {}); }}>
-                <Ionicons name="remove" size={20} color="#fff" />
-              </TouchableOpacity>
-              <Text style={styles.volumeValue}>{ttsVolume}%</Text>
-              <TouchableOpacity style={styles.volumeButton} onPress={() => { const v = Math.min(100, ttsVolume + 10); setTtsVolume(v); AsyncStorage.setItem('roadcrew_tts_volume', String(v / 100)).catch(() => {}); }}>
-                <Ionicons name="add" size={20} color="#fff" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.channelButton, styles.channelButtonSelected, { marginLeft: 10, paddingHorizontal: 12 }]}
-                onPress={() => enqueueSpeech({ ca: 'Atenció, radar fix a 300 metres.', es: 'Atención, radar fijo a 300 metros.', en: 'Caution, fixed speed camera in 300 meters.', fr: 'Attention, radar fixe à 300 mètres.', de: 'Achtung, fester Blitzer in 300 Metern.' }[languageCode] || 'GPS voice test', { interrupt: true })}
-              >
-                <Text style={styles.actionText}>🔊 {{ca:'Provar',es:'Probar',en:'Test',fr:'Tester',de:'Test'}[languageCode] || 'Test'}</Text>
-              </TouchableOpacity>
-            </View>
-            <Text style={[styles.audioSettingLabel, { marginTop: 12 }]}>{{ca:'Veu de navegació',es:'Voz de navegación',en:'Navigation voice',fr:'Voix de navigation',de:'Navigationsstimme'}[languageCode] || 'Navigation voice'}</Text>
-            <ScrollView style={{ maxHeight: 150, marginBottom: 10 }} nestedScrollEnabled>
-              {(() => {
-                const langFiltered = availableVoices
-                  .filter((v) => String(v?.language || '').toLowerCase().startsWith(String(languageCode || 'es').toLowerCase().split('-')[0]))
-                  .sort((a, b) => (b.quality === 'Enhanced' ? 1 : 0) - (a.quality === 'Enhanced' ? 1 : 0));
-                const visibleList = showAllVoices ? langFiltered : langFiltered.slice(0, 3);
-                return [
-                  { identifier: '', name: { ca: 'Automàtica (Recomanada)', es: 'Automática (Recomendada)', en: 'Automatic (Recommended)', fr: 'Automatique (Recommandée)', de: 'Automatisch (Empfohlen)' }[languageCode] || 'Automatic', language: languageCode },
-                  ...visibleList,
-                ];
-              })().map((v, idx) => {
-                const act = selectedTtsVoice === (v.identifier || '');
-                return (
-                  <TouchableOpacity
-                    key={v.identifier || `auto-${idx}`}
-                    onPress={() => {
-                      const id = v.identifier || '';
-                      setSelectedTtsVoice(id);
-                      AsyncStorage.setItem('roadcrew_tts_voice', id).catch(() => {});
-                    }}
-                    style={[styles.channelButton, act && styles.channelButtonSelected, { marginBottom: 6, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12 }]}
-                  >
-                    <Text style={[styles.actionText, { flex: 1 }]} numberOfLines={1}>
-                      {(() => {
-                        const raw = String(v.name || v.identifier || '');
-                        const isTechnical = /^[a-z]{2}-[a-z]{2}-/i.test(raw) || raw.includes('-x-') || raw.includes('_');
-                        const voiceLabel = { ca: 'Veu', es: 'Voz', en: 'Voice', fr: 'Voix', de: 'Stimme' }[languageCode] || 'Voice';
-                        const qualityTag = v.quality === 'Enhanced' || raw.toLowerCase().includes('network')
-                          ? ({ ca: 'Alta qualitat (HD)', es: 'Alta calidad (HD)', en: 'High Quality (HD)', fr: 'Haute qualité (HD)', de: 'Hohe Qualität (HD)' }[languageCode] || 'HD')
-                          : ({ ca: 'Estàndard (Offline)', es: 'Estándar (Offline)', en: 'Standard (Offline)', fr: 'Standard (Hors ligne)', de: 'Standard (Offline)' }[languageCode] || 'Offline');
-                        return isTechnical ? `${voiceLabel} ${idx} · ${qualityTag}` : `${raw} · ${qualityTag}`;
-                      })()}
-                    </Text>
-                    <Text style={{ color: '#8A94A6', fontSize: 11 }}>{v.language}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-              <TouchableOpacity onPress={() => setShowAllVoices((v) => !v)} style={{ alignSelf: 'center', paddingVertical: 6 }}>
-                <Text style={{ color: '#00E676', fontSize: 12, fontWeight: '800' }}>{showAllVoices ? '▲ Mostrar menys veus' : '▼ Mostrar totes les veus'}</Text>
-              </TouchableOpacity>
-            </ScrollView>
-            <Text style={styles.audioSettingLabel}>{t.voiceChannel}</Text>
-            <View style={styles.channelOptions}>
-              {[
-                { id: 'group', label: t.groupChannel },
-                { id: 'riding', label: t.ridingChannel },
-              ].map((channel) => (
-                <TouchableOpacity
-                  key={channel.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: voiceChannel === channel.id }}
-                  style={[
-                    styles.channelButton,
-                    voiceChannel === channel.id && styles.channelButtonSelected,
-                  ]}
-                  onPress={() => setVoiceChannel(channel.id)}
-                >
-                  <Text style={styles.actionText}>{channel.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </View>
-      </Modal>
+        onClose={() => setAudioSettingsVisible(false)}
+        t={t}
+        languageCode={languageCode}
+        groupVolume={groupVolume}
+        setGroupVolume={setGroupVolume}
+        ttsVolume={ttsVolume}
+        setTtsVolume={setTtsVolume}
+        enqueueSpeech={enqueueSpeech}
+        availableVoices={availableVoices}
+        showAllVoices={showAllVoices}
+        setShowAllVoices={setShowAllVoices}
+        selectedTtsVoice={selectedTtsVoice}
+        setSelectedTtsVoice={setSelectedTtsVoice}
+        voiceChannel={voiceChannel}
+        setVoiceChannel={setVoiceChannel}
+      />
 
       <Modal
         visible={circuitSaveVisible}
@@ -8049,65 +7574,20 @@ useEffect(() => {
         }}
         onCreateEvent={(ev) => createMotorEvent({ ...ev, authorName: driverName.trim() || "Rider" })}
       />
-      <Modal visible={vehicleFormModal !== null} animationType="slide" onRequestClose={() => setVehicleFormModal(null)}>
-        {vehicleFormModal && (
-          <View style={{ flex: 1, backgroundColor: "#0B0D10", paddingTop: 44, paddingHorizontal: 16, paddingBottom: 18 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-              <TouchableOpacity onPress={() => setVehicleFormModal(null)} style={{ padding: 4 }}><Ionicons name="close" size={28} color="#00E676" /></TouchableOpacity>
-              <Text style={{ color: "#FFFFFF", fontSize: 17, fontWeight: "900" }}>{vehicleFormModal.isNew ? "Nou vehicle" : "Fitxa del vehicle"}</Text>
-              {!vehicleFormModal.isNew ? (
-                <TouchableOpacity onPress={() => Alert.alert(t.removeVehicle, t.removeVehicleConfirm, [{ text: t.cancel, style: "cancel" }, { text: t.removeVehicle, style: "destructive", onPress: () => { handleRemoveVehicle(vehicleFormModal.id); setVehicleFormModal(null); } }])} style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: "#151921", borderWidth: 1, borderColor: "#FF5252", alignItems: "center", justifyContent: "center" }}>
-                  <Ionicons name="trash-outline" size={18} color="#FF5252" />
-                </TouchableOpacity>
-              ) : <View style={{ width: 34 }} />}
-            </View>
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 32, gap: 10 }} keyboardShouldPersistTaps="handled">
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                {[{ k: "moto", ic: "motorbike", l: t.motorcycle }, { k: "cotxe", ic: "car-outline", l: t.car }].map((tp) => {
-                  const act = vehicleFormModal.type === tp.k;
-                  return (
-                    <TouchableOpacity key={tp.k} onPress={() => setVehicleFormModal((prev) => ({ ...prev, type: tp.k }))} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 11, borderRadius: 12, backgroundColor: act ? "#00E676" : "#151921", borderWidth: 1, borderColor: act ? "#00E676" : "#252C3A" }}>
-                      <MaterialCommunityIcons name={tp.ic} size={20} color={act ? "#0B0D10" : "#00E676"} />
-                      <Text style={{ color: act ? "#0B0D10" : "#FFFFFF", fontWeight: "900", fontSize: 13 }}>{tp.l}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              <TextInput style={styles.cockpitInput} value={vehicleFormModal.name} onChangeText={(name) => setVehicleFormModal((p) => ({ ...p, name }))} placeholder="Marca, model i versió (ex: Yamaha MT-09 SP)" placeholderTextColor="#64748B" />
-              <TextInput style={styles.cockpitInput} value={vehicleFormModal.alias} onChangeText={(alias) => setVehicleFormModal((p) => ({ ...p, alias }))} placeholder="Àlies / Nom propi (opcional, ex: La Bèstia)" placeholderTextColor="#64748B" />
-              <TextInput style={styles.cockpitInput} value={vehicleFormModal.specs} onChangeText={(specs) => setVehicleFormModal((p) => ({ ...p, specs }))} placeholder="Cilindrada, potència i any (ex: 890cc · 119 CV · 2024)" placeholderTextColor="#64748B" />
-              <TextInput style={[styles.cockpitInput, { minHeight: 86, height: "auto", paddingVertical: 10, textAlignVertical: "top" }]} multiline value={vehicleFormModal.mods} onChangeText={(mods) => setVehicleFormModal((p) => ({ ...p, mods }))} placeholder="🔧 Modificacions i preparacions (escapament, suspensions, frens, electrònica...)" placeholderTextColor="#64748B" />
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#151921", borderRadius: 12, borderWidth: 1, borderColor: "#252C3A", paddingHorizontal: 14, paddingVertical: 10 }}>
-                <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13.5 }}>Mostrar al perfil públic del Mur</Text>
-                  <Text style={{ color: "#8A94A6", fontSize: 11.5, marginTop: 2 }}>Permet que altres pilots vegin fotos i millores</Text>
-                </View>
-                <Switch value={vehicleFormModal.visibleOnWall !== false} onValueChange={(val) => setVehicleFormModal((p) => ({ ...p, visibleOnWall: val }))} trackColor={{ false: "#252C3A", true: "rgba(0,230,118,0.45)" }} thumbColor={vehicleFormModal.visibleOnWall !== false ? "#00E676" : "#8A94A6"} />
-              </View>
-              <Text style={{ color: "#00E676", fontSize: 12, fontWeight: "900", marginTop: 4 }}>📸 GALERIA (toca una foto per posar-la de perfil)</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, alignItems: "center" }}>
-                <TouchableOpacity disabled={garageUploading} onPress={async () => { try { const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, selectionLimit: 10, quality: 0.82 }); if (res.canceled || !Array.isArray(res.assets)) return; setGarageUploading(true); const urls = []; for (const a of res.assets) { if (!a?.uri) continue; let finalUrl = null; try { finalUrl = await uploadVehiclePhoto(vehicleFormModal.id, a.uri); } catch {} if (!finalUrl && FileSystem.documentDirectory) { try { const dest = `${FileSystem.documentDirectory}garage_${vehicleFormModal.id}_${Date.now()}_${Math.random().toString(36).slice(2,6)}.jpg`; await FileSystem.copyAsync({ from: a.uri, to: dest }); finalUrl = dest; } catch {} } if (finalUrl) urls.push(finalUrl); } if (urls.length > 0) setVehicleFormModal((p) => { if (!p) return p; const next = [...(Array.isArray(p.photos) ? p.photos : []), ...urls]; return { ...p, photos: next, coverPhoto: p.coverPhoto || next[0] || "" }; }); } finally { setGarageUploading(false); } }} style={{ width: 82, height: 82, borderRadius: 12, backgroundColor: "#151921", borderWidth: 1.5, borderColor: "#00E676", borderStyle: "dashed", alignItems: "center", justifyContent: "center", opacity: garageUploading ? 0.5 : 1 }}>
-                  <Ionicons name={garageUploading ? "cloud-upload-outline" : "camera-outline"} size={24} color="#00E676" />
-                  <Text style={{ color: "#00E676", fontSize: 10, fontWeight: "800", marginTop: 4 }}>{garageUploading ? "Pujant..." : "+ Fotos"}</Text>
-                </TouchableOpacity>
-                {(Array.isArray(vehicleFormModal.photos) ? vehicleFormModal.photos : []).map((photoUrl, pIdx) => {
-                  const isCover = (vehicleFormModal.coverPhoto || vehicleFormModal.photos?.[0]) === photoUrl;
-                  return (
-                    <TouchableOpacity key={`fm-${pIdx}`} onPress={() => setVehicleFormModal((p) => ({ ...p, coverPhoto: photoUrl }))} style={{ width: 82, height: 82, borderRadius: 12, overflow: "hidden", borderWidth: isCover ? 2 : 1, borderColor: isCover ? "#00E676" : "#252C3A" }}>
-                      <Image source={{ uri: photoUrl }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-                      <TouchableOpacity onPress={() => setVehicleFormModal((p) => { const next = p.photos.filter((u) => u !== photoUrl); return { ...p, photos: next, coverPhoto: isCover ? (next[0] || "") : p.coverPhoto }; })} style={{ position: "absolute", top: 3, right: 3, width: 20, height: 20, borderRadius: 10, backgroundColor: "rgba(11,13,16,0.88)", alignItems: "center", justifyContent: "center" }}><Ionicons name="close" size={13} color="#FF5252" /></TouchableOpacity>
-                      {isCover && <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, backgroundColor: "rgba(0,230,118,0.9)", paddingVertical: 2, alignItems: "center" }}><Text style={{ color: "#0B0D10", fontSize: 9, fontWeight: "900" }}>PERFIL</Text></View>}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-              <TouchableOpacity disabled={garageUploading} onPress={() => { const { isNew, ...cleanVehicle } = vehicleFormModal; const nextVehicles = isNew ? [...vehicles, cleanVehicle] : vehicles.map((item) => item.id === cleanVehicle.id ? cleanVehicle : item); const nextSelId = (isNew && !selectedVehicleId) ? cleanVehicle.id : selectedVehicleId; setVehicles(nextVehicles); if (isNew && !selectedVehicleId) setSelectedVehicleId(cleanVehicle.id); setVehicleFormModal(null); AsyncStorage.setItem(DRIVER_PROFILE_STORAGE_KEY, JSON.stringify({ driverName, driverAvatarUrl, vehicles: nextVehicles, selectedVehicleId: nextSelId })).catch(() => {}); const actV = nextVehicles.find((item) => item.id === nextSelId) || nextVehicles[0]; void syncUserGarageToCloud({ name: driverName, vehicle: actV?.name || '', vehicles: nextVehicles, selectedVehicleId: nextSelId }).catch(() => {}); }} style={{ backgroundColor: garageUploading ? "#252C3A" : "#00E676", borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 8 }}>
-                <Text style={{ color: garageUploading ? "#8A94A6" : "#0B0D10", fontWeight: "900", fontSize: 14 }}>{garageUploading ? "ESPERA, PUJANT FOTOS..." : "DESAR VEHICLE"}</Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        )}
-      </Modal>
+      <VehicleFormModal
+        vehicleFormModal={vehicleFormModal}
+        setVehicleFormModal={setVehicleFormModal}
+        garageUploading={garageUploading}
+        setGarageUploading={setGarageUploading}
+        vehicles={vehicles}
+        setVehicles={setVehicles}
+        selectedVehicleId={selectedVehicleId}
+        setSelectedVehicleId={setSelectedVehicleId}
+        driverName={driverName}
+        driverAvatarUrl={driverAvatarUrl}
+        handleRemoveVehicle={handleRemoveVehicle}
+        t={t}
+      />
 <Modal visible={routeNameDialog !== null} animationType="fade" transparent onRequestClose={() => setRouteNameDialog(null)}>
         <View style={styles.audioModalBackdrop}>
           <View style={[styles.audioSettingsCard, { backgroundColor: '#151921', borderColor: '#00E676', borderWidth: 1.5 }]}>
