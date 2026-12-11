@@ -379,3 +379,29 @@ export const POINTER_OPTIONS = [
   { id: 'pac_rider', custom: 'pac_rider', l: { ca: 'Pac-Rider Arcade', es: 'Pac-Rider Arcade', en: 'Pac-Rider Arcade', fr: 'Pac-Rider Arcade', de: 'Pac-Rider Arcade' } },
 ];
 
+
+export function orderWaypointsNearestChain(origin, waypoints) {
+  if (!Array.isArray(waypoints) || waypoints.length <= 1 || !isValidCoordinate(origin)) {
+    return Array.isArray(waypoints) ? [...waypoints] : [];
+  }
+  const remaining = waypoints.map((wp, idx) => ({ wp, idx }));
+  const ordered = [];
+  let cursor = origin;
+  while (remaining.length > 0) {
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < remaining.length; i += 1) {
+      const candidate = remaining[i].wp;
+      if (!isValidCoordinate(candidate)) continue;
+      const d = getDistanceKm(cursor, candidate);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    const [picked] = remaining.splice(bestIdx, 1);
+    ordered.push(picked.wp);
+    cursor = picked.wp;
+  }
+  return ordered;
+}

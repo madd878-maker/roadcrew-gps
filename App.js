@@ -82,7 +82,7 @@ Notifications.setNotificationHandler({
   }),
 });
 
-import { APP_LINK_SCHEME, SHARED_SEGMENT_LINK_PATH, DRIVER_PROFILE_STORAGE_KEY, CIRCUIT_HISTORY_STORAGE_KEY, ROUTES_HISTORY_STORAGE_KEY, TIMED_SEGMENTS_STORAGE_KEY, LEGAL_ACCEPTANCE_STORAGE_KEY, LEGACY_STORAGE_KEYS, CIRCUIT_START_RADIUS_METERS, MIN_CIRCUIT_DURATION_MS, TIMED_SEGMENT_RADIUS_METERS, MIN_TIMED_SEGMENT_DURATION_MS, CIRCUIT_SPLIT_COUNT, darkMapStyle, getMigratedStorageItem, readRouteHistory, officialCircuitCountries, initialLocation, buildSimulatedRoadLeg, SECTION_RADARS, SECTION_RADAR_MAX_DURATION_MS, getDistanceKm, formatTime, isValidCoordinate, formatWeatherCompact, formatWeatherSummary, fetchCurrentWeatherSnapshot, createTimedSegmentShareUrl, parseSharedTimedSegmentUrl, parseGroupInvitationId, createTimedSegmentId, getClosestPathProgress, normalizeSearchText, POINTER_OPTIONS } from './appHelpers';
+import { APP_LINK_SCHEME, SHARED_SEGMENT_LINK_PATH, DRIVER_PROFILE_STORAGE_KEY, CIRCUIT_HISTORY_STORAGE_KEY, ROUTES_HISTORY_STORAGE_KEY, TIMED_SEGMENTS_STORAGE_KEY, LEGAL_ACCEPTANCE_STORAGE_KEY, LEGACY_STORAGE_KEYS, CIRCUIT_START_RADIUS_METERS, MIN_CIRCUIT_DURATION_MS, TIMED_SEGMENT_RADIUS_METERS, MIN_TIMED_SEGMENT_DURATION_MS, CIRCUIT_SPLIT_COUNT, darkMapStyle, getMigratedStorageItem, readRouteHistory, officialCircuitCountries, initialLocation, buildSimulatedRoadLeg, SECTION_RADARS, SECTION_RADAR_MAX_DURATION_MS, getDistanceKm, formatTime, isValidCoordinate, formatWeatherCompact, formatWeatherSummary, fetchCurrentWeatherSnapshot, createTimedSegmentShareUrl, parseSharedTimedSegmentUrl, parseGroupInvitationId, createTimedSegmentId, getClosestPathProgress, normalizeSearchText, POINTER_OPTIONS, orderWaypointsNearestChain } from './appHelpers';
 export default function App() {
   useKeepAwake();
   return (
@@ -2416,8 +2416,23 @@ function RoadCrewApp() {
     [navTexts, enqueueSpeech, languageCode],
   );
 
-  const handleStartNavigation = () => {
+  const handleStartNavigation = async () => {
     if (guidanceSteps.length === 0) return;
+    let activeRoute = routeCoordinates;
+    const startOrigin = userLocation || location;
+    if (startOrigin && destination && Array.isArray(routeNodes) && routeNodes.length >= 2) {
+      const chainedNodes = orderWaypointsNearestChain(startOrigin, routeNodes);
+      const changed = chainedNodes.some((n, i) => n !== routeNodes[i]);
+      if (changed) {
+        setRouteNodes(chainedNodes);
+        routeNodesRef.current = chainedNodes;
+        const reorderedCoords = await planRoute([startOrigin, ...chainedNodes.map((n) => ({ latitude: n.latitude, longitude: n.longitude })), destination]);
+        if (Array.isArray(reorderedCoords) && reorderedCoords.length >= 2) {
+          setRouteCoordinates(reorderedCoords);
+          activeRoute = reorderedCoords;
+        }
+      }
+    }
     currentRouteSavedRef.current = false;
     completedRoutePrefixRef.current = [];
     cleanRouteBeforeFuelRef.current = null;
@@ -2426,13 +2441,13 @@ function RoadCrewApp() {
     visitedWaypointKeysRef.current = new Set();
     setFollowUser(true);
     setNextStepIndex(0);
-    setNavigationRoute(routeCoordinates);
+    setNavigationRoute(activeRoute);
     
     // Sync with group if in active group route
     if (activeRouteGroupId) {
       syncRouteNavigationStart({
         groupId: activeRouteGroupId,
-        route: routeCoordinates,
+        route: activeRoute,
         destination: destination,
         routeInfo: routeInfo,
       }).catch((err) => console.warn('Error syncing route start:', err.message));
@@ -4916,12 +4931,23 @@ useEffect(() => {
         {routeNodes.map((node, index) => {
           const isStop = node.type === 'stop';
           const stopNumber = routeNodes.slice(0, index + 1).filter((n) => n.type === 'stop').length;
+          const askRemoveNode = () => {
+            const isEs = languageCode === 'es';
+            setConfirmDialog({
+              title: isStop ? (node.label || `Parada ${stopNumber}`) : `${isEs ? 'Punto de paso' : 'Punt de pas'} ${index + 1}`,
+              message: isEs ? '¿Eliminar este punto de la ruta?' : 'Vols eliminar aquest punt de la ruta?',
+              cancelText: t.cancel,
+              confirmText: 'Eliminar',
+              isDestructive: true,
+              onConfirm: () => handleRemoveRouteNode(index),
+            });
+          };
           return (
-            <Marker key={`route-node-${index}-${node.latitude}-${node.longitude}`} coordinate={{ latitude: node.latitude, longitude: node.longitude }} anchor={{ x: 0.5, y: 0.5 }} title={isStop ? (node.label || `Parada ${stopNumber}`) : `Punt de pas ${index + 1}`} onPress={() => { const isEs = languageCode === 'es'; setConfirmDialog({ title: isStop ? (node.label || `Parada ${stopNumber}`) : (isEs ? 'Punto de paso' : 'Punt de pas'), message: isEs ? '¿Eliminar este punto de la ruta?' : 'Vols eliminar aquest punt de la ruta?', cancelText: t.cancel, confirmText: 'Eliminar', isDestructive: true, onConfirm: () => handleRemoveRouteNode(index) }); }}>
+            <Marker key={`route-node-${index}-${node.latitude}-${node.longitude}`} coordinate={{ latitude: node.latitude, longitude: node.longitude }} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={true} title={isStop ? (node.label || `Parada ${stopNumber}`) : `Punt de pas ${index + 1}`} onPress={askRemoveNode} onLongPress={askRemoveNode}>
               {isStop ? (
-                <View style={{ backgroundColor: '#151921', borderWidth: 2, borderColor: '#FFB300', borderRadius: 16, paddingHorizontal: 7, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 3 }}><Ionicons name="flag" size={13} color="#FFB300" /><Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>{stopNumber}</Text></View>
+                <View style={{ backgroundColor: '#151921', borderWidth: 2, borderColor: '#FFB300', borderRadius: 16, paddingHorizontal: 7, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 3 }}><Ionicons name="flag" size={13} color="#FFB300" /><Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>{index + 1}</Text></View>
               ) : (
-                <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#151921', borderWidth: 2, borderColor: '#00E676', alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#00E676' }} /></View>
+                <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#151921', borderWidth: 2, borderColor: '#00E676', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#00E676', fontWeight: '900', fontSize: 11 }}>{index + 1}</Text></View>
               )}
             </Marker>
           );
