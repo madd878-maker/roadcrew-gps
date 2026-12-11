@@ -1826,7 +1826,8 @@ function RoadCrewApp() {
         return segmentsIntersect(prevPt, coordinates, pA, pB);
       })();
 
-      if (lapTimer.phase === 'waiting' || lapTimer.phase === 'paused') {
+      if (lapTimer.phase === 'paused') return;
+      if (lapTimer.phase === 'waiting') {
         if (startDistanceMeters > CIRCUIT_START_RADIUS_METERS) {
           lapTimer.hasLeftStart = true;
         } else if (lapTimer.hasLeftStart && crossedFinishLine) {
@@ -4371,7 +4372,7 @@ useEffect(() => {
           gpsHz={gpsHz} lapSensorResetKey={lapSensorResetKey} telemetrySensorsEnabled={telemetrySensorsEnabled} onToggleTelemetrySensors={handleToggleTelemetrySensors} obdPanelEnabled={obdPanelEnabled} onToggleObdPanel={handleToggleObdPanel} obdSelectedMetrics={obdSelectedMetrics} obdUnits={obdUnits}
           onStatsChange={(st) => { sensorStatsRef.current = st; }} lapListTab={lapListTab} setLapListTab={setLapListTab}
           currentCoords={userLocation || location} circuitKey={matchCircuitKey(activeCircuit.name)}
-          onStopLapTimer={() => { const lt = activeCircuitTimerRef.current; if (!lt) return; if (circuitLapRunning) { const elapsed = lt.startedAt ? Date.now() - lt.startedAt : currentCircuitLapMs; lt.phase = "paused"; lt.pausedElapsedMs = elapsed; setCircuitLapRunning(false); setCurrentCircuitLapMs(elapsed); } else { const now = Date.now(); const carry = lt.pausedElapsedMs || 0; lt.phase = "running"; lt.isOutLap = true; lt.hasLeftStart = true; lt.startedAt = now - carry; lt.splitStartedAt = now; lt.pausedElapsedMs = 0; setCircuitLapRunning(true); } }}
+          circuitLapPhase={activeCircuitTimerRef.current?.phase || 'waiting'} onStopLapTimer={() => { const lt = activeCircuitTimerRef.current; if (!lt) return; if (circuitLapRunning) { lt.phase = 'paused'; lt.startedAt = 0; lt.pausedElapsedMs = 0; lt.splitTimes = []; lt.nextCheckpoint = 0; setCircuitLapRunning(false); setCurrentCircuitLapMs(0); setCurrentCircuitSplits([]); setActiveSplitIndex(0); } else { lt.phase = 'waiting'; lt.hasLeftStart = true; lt.startedAt = 0; lt.pausedElapsedMs = 0; lt.splitTimes = []; lt.nextCheckpoint = 0; setCircuitLapRunning(false); setCurrentCircuitLapMs(0); setCurrentCircuitSplits([]); setActiveSplitIndex(0); } }}
           onExit={() => handleExitCircuitScreen(true)} onShareLap={handleShareCircuitLap}
         />
       ) : (
