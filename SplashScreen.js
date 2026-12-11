@@ -20,6 +20,7 @@ export default function SplashScreen({ children }) {
         <Text style={[styles.title, { color: "#FFFFFF" }]}>ROAD</Text>
         <Text style={[styles.title, { color: "#00E676" }]}>CREW</Text>
       </View>
+      <Text style={{ color: "#E2E8F0", fontSize: 13, fontWeight: "800", letterSpacing: 6, marginTop: 2 }}>MOTORSPORT</Text>
       <Text style={styles.subtitle}>SOCIALCREW &amp; TRACKS</Text>
     </View>
   );

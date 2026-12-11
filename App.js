@@ -6390,9 +6390,12 @@ useEffect(() => {
                       accessible={false}
                     />
                   </View>
-                  <View style={{ flexDirection: "row", alignItems: "center" }}>
-                    <Text style={[styles.menuBrandTitle, isLandscape && { fontSize: 22, lineHeight: 24 }, { color: "#FFFFFF" }]}>ROAD</Text>
-                    <Text style={[styles.menuBrandTitle, isLandscape && { fontSize: 22, lineHeight: 24 }, { color: "#00E676" }]}>CREW</Text>
+                  <View style={{ alignItems: "flex-start" }}>
+                    <View style={{ flexDirection: "row", alignItems: "center" }}>
+                      <Text style={[styles.menuBrandTitle, isLandscape && { fontSize: 22, lineHeight: 24 }, { color: "#FFFFFF" }]}>ROAD</Text>
+                      <Text style={[styles.menuBrandTitle, isLandscape && { fontSize: 22, lineHeight: 24 }, { color: "#00E676" }]}>CREW</Text>
+                    </View>
+                    <Text style={{ color: "#E2E8F0", fontSize: isLandscape ? 9.5 : 11, fontWeight: "800", letterSpacing: 4.5, marginTop: 1 }}>MOTORSPORT</Text>
                   </View>
                 </View>
               ) : (
