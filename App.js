@@ -2588,9 +2588,9 @@ function RoadCrewApp() {
 
   const routeRequestRef = useRef(0);
   // Resolves to null when a newer route request superseded this one.
-  const planRoute = async (waypoints) => {
+  const planRoute = async (waypoints, planOpts = {}) => {
     const requestId = ++routeRequestRef.current;
-    const osrmRoute = await fetchOsrmRoute(waypoints, { avoidHighways, modeCorbes, heading: headingRef.current });
+    const osrmRoute = await fetchOsrmRoute(waypoints, { avoidHighways, modeCorbes, heading: headingRef.current, useHeading: Boolean(planOpts.useHeading) });
     if (requestId !== routeRequestRef.current) return null;
     if (osrmRoute) {
       setRouteInfo(osrmRoute);
@@ -2958,7 +2958,8 @@ function RoadCrewApp() {
             return !visitedWaypointKeysRef.current.has(wpKey) && getDistanceKm(position, n) * 1000 > 120;
           })
           .map((n) => ({ latitude: n.latitude, longitude: n.longitude }));
-        planRoute([position, ...pendingWaypoints, destination]).then((newRoute) => {
+        const cleanWaypoints = pendingWaypoints.filter((wp) => getDistanceKm(wp, destination) * 1000 > 120);
+        planRoute([position, ...cleanWaypoints, destination], { useHeading: true }).then((newRoute) => {
           if (!newRoute || newRoute.length < 2) return;
           setRouteCoordinates(newRoute);
           setNavigationRoute(newRoute);
