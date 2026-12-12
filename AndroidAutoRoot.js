@@ -77,7 +77,7 @@ export default function AndroidAutoRoot() {
             {[-1, 0, 1].map((dy) => [-1, 0, 1].map((dx) => {
               const tx = baseTx + dx, ty = baseTy + dy;
               return (
-                <Image key={`${tx}_${ty}`} source={{ uri: `https://${['a','basemaps','cartocdn','com'].join('.')}/rastertiles/voyager/${zoom}/${tx}/${ty}.png`, headers: { 'User-Agent': 'RoadCrewApp/1.0' } }}
+                <Image key={`${tx}_${ty}`} source={{ uri: `https://openstreetmap.org{zoom}/${tx}/${ty}.png`, headers: { 'User-Agent': 'RoadCrewApp/1.0' } }}
                   style={{ position: 'absolute', width: 256, height: 256, left: 266 - offX + dx * 256, top: 133 - offY + dy * 256, opacity: 0.85 }} />
               );
             }))}
