@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Image, LogBox, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Svg, { Circle, Polyline } from 'react-native-svg';
+import Svg, { Circle, Polyline, Text as SvgText } from 'react-native-svg';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { CatPointerView, ComicMissileView, DogPointerView, HudManeuverPointerView, MotoRiderPointerView, PacRiderPointerView, RallyDriftPointerView, UfoPointerView } from './AnimatedPointers';
 
@@ -17,6 +17,14 @@ function latLonToTile(lat, lon, z) {
   const y = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
   return { x, y };
 }
+
+const AA_I18N = {
+  ca: { freeGps: 'On vols anar?', trackMode: 'MODE CIRCUIT', mapBtn: 'MAPA', lap: 'VOLTA', onTrack: 'EN PISTA', pits: 'BOXES', inBox: 'EN BOX', waitStart: 'ESPERANT META', bestToday: 'MILLOR AVUI', crossFinish: 'Creua meta per referència', gCar: 'FORCES G COTXE', gBike: 'FORCES G · INCLIN.', lat: 'LATERAL', brake: 'FRENADA', accel: 'ACCEL', lean: 'INCLIN.', obdTitle: 'TELEMETRIA OBD2', obdWait: 'En espera OBD2', oilT: 'TEMP. OLI', coolT: 'TEMP. AIGUA', oilP: 'PRESS. OLI', boost: 'TURBO', volt: 'BATERIA', gas: txL.gas },
+  es: { freeGps: '¿Dónde quieres ir?', trackMode: 'MODO CIRCUITO', mapBtn: 'MAPA', lap: 'VUELTA', onTrack: 'EN PISTA', pits: 'BOXES', inBox: 'EN BOX', waitStart: 'ESPERANDO META', bestToday: 'MEJOR HOY', crossFinish: 'Cruza meta para referencia', gCar: 'FUERZAS G COCHE', gBike: 'FUERZAS G · INCLIN.', lat: 'LATERAL', brake: 'FRENADA', accel: 'ACEL', lean: 'INCLIN.', obdTitle: 'TELEMETRÍA OBD2', obdWait: 'En espera OBD2', oilT: 'TEMP. ACEITE', coolT: 'TEMP. AGUA', oilP: 'PRES. ACEITE', boost: 'TURBO', volt: 'BATERÍA', gas: txL.gas },
+  en: { freeGps: 'Where do you want to go?', trackMode: 'TRACK MODE', mapBtn: 'MAP', lap: 'LAP', onTrack: 'ON TRACK', pits: 'PITS', inBox: 'IN PITS', waitStart: 'WAITING START', bestToday: 'BEST TODAY', crossFinish: 'Cross finish for baseline', gCar: 'CAR G-FORCES', gBike: 'G-FORCES · LEAN', lat: 'LATERAL', brake: 'BRAKING', accel: 'ACCEL', lean: 'LEAN', obdTitle: 'OBD2 TELEMETRY', obdWait: 'Waiting OBD2', oilT: 'OIL TEMP', coolT: 'COOLANT', oilP: 'OIL PRESS', boost: 'BOOST', volt: 'BATTERY', gas: 'THROTTLE %' },
+  fr: { freeGps: 'Où voulez-vous aller ?', trackMode: 'MODE CIRCUIT', mapBtn: 'CARTE', lap: 'TOUR', onTrack: 'EN PISTE', pits: 'STANDS', inBox: 'AUX STANDS', waitStart: 'ATTENTE DÉPART', bestToday: 'MEILLEUR JOUR', crossFinish: 'Passez la ligne pour réf.', gCar: 'FORCES G AUTO', gBike: 'FORCES G · ANGLE', lat: 'LATÉRAL', brake: 'FREINAGE', accel: 'ACCÉL', lean: 'ANGLE', obdTitle: 'TÉLÉMÉTRIE OBD2', obdWait: 'Attente OBD2', oilT: 'TEMP. HUILE', coolT: 'TEMP. EAU', oilP: 'PRESS. HUILE', boost: 'TURBO', volt: 'BATTERIE', gas: 'GAZ %' },
+  de: { freeGps: 'Wohin möchtest du fahren?', trackMode: 'RENNSTRECKENMODUS', mapBtn: 'KARTE', lap: 'RUNDE', onTrack: 'AUF STRECKE', pits: 'BOX', inBox: 'IN DER BOX', waitStart: 'WARTE AUF START', bestToday: 'HEUTE BESTE', crossFinish: 'Ziellinie für Referenz', gCar: 'G-KRÄFTE AUTO', gBike: 'G-KRÄFTE · SCHRÄG', lat: 'SEITLICH', brake: 'BREMSEN', accel: 'BESCHL.', lean: 'SCHRÄGL.', obdTitle: 'OBD2 TELEMETRIE', obdWait: 'Warte OBD2', oilT: 'ÖLTEMP.', coolT: 'WASSER', oilP: 'ÖLDRUCK', boost: 'LADERDRUCK', volt: 'BATTERIE', gas: txL.gas },
+};
 
 export default function AndroidAutoRoot() {
   const bridge = global.__ROADCREW_AUTO__;
@@ -43,11 +51,7 @@ export default function AndroidAutoRoot() {
   }, [manualMode, st.activeCircuitName]);
 
   const lang = st.languageCode || 'ca';
-  const txL = lang === 'es'
-    ? { freeGps: 'GPS Libre · ROADCREW', trackMode: 'MODO CIRCUITO', mapBtn: 'MAPA', lap: 'VUELTA', onTrack: 'EN PISTA', pits: 'BOXES', crossFinish: 'Cruza meta para referencia', peakG: 'PICO G' }
-    : lang === 'en'
-      ? { freeGps: 'Free GPS · ROADCREW', trackMode: 'TRACK MODE', mapBtn: 'MAP', lap: 'LAP', onTrack: 'ON TRACK', pits: 'PITS', crossFinish: 'Cross finish for baseline', peakG: 'PEAK G' }
-      : { freeGps: 'GPS Lliure · ROADCREW', trackMode: 'MODE CIRCUIT', mapBtn: 'MAPA', lap: 'VOLTA', onTrack: 'EN PISTA', pits: 'BOXES', crossFinish: 'Creua meta per referència', peakG: 'PIC G' };
+  const txL = AA_I18N[lang] || AA_I18N.ca;
   const gSt = st.sensorStats || {};
   const peakG = Number(gSt.peakTotalG ?? gSt.maxG ?? 0).toFixed(2);
   const leanDeg = Math.round(Math.abs(Number(gSt.maxLeanDeg ?? gSt.leanAngleDeg ?? 0)));
@@ -73,9 +77,20 @@ export default function AndroidAutoRoot() {
     if (ptr === 'cat') return <CatPointerView speedKmh={spd} size={54} />;
     if (ptr === 'dog') return <DogPointerView speedKmh={spd} size={54} />;
     if (ptr.startsWith('missile')) return <ComicMissileView speedKmh={spd} size={56} variant={ptr} />;
-    return <HudManeuverPointerView styleType={ptr === 'hud_road' ? 'road' : 'neon'} iconName={st.stepIcon || 'navigation'} distanceM={distM} hasRoute={Boolean(st.destinationLabel)} heading={loc.heading || 0} speedKmh={spd} speedLimitKmh={limit || null} size={58} />;
+    return <HudManeuverPointerView styleType={ptr === 'hud_road' ? 'road' : 'neon'} iconName={st.stepIcon || 'navigation'} distanceM={distM} hasRoute={hasActiveRoute} heading={0} speedKmh={spd} speedLimitKmh={limit || null} size={58} />;
   };
 
+  const hasActiveRoute = Boolean(st.destinationLabel) || route.length > 1;
+  let routeBearing = Number(loc.heading) || 0;
+  if (hasActiveRoute && (!Number.isFinite(Number(loc.heading)) || Number(loc.heading) === 0) && route.length >= 2) {
+    const p1 = route[0], p2 = route[1];
+    const dLon = ((p2.longitude - p1.longitude) * Math.PI) / 180;
+    const lat1 = (p1.latitude * Math.PI) / 180, lat2 = (p2.latitude * Math.PI) / 180;
+    const y = Math.sin(dLon) * Math.cos(lat2);
+    const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+    routeBearing = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  }
+  const mapRotateDeg = hasActiveRoute ? -routeBearing : 0;
   const zoom = 15;
   const centerTile = latLonToTile(loc.latitude, loc.longitude, zoom);
   const baseTx = Math.floor(centerTile.x), baseTy = Math.floor(centerTile.y);
@@ -89,16 +104,30 @@ export default function AndroidAutoRoot() {
     <View style={s.box}>
       {mode === 'gps' ? (
         <>
-          <View style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${(Boolean(st.destinationLabel) || route.length > 1) ? -(loc.heading || 0) : 0}deg` }] }]}>
+          <View style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${mapRotateDeg}deg` }] }]}>
             {[-1, 0, 1].map((dy) => [-1, 0, 1].map((dx) => {
               const tx = baseTx + dx, ty = baseTy + dy;
               return (
-                <Image key={`${tx}_${ty}`} source={{ uri: `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${zoom}/${ty}/${tx}`, headers: { 'User-Agent': 'RoadCrewApp/1.0' } }}
-                  style={{ position: 'absolute', width: 256, height: 256, left: 266 - offX + dx * 256, top: 133 - offY + dy * 256, opacity: 0.85 }} />
+                <React.Fragment key={`${tx}_${ty}`}>
+                  <Image source={{ uri: `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${zoom}/${ty}/${tx}`, headers: { 'User-Agent': 'RoadCrewApp/1.0' } }}
+                    style={{ position: 'absolute', width: 256, height: 256, left: 266 - offX + dx * 256, top: 133 - offY + dy * 256, opacity: 0.96 }} />
+                  <Image source={{ uri: `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/${zoom}/${ty}/${tx}`, headers: { 'User-Agent': 'RoadCrewApp/1.0' } }}
+                    style={{ position: 'absolute', width: 256, height: 256, left: 266 - offX + dx * 256, top: 133 - offY + dy * 256, opacity: 0.92 }} />
+                </React.Fragment>
               );
             }))}
             <Svg width={533} height={266} style={StyleSheet.absoluteFill}>
               {route.length > 1 && st.location && <Polyline points={route.slice(0, 80).map((p) => { const pt = projectPt(p.latitude, p.longitude); return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`; }).join(' ')} fill="none" stroke="#00E676" strokeWidth="5" strokeLinecap="round" />}
+              {(Array.isArray(st.nearbyRadars) ? st.nearbyRadars : []).map((r, i) => {
+                if (!Number.isFinite(r?.latitude) || !st.location) return null;
+                const pt = projectPt(r.latitude, r.longitude);
+                return (
+                  <React.Fragment key={r.id || `rad-${i}`}>
+                    <Circle cx={pt.x} cy={pt.y} r="10" fill="#FFFFFF" stroke="#E53935" strokeWidth="3" />
+                    {r.limit ? <SvgText x={pt.x} y={pt.y + 3} fill="#111111" fontSize="8" fontWeight="bold" textAnchor="middle">{String(r.limit)}</SvgText> : null}
+                  </React.Fragment>
+                );
+              })}
               {hazards.map((h, i) => {
                 if (!Number.isFinite(h?.latitude) || !st.location) return null;
                 const pt = projectPt(h.latitude, h.longitude);
@@ -116,12 +145,31 @@ export default function AndroidAutoRoot() {
             <TouchableOpacity onPress={() => setManualMode('circuit')} style={[s.sqBtn, { borderColor: '#00E676' }]}><Ionicons name="stopwatch-outline" size={17} color="#00E676" /></TouchableOpacity>
           </View>
 
-          {(st.radarAlert || st.nextInstruction) && (
+          {st.sectionRadarStatus ? (
+            <View style={[s.navBox, { borderColor: '#FF5252', backgroundColor: 'rgba(26,12,16,0.96)', justifyContent: 'space-between' }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+                <MaterialCommunityIcons name="radar" size={22} color="#FF5252" />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#FF5252', fontSize: 10, fontWeight: '900' }} numberOfLines={1}>⚠️ {st.sectionRadarStatus.road || 'RADAR TRAM'}</Text>
+                  <Text style={{ color: '#CBD5E1', fontSize: 11, fontWeight: '800' }}>
+                    {Number(st.sectionRadarStatus.remainingKm) > 1
+                      ? `${Number(st.sectionRadarStatus.remainingKm).toFixed(2)} km`
+                      : `${Math.round((Number(st.sectionRadarStatus.remainingKm) || 0) * 1000)} m`}
+                  </Text>
+                </View>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={{ color: (Number(st.sectionRadarStatus.averageKmh) > Number(st.sectionRadarStatus.limit)) ? '#FF5252' : '#00E676', fontSize: 16, fontWeight: '900', fontFamily: 'monospace' }}>
+                  {st.sectionRadarStatus.averageKmh ?? 0} <Text style={{ fontSize: 10 }}>km/h</Text>
+                </Text>
+              </View>
+            </View>
+          ) : (st.radarAlert || st.nextInstruction) ? (
             <View style={s.navBox}>
               <MaterialCommunityIcons name={st.radarAlert ? 'radar' : (st.stepIcon || 'navigation')} size={22} color={st.radarAlert ? '#FF5252' : '#00E676'} />
-              <Text style={st.navTxt} numberOfLines={3}>{st.radarAlert || `${distTxt ? `${distTxt} · ` : ''}${st.nextInstruction}`}</Text>
+              <Text style={s.navTxt} numberOfLines={3}>{st.radarAlert || `${distTxt ? `${distTxt} · ` : ''}${st.nextInstruction}`}</Text>
             </View>
-          )}
+          ) : null}
 
           <View style={s.speedBottomLeft}>
             {limit > 0 && <View style={s.limitSign}><Text style={s.limitTxt}>{limit}</Text></View>}
@@ -152,11 +200,11 @@ export default function AndroidAutoRoot() {
                       <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 10 }}>{txL.lap} {Math.max(1, st.circuitLapCount || (st.circuitLapRunning ? 1 : 0))}</Text>
                     </View>
                     <TouchableOpacity onPress={() => fire('toggleLapTimer')} style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: st.circuitLapRunning ? '#FFB300' : '#00E676', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
-                      <Text style={{ color: st.circuitLapRunning ? '#FFB300' : '#00E676', fontSize: 9.5, fontWeight: '900' }}>{st.circuitLapRunning ? `⏸ ${txL.onTrack}` : st.circuitLapPhase === 'paused' ? '▶ EN BOX' : (lang === 'es' ? '▶ ESPERANDO META' : lang === 'en' ? '▶ WAITING START' : '▶ ESPERANT META')}</Text>
+                      <Text style={{ color: st.circuitLapRunning ? '#FFB300' : '#00E676', fontSize: 9.5, fontWeight: '900' }}>{st.circuitLapRunning ? `⏸ ${txL.onTrack}` : st.circuitLapPhase === 'paused' ? `▶ ${txL.inBox}` : `▶ ${txL.waitStart}`}</Text>
                     </TouchableOpacity>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ color: '#8A94A6', fontSize: 8.5, fontWeight: '800' }}>{lang === 'es' ? 'MEJOR HOY' : lang === 'en' ? 'BEST TODAY' : 'MILLOR AVUI'}</Text>
+                    <Text style={{ color: '#8A94A6', fontSize: 8.5, fontWeight: '800' }}>{txL.bestToday}</Text>
                     <Text style={{ color: '#00E676', fontSize: 11.5, fontWeight: '900', fontFamily: 'monospace' }}>{bestMs > 0 ? fmtLap(bestMs) : '--:--.--'}</Text>
                   </View>
                 </View>
@@ -176,20 +224,20 @@ export default function AndroidAutoRoot() {
 
               <View style={{ backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#252C3A', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 5 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
-                  <Text style={{ color: '#00E676', fontSize: 9, fontWeight: '900' }}>{(st.vehicleType === 'cotxe' || st.vehicleType === 'car') ? (lang === 'es' ? '🏎️ FUERZAS G COCHE' : '🏎️ FORCES G COTXE') : (lang === 'es' ? '🏍️ FUERZAS G · INCLIN.' : '🏍️ FORCES G · INCLIN.')}</Text>
+                  <Text style={{ color: '#00E676', fontSize: 9, fontWeight: '900' }}>{(st.vehicleType === 'cotxe' || st.vehicleType === 'car') ? `🏎️ ${txL.gCar}` : `🏍️ ${txL.gBike}`}</Text>
                   <Text style={{ color: '#CBD5E1', fontSize: 8.5, fontWeight: '800' }}>🛰️ GPS {st.gpsHz || 1} Hz</Text>
                 </View>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
-                  <View style={{ alignItems: 'center' }}><Text style={{ color: '#8A94A6', fontSize: 8, fontWeight: '800' }}>LATERAL</Text><Text style={{ color: '#00E676', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{Number(gSt.lateralG ?? 0).toFixed(2)}G</Text></View>
-                  <View style={{ alignItems: 'center' }}><Text style={{ color: '#8A94A6', fontSize: 8, fontWeight: '800' }}>FRENADA</Text><Text style={{ color: '#00E676', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{Math.max(0, -(Number(gSt.longitudinalG) || 0)).toFixed(2)}G</Text></View>
-                  <View style={{ alignItems: 'center' }}><Text style={{ color: '#8A94A6', fontSize: 8, fontWeight: '800' }}>{(st.vehicleType === 'cotxe' || st.vehicleType === 'car') ? 'ACCEL' : 'INCLIN.'}</Text><Text style={{ color: '#00E676', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{(st.vehicleType === 'cotxe' || st.vehicleType === 'car') ? `${Math.max(0, Number(gSt.longitudinalG) || 0).toFixed(2)}G` : `${leanDeg}°`}</Text></View>
+                  <View style={{ alignItems: 'center' }}><Text style={{ color: '#8A94A6', fontSize: 8, fontWeight: '800' }}>{txL.lat}</Text><Text style={{ color: '#00E676', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{Number(gSt.lateralG ?? 0).toFixed(2)}G</Text></View>
+                  <View style={{ alignItems: 'center' }}><Text style={{ color: '#8A94A6', fontSize: 8, fontWeight: '800' }}>{txL.brake}</Text><Text style={{ color: '#00E676', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{Math.max(0, -(Number(gSt.longitudinalG) || 0)).toFixed(2)}G</Text></View>
+                  <View style={{ alignItems: 'center' }}><Text style={{ color: '#8A94A6', fontSize: 8, fontWeight: '800' }}>{(st.vehicleType === 'cotxe' || st.vehicleType === 'car') ? txL.accel : txL.lean}</Text><Text style={{ color: '#00E676', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{(st.vehicleType === 'cotxe' || st.vehicleType === 'car') ? `${Math.max(0, Number(gSt.longitudinalG) || 0).toFixed(2)}G` : `${leanDeg}°`}</Text></View>
                 </View>
               </View>
             </View>
             <View style={{ flex: 1.08, backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#252C3A', borderRadius: 14, padding: 8, justifyContent: 'space-between' }}>
-              <View style={s.row}><Text style={{ color: '#CBD5E1', fontSize: 9.5, fontWeight: '900' }}>🔌 {lang === 'es' ? 'TELEMETRÍA OBD2' : 'TELEMETRIA OBD2'}</Text><Text style={{ color: '#FFB300', fontSize: 8.5, fontWeight: '800' }}>{lang === 'es' ? 'En espera OBD2' : 'En espera OBD2'}</Text></View>
+              <View style={s.row}><Text style={{ color: '#CBD5E1', fontSize: 9.5, fontWeight: '900' }}>🔌 {txL.obdTitle}</Text><Text style={{ color: '#FFB300', fontSize: 8.5, fontWeight: '800' }}>{txL.obdWait}</Text></View>
               <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 5 }}>
-                {[{ l: lang === 'es' ? 'TEMP. ACEITE' : 'TEMP. OLI', v: st.obdLive?.oilT ?? '--', u: '°C' }, { l: lang === 'es' ? 'TEMP. AGUA' : 'TEMP. AIGUA', v: st.obdLive?.coolT ?? '--', u: '°C' }, { l: lang === 'es' ? 'PRES. ACEITE' : 'PRESS. OLI', v: st.obdLive?.oilP ?? '--', u: 'bar' }, { l: 'TURBO', v: st.obdLive?.boost ?? '--', u: 'bar' }, { l: lang === 'es' ? 'BATERÍA' : 'BATERIA', v: st.obdLive?.volt ?? '--', u: 'V' }, { l: 'GAS %', v: st.obdLive?.throttle ?? '--', u: '%' }].map((it, idx) => (
+                {[{ l: txL.oilT, v: st.obdLive?.oilT ?? '--', u: '°C' }, { l: txL.coolT, v: st.obdLive?.coolT ?? '--', u: '°C' }, { l: txL.oilP, v: st.obdLive?.oilP ?? '--', u: 'bar' }, { l: 'TURBO', v: st.obdLive?.boost ?? '--', u: 'bar' }, { l: txL.volt, v: st.obdLive?.volt ?? '--', u: 'V' }, { l: txL.gas, v: st.obdLive?.throttle ?? '--', u: '%' }].map((it, idx) => (
                   <View key={idx} style={{ width: '48%', height: '30%', backgroundColor: '#0E1218', borderWidth: 1, borderColor: '#252C3A', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
                     <Text style={{ color: '#8A94A6', fontSize: 7.5, fontWeight: '800' }}>{it.l}</Text>
                     <Text style={{ color: '#CBD5E1', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{it.v} <Text style={{ fontSize: 9.5, color: '#94A3B8' }}>{it.u}</Text></Text>

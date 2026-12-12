@@ -2219,7 +2219,28 @@ function RoadCrewApp() {
   // Resolves to null when a newer route request superseded this one.
   const planRoute = async (waypoints, planOpts = {}) => {
     const requestId = ++routeRequestRef.current;
-    const osrmRoute = await fetchOsrmRoute(waypoints, { avoidHighways, modeCorbes, heading: headingRef.current, useHeading: Boolean(planOpts.useHeading) });
+    let effectiveHeading = Number.isFinite(headingRef.current) ? headingRef.current : null;
+    let effectiveWaypoints = Array.isArray(waypoints) ? [...waypoints] : waypoints;
+    if (planOpts.useHeading && Array.isArray(effectiveWaypoints) && effectiveWaypoints.length >= 2) {
+      const p0 = effectiveWaypoints[0];
+      const prevSample = latestGpsSampleRef.current;
+      if (effectiveHeading === null && prevSample && validCoordinate(prevSample) && getDistanceKm(prevSample, p0) * 1000 > 5) {
+        const dLon = ((p0.longitude - prevSample.longitude) * Math.PI) / 180;
+        const lat1 = (prevSample.latitude * Math.PI) / 180;
+        const lat2 = (p0.latitude * Math.PI) / 180;
+        const y = Math.sin(dLon) * Math.cos(lat2);
+        const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+        effectiveHeading = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+      }
+      if (Number.isFinite(effectiveHeading) && effectiveHeading >= 0 && effectiveHeading <= 360) {
+        // Projectem el punt inicial 35m en el sentit de la marxa perquè no enganxi el carril contrari
+        const rad = (effectiveHeading * Math.PI) / 180;
+        const dLat = (35 * Math.cos(rad)) / 111320;
+        const dLon = (35 * Math.sin(rad)) / (111320 * Math.max(0.2, Math.cos((p0.latitude * Math.PI) / 180)));
+        effectiveWaypoints[0] = { latitude: p0.latitude + dLat, longitude: p0.longitude + dLon };
+      }
+    }
+    const osrmRoute = await fetchOsrmRoute(effectiveWaypoints, { avoidHighways, modeCorbes, heading: effectiveHeading, useHeading: Boolean(planOpts.useHeading) });
     if (requestId !== routeRequestRef.current) return null;
     if (osrmRoute) {
       setRouteInfo(osrmRoute);
@@ -4239,6 +4260,10 @@ function RoadCrewApp() {
       hazard: () => handleHazardAlert('hazard'),
       emergency: handleEmergencyAlert,
       fuel: () => (destination ? handleFuelStop() : Alert.alert(t.fuel, t.longRoute)),
+      navigateToPlace: async (place) => {
+        if (!place) return;
+        await applySearchedPlace(place);
+      },
       toggleLapTimer: () => {
         const lt = activeCircuitTimerRef.current;
         if (!lt) return;
@@ -4273,8 +4298,15 @@ function RoadCrewApp() {
       destinationLabel: destinationLabel || '',
       nextInstruction: nextStep?.instruction || '',
       nextStepDistanceM,
-      radarAlert: sectionRadarStatus?.title || '',
+      radarAlert: sectionRadarStatus ? `${t.sectionRadar || 'Radar de tram'} (${sectionRadarStatus.road || ''}) · ${sectionRadarStatus.averageKmh ?? 0} km/h` : '',
+      sectionRadarStatus: sectionRadarStatus || null,
       speedLimitKmh: sectionRadarStatus?.limit || null,
+      nearbyRadars: (location && typeof showSpeedCameras !== 'undefined' ? showSpeedCameras : true)
+        ? [...(Array.isArray(radarsSincronitzats) ? radarsSincronitzats : []), ...(Array.isArray(SECTION_RADARS) ? SECTION_RADARS : [])]
+            .filter((r) => Number.isFinite(Number(r?.latitude)) && Number.isFinite(Number(r?.longitude)) && location && Math.abs(Number(r.latitude) - location.latitude) < 0.25 && Math.abs(Number(r.longitude) - location.longitude) < 0.25)
+            .slice(0, 30)
+            .map((r, i) => ({ id: r.id || `r-${i}`, latitude: Number(r.latitude), longitude: Number(r.longitude), limit: r.limit || r.speedLimit || '', type: r.type || 'fixed' }))
+        : [],
       pointerIcon: pointerIcon || 'hud_neon',
       stepIcon: nextStep ? getStepIcon(nextStep) : 'navigation',
       activeCircuitName: activeCircuit?.name || '',

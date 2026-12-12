@@ -138,10 +138,13 @@ async function requestValhallaRoute(waypoints, { avoidHighways = false, modeCorb
   return { coordinates, steps, distanceMeters, durationSeconds };
 }
 
-async function requestOsrmFallback(waypoints, { avoidHighways = false, signal } = {}) {
+async function requestOsrmFallback(waypoints, { avoidHighways = false, useHeading = false, heading = null, signal } = {}) {
   const path = waypoints.map(({ longitude, latitude }) => `${longitude},${latitude}`).join(';');
   const params = new URLSearchParams({ overview: 'full', geometries: 'geojson', steps: 'true' });
   if (avoidHighways) params.set('exclude', 'motorway');
+  if (useHeading && Number.isFinite(heading) && heading >= 0 && heading <= 360) {
+    params.set('bearings', [`${Math.round(heading) % 360},45`, ...waypoints.slice(1).map(() => '')].join(';'));
+  }
   const response = await fetch(`${OSRM_BASE}/route/v1/driving/${path}?${params.toString()}`, { signal });
   if (!response.ok) throw new Error(`OSRM HTTP ${response.status}`);
   const data = await response.json();

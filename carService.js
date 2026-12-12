@@ -53,6 +53,71 @@ function createCarPlayAdapter() {
   };
 }
 
+const SEARCH_HINTS = {
+  ca: 'On vols anar?',
+  es: '¿Dónde quieres ir?',
+  en: 'Where do you want to go?',
+  fr: 'Où voulez-vous aller ?',
+  de: 'Wohin möchtest du fahren?',
+};
+
+function openAndroidAutoSearch() {
+  try {
+    const AutoPlay = require('@iternio/react-native-auto-play');
+    const { searchPlaces } = require('./geocoding');
+    if (!AutoPlay?.SearchTemplate) return;
+    const lang = autoState.languageCode || 'ca';
+    const hint = SEARCH_HINTS[lang] || SEARCH_HINTS.ca;
+    let debounceTimer = null;
+    let lastMatches = [];
+
+    const searchTpl = new AutoPlay.SearchTemplate({
+      title: hint,
+      searchHint: hint,
+      results: { type: 'default', items: [] },
+      onSearchTextChanged: (text) => {
+        if (debounceTimer) clearTimeout(debounceTimer);
+        const q = String(text || '').trim();
+        if (q.length < 2) {
+          searchTpl.updateSearchResults({ type: 'default', items: [] });
+          return;
+        }
+        debounceTimer = setTimeout(async () => {
+          try {
+            const matches = await searchPlaces(q, { near: autoState.location, languageCode: lang });
+            lastMatches = Array.isArray(matches) ? matches.slice(0, 8) : [];
+            searchTpl.updateSearchResults({
+              type: 'default',
+              items: lastMatches.map((m, idx) => ({
+                title: m.shortName || m.name || `Destí ${idx + 1}`,
+                detailedText: m.name || '',
+                onPress: () => {
+                  try { searchTpl.popTemplate?.(); } catch {}
+                  autoActions?.navigateToPlace?.(m);
+                },
+              })),
+            });
+          } catch {}
+        }, 450);
+      },
+      onSearchTextSubmitted: async (text) => {
+        const q = String(text || '').trim();
+        if (!q) return;
+        try {
+          const matches = lastMatches.length > 0 ? lastMatches : await searchPlaces(q, { near: autoState.location, languageCode: lang });
+          if (Array.isArray(matches) && matches[0]) {
+            try { searchTpl.popTemplate?.(); } catch {}
+            autoActions?.navigateToPlace?.(matches[0]);
+          }
+        } catch {}
+      },
+    });
+    searchTpl.pushTemplate?.();
+  } catch (e) {
+    console.warn('AndroidAuto SearchTemplate error:', e?.message || e);
+  }
+}
+
 function createAndroidAutoAdapter() {
   let mapTemplate = null;
   let rootSet = false;
@@ -84,6 +149,8 @@ function createAndroidAutoAdapter() {
             else if (y >= 48 && y < 90) triggerAutoAction('roadwork');
             else if (y >= 90 && y < 132) triggerAutoAction('hazard');
             else if (y >= 132 && y < 180) bridge?.toggleMode?.();
+          } else if (y >= 195 && x >= 82) {
+            openAndroidAutoSearch();
           }
         },
       });
