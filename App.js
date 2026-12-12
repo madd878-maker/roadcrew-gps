@@ -1103,8 +1103,8 @@ function RoadCrewApp() {
     mapRef.current.animateCamera(
       {
         center: target,
-        heading: headingUpRef.current && headingRef.current !== null ? headingRef.current : 0,
-        pitch: headingUpRef.current ? (isNavigating ? 45 : 35) : 0,
+        heading: isNavigating && headingRef.current !== null ? headingRef.current : 0,
+        pitch: isNavigating ? 45 : 0,
         zoom: isNavigating ? 17 : 15,
       },
       { duration: 600 },
@@ -2060,8 +2060,8 @@ function RoadCrewApp() {
               mapRef.current.animateCamera(
                 {
                   center: updatedLocation,
-                  heading: headingUpRef.current && headingRef.current !== null ? headingRef.current : 0,
-                  pitch: headingUpRef.current ? (isNavigating ? 45 : 35) : 0,
+                  heading: isNavigating && headingRef.current !== null ? headingRef.current : 0,
+                  pitch: isNavigating ? 45 : 0,
                   zoom: isNavigating ? 17 : 15,
                 },
                 { duration: 950 },
@@ -2482,7 +2482,7 @@ function RoadCrewApp() {
       syncRouteNavigationStop(activeRouteGroupId).catch((err) => console.warn('Error syncing route stop:', err.message));
     }
     
-    mapRef.current?.animateCamera({ center: location, heading: headingUpRef.current ? (headingRef.current ?? 0) : 0, pitch: headingUpRef.current ? 35 : 0, zoom: 15 }, { duration: 500 });
+    mapRef.current?.animateCamera({ center: location, heading: 0, pitch: 0, zoom: 15 }, { duration: 500 });
   };
 
   const handleTogglePauseRoute = () => {
@@ -4278,6 +4278,12 @@ function RoadCrewApp() {
       pointerIcon: pointerIcon || 'hud_neon',
       stepIcon: nextStep ? getStepIcon(nextStep) : 'navigation',
       activeCircuitName: activeCircuit?.name || '',
+      languageCode: languageCode || 'ca',
+      telemetrySensorsEnabled: Boolean(telemetrySensorsEnabled),
+      sensorStats: sensorStatsRef.current || null,
+      obdPanelEnabled: Boolean(obdPanelEnabled),
+      obdSelectedMetrics: obdSelectedMetrics || [],
+      obdUnits: obdUnits || {},
       circuitLapRunning,
       circuitLapCount,
       currentCircuitLapMs,
@@ -4812,8 +4818,8 @@ useEffect(() => {
             mapRef.current?.animateCamera(
               {
                 center: userLocation,
-                heading: headingUpRef.current && headingRef.current !== null ? headingRef.current : 0,
-                pitch: headingUpRef.current ? (navigationActive ? 45 : 35) : 0,
+                heading: navigationActive && headingRef.current !== null ? headingRef.current : 0,
+                pitch: navigationActive ? 45 : 0,
                 zoom: navigationActive ? 17 : 15,
               },
               { duration: 500 },

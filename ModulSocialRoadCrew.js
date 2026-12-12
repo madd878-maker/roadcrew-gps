@@ -2109,7 +2109,7 @@ export default function ModulSocialRoadCrew({
                     return (
                       <View key={`pg-${v.id || vIdx}`} style={{ backgroundColor: '#181E29', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#252C3A', gap: 8 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          <MaterialCommunityIcons name={v.type === 'car' || v.type === 'cotxe' ? 'car-outline' : 'motorbike'} size={22} color="#00E676" />
+                          <MaterialCommunityIcons name={['car', 'cotxe', 'coche', 'auto', '4x4'].includes(String(v.type || '').trim().toLowerCase()) ? 'car-outline' : 'motorbike'} size={22} color="#00E676" />
                           <View style={{ flex: 1 }}>
                             <Text style={{ color: '#FFF', fontSize: 15.5, fontWeight: '900' }}>{(v.alias || '').trim() || v.name || `Vehicle ${vIdx + 1}`}</Text>
                             {!!((v.alias && v.name) || v.specs) && <Text style={{ color: '#94A3B8', fontSize: 12, marginTop: 1 }}>{[(v.alias ? v.name : ''), v.specs].filter(Boolean).join(' · ')}</Text>}

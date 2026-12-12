@@ -19,16 +19,12 @@ export default function VehicleFormModal({ vehicleFormModal, setVehicleFormModal
       const urls = [];
       for (const a of res.assets) {
         if (!a?.uri) continue;
-        let finalUrl = null;
-        try { finalUrl = await uploadVehiclePhoto(vehicleFormModal.id, a.uri); } catch {}
-        if (!finalUrl && FileSystem.documentDirectory) {
-          try {
-            const dest = `${FileSystem.documentDirectory}garage_${vehicleFormModal.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.jpg`;
-            await FileSystem.copyAsync({ from: a.uri, to: dest });
-            finalUrl = dest;
-          } catch {}
+        try {
+          const finalUrl = await uploadVehiclePhoto(vehicleFormModal.id, a.uri);
+          if (finalUrl) urls.push(finalUrl);
+        } catch (err) {
+          Alert.alert('Galeria', err?.message || 'Error pujant la foto al núvol.');
         }
-        if (finalUrl) urls.push(finalUrl);
       }
       if (urls.length > 0) {
         setVehicleFormModal((p) => {

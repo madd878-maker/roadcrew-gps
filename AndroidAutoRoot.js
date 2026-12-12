@@ -42,6 +42,15 @@ export default function AndroidAutoRoot() {
     }
   }, [manualMode, st.activeCircuitName]);
 
+  const lang = st.languageCode || 'ca';
+  const txL = lang === 'es'
+    ? { freeGps: 'GPS Libre · ROADCREW', trackMode: 'MODO CIRCUITO', mapBtn: 'MAPA', lap: 'VUELTA', onTrack: 'EN PISTA', pits: 'BOXES', crossFinish: 'Cruza meta para referencia', peakG: 'PICO G' }
+    : lang === 'en'
+      ? { freeGps: 'Free GPS · ROADCREW', trackMode: 'TRACK MODE', mapBtn: 'MAP', lap: 'LAP', onTrack: 'ON TRACK', pits: 'PITS', crossFinish: 'Cross finish for baseline', peakG: 'PEAK G' }
+      : { freeGps: txL.freeGps, trackMode: txL.trackMode, mapBtn: 'MAPA', lap: 'VOLTA', onTrack: 'EN PISTA', pits: 'BOXES', crossFinish: 'Creua meta per referència', peakG: 'PIC G' };
+  const gSt = st.sensorStats || {};
+  const peakG = Number(gSt.peakTotalG ?? gSt.maxG ?? 0).toFixed(2);
+  const leanDeg = Math.round(Math.abs(Number(gSt.maxLeanDeg ?? gSt.leanAngleDeg ?? 0)));
   const mode = manualMode || (st.activeCircuitName ? 'circuit' : 'gps');
   const loc = st.location || { latitude: 41.3851, longitude: 2.1734, heading: 0 };
   const route = Array.isArray(st.routeCoordinates) ? st.routeCoordinates : [];
@@ -80,7 +89,7 @@ export default function AndroidAutoRoot() {
     <View style={s.box}>
       {mode === 'gps' ? (
         <>
-          <View style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${-(loc.heading || 0)}deg` }] }]}>
+          <View style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${(Boolean(st.destinationLabel) || route.length > 1) ? -(loc.heading || 0) : 0}deg` }] }]}>
             {[-1, 0, 1].map((dy) => [-1, 0, 1].map((dx) => {
               const tx = baseTx + dx, ty = baseTy + dy;
               return (
@@ -121,22 +130,22 @@ export default function AndroidAutoRoot() {
 
           <View style={s.searchBottomBar}>
             <Ionicons name={st.destinationLabel ? 'navigate' : 'search'} size={17} color="#00E676" />
-            <Text style={s.searchTxt} numberOfLines={1}>{st.destinationLabel || 'GPS Lliure · ROADCREW'}</Text>
+            <Text style={s.searchTxt} numberOfLines={1}>{st.destinationLabel || txL.freeGps}</Text>
           </View>
         </>
       ) : (
         <View style={s.cBox}>
-          <View style={s.row}><Text style={s.w}>ROAD<Text style={s.g}>CREW</Text> · 🏁 {st.activeCircuitName || 'MODE CIRCUIT'}</Text><TouchableOpacity onPress={() => setManualMode('gps')} style={s.pill}><Text style={s.pillT}>🗺️ MAPA</Text></TouchableOpacity></View>
+          <View style={s.row}><Text style={s.w}>ROAD<Text style={s.g}>CREW</Text> · 🏁 {st.activeCircuitName || txL.trackMode}</Text><TouchableOpacity onPress={() => setManualMode('gps')} style={s.pill}><Text style={s.pillT}>🗺️ {txL.mapBtn}</Text></TouchableOpacity></View>
           <View style={{ flex: 1, flexDirection: 'row', gap: 10, marginTop: 8 }}>
             <View style={s.lapCard}>
-              <View style={s.row}><Text style={s.sub}>VOLTA {st.circuitLapCount || 1}</Text><Text style={{ color: st.circuitLapRunning ? '#00E676' : '#FFD600', fontWeight: '900', fontSize: 12 }}>{st.circuitLapRunning ? '● EN PISTA' : '⏸️ BOXES'}</Text></View>
+              <View style={s.row}><Text style={s.sub}>{txL.lap} {st.circuitLapCount || 1}</Text><Text style={{ color: st.circuitLapRunning ? '#00E676' : '#FFD600', fontWeight: '900', fontSize: 12 }}>{st.circuitLapRunning ? `● ${txL.onTrack}` : `⏸️ ${txL.pits}`}</Text></View>
               <Text style={s.bigT}>{fmtLap(curMs)}</Text>
               <View style={[s.deltaStrip, { backgroundColor: delta <= 0 ? 'rgba(0,230,118,0.18)' : 'rgba(255,59,48,0.2)', borderColor: delta <= 0 ? '#00E676' : '#FF3B30' }]}>
-                <Text style={{ color: delta <= 0 ? '#00E676' : '#FF5252', fontWeight: '900', fontSize: 13 }}>{bestMs > 0 ? `${delta <= 0 ? '-' : '+'}${(Math.abs(delta) / 1000).toFixed(2)}s vs Millor (${fmtLap(bestMs)})` : 'Creua meta per marcar referència'}</Text>
+                <Text style={{ color: delta <= 0 ? '#00E676' : '#FF5252', fontWeight: '900', fontSize: 13 }}>{bestMs > 0 ? `${delta <= 0 ? '-' : '+'}${(Math.abs(delta) / 1000).toFixed(2)}s vs Millor (${fmtLap(bestMs)})` : txL.crossFinish}</Text>
               </View>
             </View>
             <View style={{ width: 112, gap: 8 }}>
-              <View style={[s.lapCard, { alignItems: 'center', borderColor: '#00E676' }]}><Text style={s.spdV}>{spd}</Text><Text style={s.spdU}>KM/H</Text></View>
+              <View style={[s.lapCard, { alignItems: 'center', borderColor: '#00E676', paddingVertical: 6 }]}><Text style={s.spdV}>{spd}</Text><Text style={s.spdU}>KM/H</Text><Text style={{ color: '#00E676', fontSize: 10, fontWeight: '900', marginTop: 4 }}>{txL.peakG} {peakG}G · {leanDeg}°</Text></View>
               {st.activeCircuitName ? <TouchableOpacity onPress={() => fire('toggleLapTimer')} style={[s.sqBtn, { width: '100%', borderColor: st.circuitLapRunning ? '#FFD600' : '#00E676' }]}><Text style={{ color: st.circuitLapRunning ? '#FFD600' : '#00E676', fontWeight: '900', fontSize: 12 }}>{st.circuitLapRunning ? '⏸️ BOXES' : '▶️ PISTA'}</Text></TouchableOpacity> : null}
             </View>
           </View>

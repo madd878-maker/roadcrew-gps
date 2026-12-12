@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 let autoState = { speedKmh: 0, destinationLabel: '', nextInstruction: '', radarAlert: '' };
 let autoActions = {};
@@ -128,12 +128,18 @@ function createAndroidAutoAdapter() {
         started = true;
         try {
           ensureMapTemplate();
-          pushRoot();
+          pushRoot(true);
         } catch {}
+        AppState.addEventListener('change', (state) => {
+          if (state === 'active') {
+            rootSet = false;
+            pushRoot(true);
+          }
+        });
         setInterval(() => {
           if (actionsGetter) autoActions = actionsGetter();
-          pushRoot();
-        }, 1500);
+          pushRoot(false);
+        }, 2000);
       }
       return () => {};
     },

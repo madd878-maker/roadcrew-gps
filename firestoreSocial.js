@@ -1229,7 +1229,7 @@ export async function uploadVehiclePhoto(vehicleId, localUri) {
   const blob = await readWallMedia(localUri);
   try {
     const storage = getStorage(initializeFirebase());
-    const photoRef = ref(storage, `garage_media/${user.uid}/${vehicleId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`);
+    const photoRef = ref(storage, `wall_media/${user.uid}/garage_${vehicleId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`);
     await uploadBytes(photoRef, blob, { contentType: 'image/jpeg' });
     return await getDownloadURL(photoRef);
   } finally {
