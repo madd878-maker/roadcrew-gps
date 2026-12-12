@@ -35,6 +35,13 @@ export default function AndroidAutoRoot() {
     else if (manualMode === 'circuit') setManualMode(null);
   }, [st.activeCircuitName]);
 
+  useEffect(() => {
+    if (global.__ROADCREW_AUTO__) {
+      global.__ROADCREW_AUTO__.toggleMode = () => setManualMode((m) => (m === 'circuit' ? 'gps' : 'circuit'));
+      global.__ROADCREW_AUTO__.getMode = () => manualMode || (st.activeCircuitName ? 'circuit' : 'gps');
+    }
+  }, [manualMode, st.activeCircuitName]);
+
   const mode = manualMode || (st.activeCircuitName ? 'circuit' : 'gps');
   const loc = st.location || { latitude: 41.3851, longitude: 2.1734, heading: 0 };
   const route = Array.isArray(st.routeCoordinates) ? st.routeCoordinates : [];
@@ -77,7 +84,7 @@ export default function AndroidAutoRoot() {
             {[-1, 0, 1].map((dy) => [-1, 0, 1].map((dx) => {
               const tx = baseTx + dx, ty = baseTy + dy;
               return (
-                <Image key={`${tx}_${ty}`} source={{ uri: `https://openstreetmap.org{zoom}/${tx}/${ty}.png`, headers: { 'User-Agent': 'RoadCrewApp/1.0' } }}
+                <Image key={`${tx}_${ty}`} source={{ uri: `https://arcgisonline.com{zoom}/${ty}/${tx}`, headers: { 'User-Agent': 'RoadCrewApp/1.0' } }}
                   style={{ position: 'absolute', width: 256, height: 256, left: 266 - offX + dx * 256, top: 133 - offY + dy * 256, opacity: 0.85 }} />
               );
             }))}

@@ -67,6 +67,25 @@ function createAndroidAutoAdapter() {
       mapTemplate = new AutoPlay.MapTemplate({
         component: AndroidAutoRoot,
         onStopNavigation: () => { triggerAutoAction('stop'); },
+        onClick: ({ x, y }) => {
+          const bridge = global.__ROADCREW_AUTO__;
+          const mode = bridge?.getMode?.() || 'gps';
+          if (mode === 'circuit') {
+            if (x >= 400 && y <= 60) {
+              bridge?.toggleMode?.();
+            } else if (x >= 380 && y >= 150) {
+              triggerAutoAction('toggleLapTimer');
+            }
+            return;
+          }
+          // Columna esquerra de botons ràpids (x <= 64)
+          if (x <= 64) {
+            if (y >= 6 && y < 48) triggerAutoAction('police');
+            else if (y >= 48 && y < 90) triggerAutoAction('roadwork');
+            else if (y >= 90 && y < 132) triggerAutoAction('hazard');
+            else if (y >= 132 && y < 180) bridge?.toggleMode?.();
+          }
+        },
       });
     }
     return { AutoPlay, HybridAutoPlay: AutoPlay?.HybridAutoPlay };
