@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Image, LogBox, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import TelemetrySensorsPanel from './TelemetrySensorsPanel';
+import ObdLivePanel from './ObdLivePanel';
 import { CatPointerView, ComicMissileView, DogPointerView, HudManeuverPointerView, MotoRiderPointerView, PacRiderPointerView, RallyDriftPointerView, UfoPointerView } from './AnimatedPointers';
 
 function fmtLap(ms) {
@@ -135,18 +137,66 @@ export default function AndroidAutoRoot() {
         </>
       ) : (
         <View style={s.cBox}>
-          <View style={s.row}><Text style={s.w}>ROAD<Text style={s.g}>CREW</Text> · 🏁 {st.activeCircuitName || txL.trackMode}</Text><TouchableOpacity onPress={() => setManualMode('gps')} style={s.pill}><Text style={s.pillT}>🗺️ {txL.mapBtn}</Text></TouchableOpacity></View>
-          <View style={{ flex: 1, flexDirection: 'row', gap: 10, marginTop: 8 }}>
-            <View style={s.lapCard}>
-              <View style={s.row}><Text style={s.sub}>{txL.lap} {st.circuitLapCount || 1}</Text><Text style={{ color: st.circuitLapRunning ? '#00E676' : '#FFD600', fontWeight: '900', fontSize: 12 }}>{st.circuitLapRunning ? `● ${txL.onTrack}` : `⏸️ ${txL.pits}`}</Text></View>
-              <Text style={s.bigT}>{fmtLap(curMs)}</Text>
-              <View style={[s.deltaStrip, { backgroundColor: delta <= 0 ? 'rgba(0,230,118,0.18)' : 'rgba(255,59,48,0.2)', borderColor: delta <= 0 ? '#00E676' : '#FF3B30' }]}>
-                <Text style={{ color: delta <= 0 ? '#00E676' : '#FF5252', fontWeight: '900', fontSize: 13 }}>{bestMs > 0 ? `${delta <= 0 ? '-' : '+'}${(Math.abs(delta) / 1000).toFixed(2)}s vs Millor (${fmtLap(bestMs)})` : txL.crossFinish}</Text>
+          <View style={s.row}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+              <Text style={s.w}>ROAD<Text style={s.g}>CREW</Text></Text>
+              <Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '800' }} numberOfLines={1}>· 🏁 {st.activeCircuitName || txL.trackMode}</Text>
+            </View>
+            <TouchableOpacity onPress={() => setManualMode('gps')} style={s.pill}><Text style={s.pillT}>🗺️ {txL.mapBtn}</Text></TouchableOpacity>
+          </View>
+
+          <View style={{ flex: 1, flexDirection: 'row', gap: 8, marginTop: 6 }}>
+            <View style={{ flex: 1.05, gap: 6 }}>
+              <View style={[s.lapCard, { flex: 1 }]}>
+                <View style={s.row}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <View style={{ backgroundColor: '#00E676', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
+                      <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 10 }}>{txL.lap} {Math.max(1, st.circuitLapCount || (st.circuitLapRunning ? 1 : 0))}</Text>
+                    </View>
+                    <TouchableOpacity onPress={() => fire('toggleLapTimer')} style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: st.circuitLapRunning ? '#FFB300' : '#00E676', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
+                      <Text style={{ color: st.circuitLapRunning ? '#FFB300' : '#00E676', fontSize: 9.5, fontWeight: '900' }}>{st.circuitLapRunning ? `⏸ ${txL.onTrack}` : `▶ ${txL.pits}`}</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={{ color: '#8A94A6', fontSize: 8.5, fontWeight: '800' }}>{lang === 'es' ? 'MEJOR HOY' : lang === 'en' ? 'BEST TODAY' : 'MILLOR AVUI'}</Text>
+                    <Text style={{ color: '#00E676', fontSize: 11.5, fontWeight: '900', fontFamily: 'monospace' }}>{bestMs > 0 ? fmtLap(bestMs) : '--:--.--'}</Text>
+                  </View>
+                </View>
+
+                <Text style={[s.bigT, { textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit>{fmtLap(curMs)}</Text>
+
+                {(() => {
+                  const prog = bestMs > 0 && curMs > 0 ? Math.min(1, curMs / bestMs) : (st.circuitLapRunning ? 0.35 : 0);
+                  const barCol = !st.circuitLapRunning || bestMs <= 0 ? '#00E5FF' : curMs <= bestMs ? '#00E676' : '#FF3B30';
+                  return (
+                    <View style={{ width: '100%', height: 12, backgroundColor: '#0B0D10', borderRadius: 7, borderWidth: 1, borderColor: '#252C3A', overflow: 'hidden' }}>
+                      <View style={{ width: `${Math.round(prog * 100)}%`, height: '100%', backgroundColor: barCol }} />
+                    </View>
+                  );
+                })()}
+              </View>
+
+              <View style={{ height: 74 }}>
+                <TelemetrySensorsPanel
+                  vehicleType={st.vehicleType || 'moto'}
+                  active={Boolean(st.circuitLapRunning)}
+                  gpsHz={st.gpsHz || 1}
+                  languageCode={lang}
+                  resetKey={st.lapSensorResetKey || 0}
+                  enabled={st.telemetrySensorsEnabled !== false}
+                  compact={true}
+                />
               </View>
             </View>
-            <View style={{ width: 112, gap: 8 }}>
-              <View style={[s.lapCard, { alignItems: 'center', borderColor: '#00E676', paddingVertical: 6 }]}><Text style={s.spdV}>{spd}</Text><Text style={s.spdU}>KM/H</Text><Text style={{ color: '#00E676', fontSize: 10, fontWeight: '900', marginTop: 4 }}>{txL.peakG} {peakG}G · {leanDeg}°</Text></View>
-              {st.activeCircuitName ? <TouchableOpacity onPress={() => fire('toggleLapTimer')} style={[s.sqBtn, { width: '100%', borderColor: st.circuitLapRunning ? '#FFD600' : '#00E676' }]}><Text style={{ color: st.circuitLapRunning ? '#FFD600' : '#00E676', fontWeight: '900', fontSize: 12 }}>{st.circuitLapRunning ? '⏸️ BOXES' : '▶️ PISTA'}</Text></TouchableOpacity> : null}
+
+            <View style={{ flex: 0.95 }}>
+              <ObdLivePanel
+                obdData={null}
+                languageCode={lang}
+                enabled={true}
+                selectedMetrics={st.obdSelectedMetrics || ['oilT', 'coolT', 'oilP', 'boost', 'rpm']}
+                obdUnits={st.obdUnits}
+              />
             </View>
           </View>
         </View>
