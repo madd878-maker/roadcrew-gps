@@ -84,7 +84,7 @@ export default function AndroidAutoRoot() {
             {[-1, 0, 1].map((dy) => [-1, 0, 1].map((dx) => {
               const tx = baseTx + dx, ty = baseTy + dy;
               return (
-                <Image key={`${tx}_${ty}`} source={{ uri: `https://https://arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${zoom}/${ty}/${tx}`, headers: { 'User-Agent': 'RoadCrewApp/1.0' } }}
+                <Image key={`${tx}_${ty}`} source={{ uri: `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${zoom}/${ty}/${tx}`, headers: { 'User-Agent': 'RoadCrewApp/1.0' } }}
                   style={{ position: 'absolute', width: 256, height: 256, left: 266 - offX + dx * 256, top: 133 - offY + dy * 256, opacity: 0.85 }} />
               );
             }))}
