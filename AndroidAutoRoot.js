@@ -145,14 +145,14 @@ export default function AndroidAutoRoot() {
 
           <View style={{ flex: 1, flexDirection: 'row', gap: 8, marginTop: 6 }}>
             <View style={{ flex: 1.05, gap: 6 }}>
-              <View style={[s.lapCard, { flex: 1 }]}>
+              <View style={[s.lapCard, { flex: 1, borderColor: '#00E676', paddingVertical: 8, paddingHorizontal: 10 }]}>
                 <View style={s.row}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                     <View style={{ backgroundColor: '#00E676', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
                       <Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 10 }}>{txL.lap} {Math.max(1, st.circuitLapCount || (st.circuitLapRunning ? 1 : 0))}</Text>
                     </View>
                     <TouchableOpacity onPress={() => fire('toggleLapTimer')} style={{ backgroundColor: '#0B0D10', borderWidth: 1, borderColor: st.circuitLapRunning ? '#FFB300' : '#00E676', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
-                      <Text style={{ color: st.circuitLapRunning ? '#FFB300' : '#00E676', fontSize: 9.5, fontWeight: '900' }}>{st.circuitLapRunning ? `⏸ ${txL.onTrack}` : `▶ ${txL.pits}`}</Text>
+                      <Text style={{ color: st.circuitLapRunning ? '#FFB300' : '#00E676', fontSize: 9.5, fontWeight: '900' }}>{st.circuitLapRunning ? `⏸ ${txL.onTrack}` : st.circuitLapPhase === 'paused' ? '▶ EN BOX' : (lang === 'es' ? '▶ ESPERANDO META' : lang === 'en' ? '▶ WAITING START' : '▶ ESPERANT META')}</Text>
                     </TouchableOpacity>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
@@ -161,7 +161,7 @@ export default function AndroidAutoRoot() {
                   </View>
                 </View>
 
-                <Text style={[s.bigT, { textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit>{fmtLap(curMs)}</Text>
+                <Text style={[s.bigT, { color: '#00E676', textAlign: 'center', fontSize: 40 }]} numberOfLines={1} adjustsFontSizeToFit>{fmtLap(curMs)}</Text>
 
                 {(() => {
                   const prog = bestMs > 0 && curMs > 0 ? Math.min(1, curMs / bestMs) : (st.circuitLapRunning ? 0.35 : 0);
@@ -174,43 +174,27 @@ export default function AndroidAutoRoot() {
                 })()}
               </View>
 
-              <View style={{ backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#252C3A', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' }}>
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{ color: '#00E676', fontSize: 8.5, fontWeight: '900' }}>{txL.peakG}</Text>
-                  <Text style={{ color: '#FFF', fontSize: 14, fontWeight: '900', fontFamily: 'monospace' }}>{peakG}G</Text>
+              <View style={{ backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#252C3A', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 5 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
+                  <Text style={{ color: '#00E676', fontSize: 9, fontWeight: '900' }}>{(st.vehicleType === 'cotxe' || st.vehicleType === 'car') ? (lang === 'es' ? '🏎️ FUERZAS G COCHE' : '🏎️ FORCES G COTXE') : (lang === 'es' ? '🏍️ FUERZAS G · INCLIN.' : '🏍️ FORCES G · INCLIN.')}</Text>
+                  <Text style={{ color: '#CBD5E1', fontSize: 8.5, fontWeight: '800' }}>🛰️ GPS {st.gpsHz || 1} Hz</Text>
                 </View>
-                <View style={{ width: 1, height: 22, backgroundColor: '#252C3A' }} />
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{ color: '#00E676', fontSize: 8.5, fontWeight: '900' }}>LAT / LON</Text>
-                  <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{Number(gSt.lateralG ?? 0).toFixed(2)} / {Number(gSt.longitudinalG ?? 0).toFixed(2)}</Text>
-                </View>
-                <View style={{ width: 1, height: 22, backgroundColor: '#252C3A' }} />
-                <View style={{ alignItems: 'center' }}>
-                  <Text style={{ color: '#00E676', fontSize: 8.5, fontWeight: '900' }}>{lang === 'es' ? 'INCLIN.' : lang === 'en' ? 'LEAN' : 'INCL.'}</Text>
-                  <Text style={{ color: '#FFF', fontSize: 14, fontWeight: '900', fontFamily: 'monospace' }}>{leanDeg}°</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+                  <View style={{ alignItems: 'center' }}><Text style={{ color: '#8A94A6', fontSize: 8, fontWeight: '800' }}>LATERAL</Text><Text style={{ color: '#00E676', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{Number(gSt.lateralG ?? 0).toFixed(2)}G</Text></View>
+                  <View style={{ alignItems: 'center' }}><Text style={{ color: '#8A94A6', fontSize: 8, fontWeight: '800' }}>FRENADA</Text><Text style={{ color: '#00E676', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{Math.max(0, -(Number(gSt.longitudinalG) || 0)).toFixed(2)}G</Text></View>
+                  <View style={{ alignItems: 'center' }}><Text style={{ color: '#8A94A6', fontSize: 8, fontWeight: '800' }}>{(st.vehicleType === 'cotxe' || st.vehicleType === 'car') ? 'ACCEL' : 'INCLIN.'}</Text><Text style={{ color: '#00E676', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{(st.vehicleType === 'cotxe' || st.vehicleType === 'car') ? `${Math.max(0, Number(gSt.longitudinalG) || 0).toFixed(2)}G` : `${leanDeg}°`}</Text></View>
                 </View>
               </View>
             </View>
-
-            <View style={{ flex: 0.95, gap: 6 }}>
-              <View style={[s.lapCard, { flex: 1, alignItems: 'center', justifyContent: 'center', borderColor: '#00E676' }]}>
-                <Text style={{ color: '#00E676', fontSize: 9.5, fontWeight: '900', letterSpacing: 1 }}>OBD2 · LIVE</Text>
-                <Text style={{ color: '#FFF', fontSize: 32, fontWeight: '900', fontFamily: 'monospace', marginTop: 2 }}>{spd}</Text>
-                <Text style={s.spdU}>KM/H</Text>
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#252C3A', width: '100%', justifyContent: 'space-around' }}>
-                  <View style={{ alignItems: 'center' }}>
-                    <Text style={{ color: '#8A94A6', fontSize: 8.5, fontWeight: '800' }}>RPM</Text>
-                    <Text style={{ color: '#FFF', fontSize: 12.5, fontWeight: '900', fontFamily: 'monospace' }}>{st.obdLive?.rpm ?? '--'}</Text>
+            <View style={{ flex: 1.08, backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#252C3A', borderRadius: 14, padding: 8, justifyContent: 'space-between' }}>
+              <View style={s.row}><Text style={{ color: '#CBD5E1', fontSize: 9.5, fontWeight: '900' }}>🔌 {lang === 'es' ? 'TELEMETRÍA OBD2' : 'TELEMETRIA OBD2'}</Text><Text style={{ color: '#FFB300', fontSize: 8.5, fontWeight: '800' }}>{lang === 'es' ? 'En espera OBD2' : 'En espera OBD2'}</Text></View>
+              <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 5 }}>
+                {[{ l: lang === 'es' ? 'TEMP. ACEITE' : 'TEMP. OLI', v: st.obdLive?.oilT ?? '--', u: '°C' }, { l: lang === 'es' ? 'TEMP. AGUA' : 'TEMP. AIGUA', v: st.obdLive?.coolT ?? '--', u: '°C' }, { l: lang === 'es' ? 'PRES. ACEITE' : 'PRESS. OLI', v: st.obdLive?.oilP ?? '--', u: 'bar' }, { l: 'TURBO', v: st.obdLive?.boost ?? '--', u: 'bar' }, { l: lang === 'es' ? 'BATERÍA' : 'BATERIA', v: st.obdLive?.volt ?? '--', u: 'V' }, { l: 'GAS %', v: st.obdLive?.throttle ?? '--', u: '%' }].map((it, idx) => (
+                  <View key={idx} style={{ width: '48%', height: '30%', backgroundColor: '#0E1218', borderWidth: 1, borderColor: '#252C3A', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: '#8A94A6', fontSize: 7.5, fontWeight: '800' }}>{it.l}</Text>
+                    <Text style={{ color: '#CBD5E1', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{it.v} <Text style={{ fontSize: 9.5, color: '#94A3B8' }}>{it.u}</Text></Text>
                   </View>
-                  <View style={{ alignItems: 'center' }}>
-                    <Text style={{ color: '#8A94A6', fontSize: 8.5, fontWeight: '800' }}>OIL / H2O</Text>
-                    <Text style={{ color: '#FFF', fontSize: 12.5, fontWeight: '900', fontFamily: 'monospace' }}>{st.obdLive?.oilT ?? '--'}° / {st.obdLive?.coolT ?? '--'}°</Text>
-                  </View>
-                  <View style={{ alignItems: 'center' }}>
-                    <Text style={{ color: '#8A94A6', fontSize: 8.5, fontWeight: '800' }}>GAS</Text>
-                    <Text style={{ color: '#FFF', fontSize: 12.5, fontWeight: '900', fontFamily: 'monospace' }}>{st.obdLive?.throttle != null ? `${st.obdLive.throttle}%` : '--'}</Text>
-                  </View>
-                </View>
+                ))}
               </View>
             </View>
           </View>
