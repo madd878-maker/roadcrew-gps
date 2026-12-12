@@ -2,8 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Image, LogBox, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import TelemetrySensorsPanel from './TelemetrySensorsPanel';
-import ObdLivePanel from './ObdLivePanel';
 import { CatPointerView, ComicMissileView, DogPointerView, HudManeuverPointerView, MotoRiderPointerView, PacRiderPointerView, RallyDriftPointerView, UfoPointerView } from './AnimatedPointers';
 
 function fmtLap(ms) {
@@ -49,7 +47,7 @@ export default function AndroidAutoRoot() {
     ? { freeGps: 'GPS Libre · ROADCREW', trackMode: 'MODO CIRCUITO', mapBtn: 'MAPA', lap: 'VUELTA', onTrack: 'EN PISTA', pits: 'BOXES', crossFinish: 'Cruza meta para referencia', peakG: 'PICO G' }
     : lang === 'en'
       ? { freeGps: 'Free GPS · ROADCREW', trackMode: 'TRACK MODE', mapBtn: 'MAP', lap: 'LAP', onTrack: 'ON TRACK', pits: 'PITS', crossFinish: 'Cross finish for baseline', peakG: 'PEAK G' }
-      : { freeGps: txL.freeGps, trackMode: txL.trackMode, mapBtn: 'MAPA', lap: 'VOLTA', onTrack: 'EN PISTA', pits: 'BOXES', crossFinish: 'Creua meta per referència', peakG: 'PIC G' };
+      : { freeGps: 'GPS Lliure · ROADCREW', trackMode: 'MODE CIRCUIT', mapBtn: 'MAPA', lap: 'VOLTA', onTrack: 'EN PISTA', pits: 'BOXES', crossFinish: 'Creua meta per referència', peakG: 'PIC G' };
   const gSt = st.sensorStats || {};
   const peakG = Number(gSt.peakTotalG ?? gSt.maxG ?? 0).toFixed(2);
   const leanDeg = Math.round(Math.abs(Number(gSt.maxLeanDeg ?? gSt.leanAngleDeg ?? 0)));
@@ -176,27 +174,44 @@ export default function AndroidAutoRoot() {
                 })()}
               </View>
 
-              <View style={{ height: 74 }}>
-                <TelemetrySensorsPanel
-                  vehicleType={st.vehicleType || 'moto'}
-                  active={Boolean(st.circuitLapRunning)}
-                  gpsHz={st.gpsHz || 1}
-                  languageCode={lang}
-                  resetKey={st.lapSensorResetKey || 0}
-                  enabled={st.telemetrySensorsEnabled !== false}
-                  compact={true}
-                />
+              <View style={{ backgroundColor: '#151921', borderWidth: 1.5, borderColor: '#252C3A', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' }}>
+                <View style={{ alignItems: 'center' }}>
+                  <Text style={{ color: '#00E676', fontSize: 8.5, fontWeight: '900' }}>{txL.peakG}</Text>
+                  <Text style={{ color: '#FFF', fontSize: 14, fontWeight: '900', fontFamily: 'monospace' }}>{peakG}G</Text>
+                </View>
+                <View style={{ width: 1, height: 22, backgroundColor: '#252C3A' }} />
+                <View style={{ alignItems: 'center' }}>
+                  <Text style={{ color: '#00E676', fontSize: 8.5, fontWeight: '900' }}>LAT / LON</Text>
+                  <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '900', fontFamily: 'monospace' }}>{Number(gSt.lateralG ?? 0).toFixed(2)} / {Number(gSt.longitudinalG ?? 0).toFixed(2)}</Text>
+                </View>
+                <View style={{ width: 1, height: 22, backgroundColor: '#252C3A' }} />
+                <View style={{ alignItems: 'center' }}>
+                  <Text style={{ color: '#00E676', fontSize: 8.5, fontWeight: '900' }}>{lang === 'es' ? 'INCLIN.' : lang === 'en' ? 'LEAN' : 'INCL.'}</Text>
+                  <Text style={{ color: '#FFF', fontSize: 14, fontWeight: '900', fontFamily: 'monospace' }}>{leanDeg}°</Text>
+                </View>
               </View>
             </View>
 
-            <View style={{ flex: 0.95 }}>
-              <ObdLivePanel
-                obdData={null}
-                languageCode={lang}
-                enabled={true}
-                selectedMetrics={st.obdSelectedMetrics || ['oilT', 'coolT', 'oilP', 'boost', 'rpm']}
-                obdUnits={st.obdUnits}
-              />
+            <View style={{ flex: 0.95, gap: 6 }}>
+              <View style={[s.lapCard, { flex: 1, alignItems: 'center', justifyContent: 'center', borderColor: '#00E676' }]}>
+                <Text style={{ color: '#00E676', fontSize: 9.5, fontWeight: '900', letterSpacing: 1 }}>OBD2 · LIVE</Text>
+                <Text style={{ color: '#FFF', fontSize: 32, fontWeight: '900', fontFamily: 'monospace', marginTop: 2 }}>{spd}</Text>
+                <Text style={s.spdU}>KM/H</Text>
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#252C3A', width: '100%', justifyContent: 'space-around' }}>
+                  <View style={{ alignItems: 'center' }}>
+                    <Text style={{ color: '#8A94A6', fontSize: 8.5, fontWeight: '800' }}>RPM</Text>
+                    <Text style={{ color: '#FFF', fontSize: 12.5, fontWeight: '900', fontFamily: 'monospace' }}>{st.obdLive?.rpm ?? '--'}</Text>
+                  </View>
+                  <View style={{ alignItems: 'center' }}>
+                    <Text style={{ color: '#8A94A6', fontSize: 8.5, fontWeight: '800' }}>OIL / H2O</Text>
+                    <Text style={{ color: '#FFF', fontSize: 12.5, fontWeight: '900', fontFamily: 'monospace' }}>{st.obdLive?.oilT ?? '--'}° / {st.obdLive?.coolT ?? '--'}°</Text>
+                  </View>
+                  <View style={{ alignItems: 'center' }}>
+                    <Text style={{ color: '#8A94A6', fontSize: 8.5, fontWeight: '800' }}>GAS</Text>
+                    <Text style={{ color: '#FFF', fontSize: 12.5, fontWeight: '900', fontFamily: 'monospace' }}>{st.obdLive?.throttle != null ? `${st.obdLive.throttle}%` : '--'}</Text>
+                  </View>
+                </View>
+              </View>
             </View>
           </View>
         </View>
