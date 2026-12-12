@@ -11,6 +11,7 @@ import {
   Alert,
   Image,
   Modal,
+  NativeModules,
   Platform,
   ScrollView,
   Share,
@@ -2594,11 +2595,31 @@ function RoadCrewApp() {
         const traveledBeforeReroute = activePath.slice(0, cutIdx + 1);
         if (traveledBeforeReroute.length > 0) completedRoutePrefixRef.current = [...completedRoutePrefixRef.current, ...traveledBeforeReroute];
         enqueueSpeech(navTexts.rerouting, { interrupt: true });
+        const distPosToDestM = validCoordinate(destination) ? getDistanceKm(position, destination) * 1000 : Infinity;
         const pendingWaypoints = liveNodes
           .filter((n, idx) => {
             if (!validCoordinate(n)) return false;
             const wpKey = `${idx}_${Number(n.latitude).toFixed(5)}_${Number(n.longitude).toFixed(5)}`;
-            return !visitedWaypointKeysRef.current.has(wpKey) && getDistanceKm(position, n) * 1000 > 120;
+            if (visitedWaypointKeysRef.current.has(wpKey)) return false;
+            const distFromPosM = getDistanceKm(position, n) * 1000;
+            if (distFromPosM <= 150) {
+              visitedWaypointKeysRef.current.add(wpKey);
+              return false;
+            }
+            // Si és el primer node de la ruta carregada (origen) i ja estem en marxa, marcar-lo visitat per no tornar enrere
+            if (idx === 0 && !n.isTransientFuel) {
+              visitedWaypointKeysRef.current.add(wpKey);
+              return false;
+            }
+            // Si el punt queda darrere nostre respecte a la destinació, no fer-nos tornar enrere
+            if (validCoordinate(destination) && !n.isTransientFuel) {
+              const distWpToDestM = getDistanceKm(n, destination) * 1000;
+              if (distWpToDestM > distPosToDestM + 200) {
+                visitedWaypointKeysRef.current.add(wpKey);
+                return false;
+              }
+            }
+            return true;
           })
           .map((n) => ({ latitude: n.latitude, longitude: n.longitude }));
         const cleanWaypoints = pendingWaypoints.filter((wp) => getDistanceKm(wp, destination) * 1000 > 120);
@@ -2868,8 +2889,41 @@ function RoadCrewApp() {
     [alertesPlujaActives],
   );
 
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const carBridge = NativeModules?.RoadCrewCarModule;
+    if (!carBridge || typeof carBridge.updateNavigationState !== 'function') return;
+    const currentStep = Array.isArray(guidanceSteps) && guidanceSteps[nextStepIndex] ? guidanceSteps[nextStepIndex] : null;
+    const liveSpeed = Math.max(0, Math.round(Number(speedKmh) || 0));
+    const livePos = validCoordinate(userLocation) ? userLocation : location;
+    carBridge.updateNavigationState({
+      navigationActive: Boolean(navigationActive),
+      destinationLabel: String(destinationLabel || ''),
+      instruction: String(currentStep?.instruction || (navigationActive ? 'Continua per la ruta' : 'Sense ruta activa')),
+      distanceToStepMeters: Math.max(0, Math.round(Number(currentStep?.distanceMeters) || 0)),
+      speedKmh: liveSpeed,
+      latitude: Number(livePos?.latitude) || 0,
+      longitude: Number(livePos?.longitude) || 0,
+      heading: Number(livePos?.heading) || 0,
+    });
+  }, [navigationActive, destinationLabel, guidanceSteps, nextStepIndex, speedKmh, userLocation, location]);
+
   const recalculateRouteNodes = async (dest, nodes, labelOverride) => {
-    const waypoints = [location, ...nodes.map((n) => ({ latitude: n.latitude, longitude: n.longitude })), dest];
+    const currentOrigin = validCoordinate(userLocation) ? userLocation : location;
+    const distOriginToDestM = validCoordinate(currentOrigin) && validCoordinate(dest) ? getDistanceKm(currentOrigin, dest) * 1000 : Infinity;
+    const activeNodes = (Array.isArray(nodes) ? nodes : []).filter((n, idx) => {
+      if (!validCoordinate(n)) return false;
+      const wpKey = `${idx}_${Number(n.latitude).toFixed(5)}_${Number(n.longitude).toFixed(5)}`;
+      if (visitedWaypointKeysRef.current.has(wpKey)) return false;
+      if (validCoordinate(currentOrigin) && getDistanceKm(currentOrigin, n) * 1000 <= 150) return false;
+      if (navigationActive && idx === 0 && !n.isTransientFuel) return false;
+      if (navigationActive && validCoordinate(dest) && !n.isTransientFuel) {
+        const distWpToDestM = getDistanceKm(n, dest) * 1000;
+        if (distWpToDestM > distOriginToDestM + 200) return false;
+      }
+      return true;
+    });
+    const waypoints = [currentOrigin, ...activeNodes.map((n) => ({ latitude: n.latitude, longitude: n.longitude })), dest];
     const route = await planRoute(waypoints);
     if (!route) return;
     setDestination(dest);
