@@ -79,6 +79,10 @@ function openAndroidAutoSearch(onCloseToRoot) {
     const searchTpl = new AutoPlay.SearchTemplate({
       title: hint,
       searchHint: hint,
+      headerActions: {
+        android: {
+          startHeaderAction: { type: 'back', onPress: () => closeAndSelect(null) },
+        },
       },
       results: { type: 'default', items: [] },
       onSearchTextChanged: (text) => {
@@ -133,17 +137,6 @@ function createAndroidAutoAdapter() {
     if (!mapTemplate && AutoPlay && AutoPlay.MapTemplate) {
       mapTemplate = new AutoPlay.MapTemplate({
         component: AndroidAutoRoot,
-        headerActions: {
-          android: {
-            endHeaderActions: [
-              {
-                type: 'image',
-                image: { type: 'glyph', name: 'search', color: '#00E676', fontScale: 1 },
-                onPress: () => openAndroidAutoSearch(() => mapTemplate?.popTo?.()),
-              },
-            ],
-          },
-        },
         onStopNavigation: () => { triggerAutoAction('stop'); },
         onClick: ({ x, y }) => {
           const bridge = global.__ROADCREW_AUTO__;
