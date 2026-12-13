@@ -79,10 +79,6 @@ function openAndroidAutoSearch(onCloseToRoot) {
     const searchTpl = new AutoPlay.SearchTemplate({
       title: hint,
       searchHint: hint,
-      headerActions: {
-        android: {
-          startHeaderAction: { type: 'back', onPress: () => closeAndSelect(null) },
-        },
       },
       results: { type: 'default', items: [] },
       onSearchTextChanged: (text) => {
