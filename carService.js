@@ -211,7 +211,9 @@ function createAndroidAutoAdapter() {
         started = true;
         try {
           ensureMapTemplate();
-          pushRoot(true);
+          pushRoot();
+          setTimeout(() => pushRoot(), 400);
+          setTimeout(() => pushRoot(), 1200);
         } catch {}
         AppState.addEventListener('change', (state) => {
           if (state === 'active') {
