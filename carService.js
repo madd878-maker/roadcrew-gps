@@ -137,26 +137,36 @@ function createAndroidAutoAdapter() {
     if (!mapTemplate && AutoPlay && AutoPlay.MapTemplate) {
       mapTemplate = new AutoPlay.MapTemplate({
         component: AndroidAutoRoot,
+        hideControls: 'none',
+        headerActions: {
+          android: [
+            {
+              type: 'image',
+              image: { type: 'glyph', name: 'search', color: '#00E676', fontScale: 1 },
+              onPress: () => openAndroidAutoSearch(() => mapTemplate?.popTo?.()),
+            },
+          ],
+        },
         onStopNavigation: () => { triggerAutoAction('stop'); },
         onClick: ({ x, y }) => {
           const bridge = global.__ROADCREW_AUTO__;
           const mode = bridge?.getMode?.() || 'gps';
           if (mode === 'circuit') {
-            if (x >= 600 && y <= 75) {
-              bridge?.toggleMode?.();
-            } else if (x <= 380 && y <= 140) {
-              triggerAutoAction('toggleLapTimer');
-            }
+            if (x >= 550 && y <= 85) bridge?.toggleMode?.();
+            else if (x <= 420 && y <= 160) triggerAutoAction('toggleLapTimer');
             return;
           }
-          // Columna esquerra de botons ràpids (x <= 68) sobre pantalla 800x400
-          if (x <= 68) {
-            if (y >= 6 && y < 48) triggerAutoAction('police');
-            else if (y >= 48 && y < 90) triggerAutoAction('roadwork');
-            else if (y >= 90 && y < 132) triggerAutoAction('hazard');
-            else if (y >= 132 && y < 185) bridge?.toggleMode?.();
-          } else if (y >= 320 && x >= 80) {
-            openAndroidAutoSearch(() => mapTemplate?.popTo?.());
+          if (x <= 72) {
+            if (y >= 4 && y < 50) triggerAutoAction('police');
+            else if (y >= 50 && y < 92) triggerAutoAction('roadwork');
+            else if (y >= 92 && y < 135) triggerAutoAction('hazard');
+            else if (y >= 135 && y < 185) triggerAutoAction('toggleMic');
+          } else if (y >= 310 || (y >= 185 && y <= 270 && x >= 80)) {
+            if (x >= 720 || (x >= 465 && x <= 540 && y <= 270)) {
+              bridge?.toggleMode?.();
+            } else {
+              openAndroidAutoSearch(() => mapTemplate?.popTo?.());
+            }
           }
         },
       });

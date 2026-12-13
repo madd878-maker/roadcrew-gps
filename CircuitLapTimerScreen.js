@@ -5,6 +5,7 @@ import TelemetrySensorsPanel from './TelemetrySensorsPanel';
 import ObdLivePanel from './ObdLivePanel';
 import LapAnalysisCard from './LapAnalysisCard';
 import PocketModeOverlay, { PocketLockShield } from './PocketModeOverlay';
+import TrackNoticeButton from './TrackNoticeButton';
 import { subscribeCollection } from './firestoreSocial';
 
 function haversineM(a, b) {
@@ -110,6 +111,7 @@ export default function CircuitLapTimerScreen({
           <View style={{ backgroundColor: '#00E676', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: '#0B0D10', fontWeight: '900', fontSize: 11 }}>{lapTag}</Text></View>
           <TouchableOpacity onPress={onStopLapTimer} style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: circuitLapRunning ? '#FFB300' : '#00E676', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, flexDirection: 'row', alignItems: 'center', gap: 4 }}><Ionicons name={circuitLapRunning ? 'pause' : 'play'} size={14} color={circuitLapRunning ? '#FFB300' : '#00E676'} />{!circuitLapRunning && <Text style={{ color: circuitLapPhase === 'paused' ? '#FFB300' : '#00E676', fontSize: 9.5, fontWeight: '900' }}>{circuitLapPhase === 'paused' ? 'EN BOX' : (languageCode === 'es' ? 'ESPERANDO META' : 'ESPERANT META')}</Text>}</TouchableOpacity>
           {isMoto && <TouchableOpacity onPress={() => setPocketSelector(true)} style={{ backgroundColor: '#151921', borderWidth: 1, borderColor: '#00E676', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}><Ionicons name="eye-off-outline" size={14} color="#00E676" /></TouchableOpacity>}
+          <TrackNoticeButton languageCode={languageCode} compact={true} />
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={{ color: '#8A94A6', fontSize: 9.5, fontWeight: '800' }}>{tr.bestToday}</Text>

@@ -128,6 +128,16 @@ export default function AndroidAutoRoot() {
                   </React.Fragment>
                 );
               })}
+              {(Array.isArray(st.groupRiders) ? st.groupRiders : []).map((gr, i) => {
+                if (!Number.isFinite(gr?.latitude) || !st.location) return null;
+                const pt = projectPt(gr.latitude, gr.longitude);
+                return (
+                  <React.Fragment key={gr.id || `gr-${i}`}>
+                    <Circle cx={pt.x} cy={pt.y} r="8" fill="#00E5FF" stroke="#0B0D10" strokeWidth="2.5" />
+                    {gr.name ? <SvgText x={pt.x} y={pt.y - 11} fill="#00E5FF" fontSize="9" fontWeight="bold" textAnchor="middle">{gr.name}</SvgText> : null}
+                  </React.Fragment>
+                );
+              })}
               {hazards.map((h, i) => {
                 if (!Number.isFinite(h?.latitude) || !st.location) return null;
                 const pt = projectPt(h.latitude, h.longitude);
@@ -142,6 +152,11 @@ export default function AndroidAutoRoot() {
             <TouchableOpacity onPress={() => fire('police')} style={[s.sqBtn, { borderColor: '#38BDF8' }]}><Ionicons name="shield-checkmark-outline" size={17} color="#38BDF8" /></TouchableOpacity>
             <TouchableOpacity onPress={() => fire('roadwork')} style={[s.sqBtn, { borderColor: '#FF9100' }]}><Ionicons name="construct-outline" size={17} color="#FF9100" /></TouchableOpacity>
             <TouchableOpacity onPress={() => fire('hazard')} style={[s.sqBtn, { borderColor: '#FFD600' }]}><Ionicons name="warning-outline" size={17} color="#FFD600" /></TouchableOpacity>
+            {st.intercomAvailable && (
+              <TouchableOpacity onPress={() => fire('toggleMic')} style={[s.sqBtn, { borderColor: st.intercomMuted ? '#FF5252' : '#00E676', backgroundColor: st.intercomMuted ? 'rgba(15,19,26,0.92)' : 'rgba(0,230,118,0.22)' }]}>
+                <Ionicons name={st.intercomMuted ? 'mic-off' : 'mic'} size={17} color={st.intercomMuted ? '#FF5252' : '#00E676'} />
+              </TouchableOpacity>
+            )}
             <TouchableOpacity onPress={() => setManualMode('circuit')} style={[s.sqBtn, { borderColor: '#00E676' }]}><Ionicons name="stopwatch-outline" size={17} color="#00E676" /></TouchableOpacity>
           </View>
 
@@ -176,17 +191,21 @@ export default function AndroidAutoRoot() {
             <View style={[s.spd, overLimit && { borderColor: '#FF3B30' }]}><Text style={[s.spdV, overLimit && { color: '#FF5252' }]}>{spd}</Text><Text style={s.spdU}>KM/H</Text></View>
           </View>
 
-          <View style={s.searchBottomBar}>
+          <View style={[s.searchBottomBar, { right: 62 }]}>
             <Ionicons name={st.destinationLabel ? 'navigate' : 'search'} size={17} color="#00E676" />
             <Text style={s.searchTxt} numberOfLines={1}>{st.destinationLabel || txL.freeGps}</Text>
+            <View style={s.northBadge}><Text style={s.northTxt}>{hasActiveRoute ? 'HUD' : 'N ↑'}</Text></View>
           </View>
+          <TouchableOpacity onPress={() => setManualMode('circuit')} style={s.circuitCornerBtn}>
+            <Ionicons name="stopwatch-outline" size={21} color="#00E676" />
+          </TouchableOpacity>
         </>
       ) : (
         <View style={s.cBox}>
           <View style={s.row}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
               <Text style={s.w}>ROAD<Text style={s.g}>CREW</Text></Text>
-              <Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '800' }} numberOfLines={1}>· 🏁 {st.activeCircuitName || txL.trackMode}</Text>
+              <Text style={{ color: st.activeCircuitName ? '#00E676' : '#FFB300', fontSize: 11, fontWeight: '900', flex: 1 }} numberOfLines={1}>· 🏁 {st.activeCircuitName || txL.trackMode}</Text>
             </View>
             <TouchableOpacity onPress={() => setManualMode('gps')} style={s.pill}><Text style={s.pillT}>🗺️ {txL.mapBtn}</Text></TouchableOpacity>
           </View>
@@ -264,6 +283,7 @@ const s = StyleSheet.create({
   spd: { width: 66, height: 42, backgroundColor: 'rgba(21,25,33,0.96)', borderWidth: 1.5, borderColor: '#00E676', borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   spdV: { color: '#FFF', fontSize: 19, fontWeight: '900', fontFamily: 'monospace' },
   spdU: { color: '#00E676', fontSize: 8, fontWeight: '900' },
+  circuitCornerBtn: { position: 'absolute', bottom: 10, right: 12, width: 42, height: 42, borderRadius: 12, backgroundColor: 'rgba(15,19,26,0.96)', borderWidth: 1.5, borderColor: '#00E676', alignItems: 'center', justifyContent: 'center' },
   searchBottomBar: { position: 'absolute', bottom: 10, left: 86, right: 12, height: 42, backgroundColor: 'rgba(21,25,33,0.96)', borderWidth: 1, borderColor: '#252C3A', borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
   searchTxt: { color: '#FFF', fontSize: 13, fontWeight: '700', flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

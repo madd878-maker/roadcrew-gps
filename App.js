@@ -55,6 +55,7 @@ import ErrorBoundary from './ErrorBoundary';
 import PocketModeOverlay, { PocketLockShield } from './PocketModeOverlay';
 import TelemetrySensorsPanel from './TelemetrySensorsPanel';
 import CircuitLapTimerScreen from './CircuitLapTimerScreen';
+import TrackNoticeButton from './TrackNoticeButton';
 import { loadLocalBikerSpots, subscribeGlobalBikerSpots, searchNearbyRestaurantsOSM, saveOrRateBikerSpot } from './restaurantService';
 import { subscribeMotorPois, subscribeMotorEvents, createMotorEvent, createMotorPoi, autoSyncUpcomingMotorEventsIfNeeded } from './motorPoiService';
 
@@ -4260,6 +4261,10 @@ function RoadCrewApp() {
       hazard: () => handleHazardAlert('hazard'),
       emergency: handleEmergencyAlert,
       fuel: () => (destination ? handleFuelStop() : Alert.alert(t.fuel, t.longRoute)),
+      toggleMic: () => {
+        if (intercomControl.available) intercomRef.current?.toggleMute();
+        else openIntercom();
+      },
       navigateToPlace: async (place) => {
         if (!place) return;
         await applySearchedPlace(place);
@@ -4288,6 +4293,7 @@ function RoadCrewApp() {
     };
   });
 
+  carService.start(() => carActionsRef.current);
   useEffect(() => carService.start(() => carActionsRef.current), []);
   useEffect(() => {
     updateAutoState({
@@ -4310,6 +4316,15 @@ function RoadCrewApp() {
       pointerIcon: pointerIcon || 'hud_neon',
       stepIcon: nextStep ? getStepIcon(nextStep) : 'navigation',
       activeCircuitName: activeCircuit?.name || '',
+      activeRouteGroupId: activeRouteGroupId || '',
+      intercomAvailable: Boolean(intercomControl?.available || activeRouteGroupId),
+      intercomMuted: Boolean(intercomControl?.muted),
+      groupRiders: Array.isArray(liveRiders)
+        ? liveRiders
+            .filter((r) => Number.isFinite(Number(r?.latitude)) && Number.isFinite(Number(r?.longitude)))
+            .slice(0, 20)
+            .map((r, i) => ({ id: r.uid || r.id || `gr-${i}`, latitude: Number(r.latitude), longitude: Number(r.longitude), name: String(r.driverName || r.name || 'Pilot').slice(0, 12) }))
+        : [],
       activeCircuitCoordinates: activeCircuit?.coordinates || [],
       circuitLapPhase: activeCircuitTimerRef.current?.phase || 'waiting',
       vehicleType: (vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0])?.type || 'moto',
@@ -4375,6 +4390,7 @@ function RoadCrewApp() {
 
         )}
       </View>
+      <TrackNoticeButton languageCode={languageCode} />
       <View style={styles.circuitHistorySection}>
         <Text style={styles.circuitHistoryTitle}>{t.generalRanking}</Text>
         <Text style={styles.rankPrivacyNotice}>{t.localCircuit}</Text>
