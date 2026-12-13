@@ -104,7 +104,7 @@ function openAndroidAutoSearch(onCloseToRoot) {
                 onPress: () => closeAndSelect(m),
               })),
             });
-          } catch {}
+          } catch (e) { console.warn('AndroidAuto pushRoot:', e?.message || e); }
         }, 400);
       },
       onSearchTextSubmitted: async (text) => {
@@ -115,7 +115,7 @@ function openAndroidAutoSearch(onCloseToRoot) {
           if (Array.isArray(matches) && matches[0]) {
             closeAndSelect(matches[0]);
           }
-        } catch {}
+        } catch (e) { console.warn('AndroidAuto pushRoot:', e?.message || e); }
       },
     });
     searchTpl.push();
@@ -197,7 +197,7 @@ function createAndroidAutoAdapter() {
 
       await mapTemplate.setRootTemplate();
       rootSet = true;
-    } catch {}
+    } catch (e) { console.warn('AndroidAuto pushRoot:', e?.message || e); }
   };
 
   return {
@@ -214,7 +214,7 @@ function createAndroidAutoAdapter() {
           pushRoot();
           setTimeout(() => pushRoot(), 400);
           setTimeout(() => pushRoot(), 1200);
-        } catch {}
+        } catch (e) { console.warn('AndroidAuto pushRoot:', e?.message || e); }
         AppState.addEventListener('change', (state) => {
           if (state === 'active') {
             rootSet = false;
