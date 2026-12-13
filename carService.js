@@ -61,7 +61,7 @@ const SEARCH_HINTS = {
   de: 'Wohin möchtest du fahren?',
 };
 
-function openAndroidAutoSearch() {
+function openAndroidAutoSearch(onCloseToRoot) {
   try {
     const AutoPlay = require('@iternio/react-native-auto-play');
     const { searchPlaces } = require('./geocoding');
@@ -71,9 +71,19 @@ function openAndroidAutoSearch() {
     let debounceTimer = null;
     let lastMatches = [];
 
+    const closeAndSelect = (place) => {
+      try { onCloseToRoot?.(); } catch {}
+      if (place) autoActions?.navigateToPlace?.(place);
+    };
+
     const searchTpl = new AutoPlay.SearchTemplate({
       title: hint,
       searchHint: hint,
+      headerActions: {
+        android: {
+          startHeaderAction: { type: 'back', onPress: () => closeAndSelect(null) },
+        },
+      },
       results: { type: 'default', items: [] },
       onSearchTextChanged: (text) => {
         if (debounceTimer) clearTimeout(debounceTimer);
@@ -91,14 +101,11 @@ function openAndroidAutoSearch() {
               items: lastMatches.map((m, idx) => ({
                 title: m.shortName || m.name || `Destí ${idx + 1}`,
                 detailedText: m.name || '',
-                onPress: () => {
-                  try { searchTpl.popTemplate?.(); } catch {}
-                  autoActions?.navigateToPlace?.(m);
-                },
+                onPress: () => closeAndSelect(m),
               })),
             });
           } catch {}
-        }, 450);
+        }, 400);
       },
       onSearchTextSubmitted: async (text) => {
         const q = String(text || '').trim();
@@ -106,13 +113,12 @@ function openAndroidAutoSearch() {
         try {
           const matches = lastMatches.length > 0 ? lastMatches : await searchPlaces(q, { near: autoState.location, languageCode: lang });
           if (Array.isArray(matches) && matches[0]) {
-            try { searchTpl.popTemplate?.(); } catch {}
-            autoActions?.navigateToPlace?.(matches[0]);
+            closeAndSelect(matches[0]);
           }
         } catch {}
       },
     });
-    searchTpl.pushTemplate?.();
+    searchTpl.push();
   } catch (e) {
     console.warn('AndroidAuto SearchTemplate error:', e?.message || e);
   }
@@ -131,6 +137,17 @@ function createAndroidAutoAdapter() {
     if (!mapTemplate && AutoPlay && AutoPlay.MapTemplate) {
       mapTemplate = new AutoPlay.MapTemplate({
         component: AndroidAutoRoot,
+        headerActions: {
+          android: {
+            endHeaderActions: [
+              {
+                type: 'custom',
+                image: { type: 'glyph', name: 'search', color: '#00E676', fontScale: 1 },
+                onPress: () => openAndroidAutoSearch(() => mapTemplate?.popTo?.()),
+              },
+            ],
+          },
+        },
         onStopNavigation: () => { triggerAutoAction('stop'); },
         onClick: ({ x, y }) => {
           const bridge = global.__ROADCREW_AUTO__;
@@ -149,8 +166,8 @@ function createAndroidAutoAdapter() {
             else if (y >= 48 && y < 90) triggerAutoAction('roadwork');
             else if (y >= 90 && y < 132) triggerAutoAction('hazard');
             else if (y >= 132 && y < 180) bridge?.toggleMode?.();
-          } else if (y >= 195 && x >= 82) {
-            openAndroidAutoSearch();
+          } else if (y >= 180 && x >= 72) {
+            openAndroidAutoSearch(() => mapTemplate?.popTo?.());
           }
         },
       });
