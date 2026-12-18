@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-04T19:20:55.585Z",
-  "total": 15,
+  "updatedAt": "2026-12-18T19:23:28.543Z",
+  "total": 26,
   "events": [
     {
       "vehicleType": "Motos",
@@ -16,7 +16,23 @@
       "lat": 41.6132,
       "lon": -4.7495,
       "url": "https://www.clubturismoto.com",
-      "daysLeft": 35
+      "daysLeft": 21
+    },
+    {
+      "vehicleType": "Motos",
+      "id": "la-leyenda-2027",
+      "title": "❄️ La Leyenda Continúa 2027 (Concentración Invernal)",
+      "city": "Cantalejo (Segovia)",
+      "country": "ES",
+      "region": "espana",
+      "category": "Concentració",
+      "dateLabel": "08 - 10 Gen 2027",
+      "startDate": "2027-01-08",
+      "endDate": "2027-01-10",
+      "lat": 41.2586,
+      "lon": -3.9289,
+      "url": "https://laleyendacontinua.info",
+      "daysLeft": 21
     },
     {
       "vehicleType": "Motos",
@@ -32,7 +48,7 @@
       "lat": 41.4988,
       "lon": -5.0069,
       "url": "https://motauros.es",
-      "daysLeft": 41
+      "daysLeft": 27
     },
     {
       "vehicleType": "Motos",
@@ -48,15 +64,63 @@
       "lat": 48.8021,
       "lon": 13.3189,
       "url": "https://www.bvdm.de",
-      "daysLeft": 56
+      "daysLeft": 42
     },
     {
+      "vehicleType": "Motos",
+      "id": "javalambre-2027",
+      "title": "🏔️ Estrella de Javalambre 2027 (Reunión Libre)",
+      "city": "Manzanera (Teruel)",
+      "country": "ES",
+      "region": "espana",
+      "category": "Concentració",
+      "dateLabel": "30 - 31 Gen 2027",
+      "startDate": "2027-01-30",
+      "endDate": "2027-01-31",
+      "lat": 40.0583,
+      "lon": -0.8314,
+      "url": "https://tumotoweb.com",
+      "daysLeft": 43
+    },
+    {
+      "vehicleType": "Cotxes",
+      "id": "volrace-ice-2027",
+      "title": "🔥 Volrace Ice · Drift, Grip & Car Expo",
+      "city": "Cheste (Valencia)",
+      "country": "ES",
+      "region": "espana",
+      "category": "Festival Motor",
+      "dateLabel": "20 - 21 Feb 2027",
+      "startDate": "2027-02-20",
+      "endDate": "2027-02-21",
+      "lat": 39.4858,
+      "lon": -0.6281,
+      "url": "https://volrace.com",
+      "daysLeft": 64
+    },
+    {
+      "id": "rally-costa-brava-2027",
+      "title": "🏎️ Rally Costa Brava (FIA Historic)",
+      "city": "Girona",
+      "country": "ES",
+      "region": "espana",
+      "vehicleType": "Cotxes",
+      "category": "Ral·li",
+      "dateLabel": "11 - 13 Mar 2027",
+      "startDate": "2027-03-11",
+      "endDate": "2027-03-13",
+      "lat": 41.9794,
+      "lon": 2.8214,
+      "url": "https://rallyclassics.club",
+      "daysLeft": 83
+    },
+    {
+      "vehicleType": "Mixt",
       "id": "espiritu-montjuic-2027",
       "title": "Espíritu de Montjuïc · Clàssics & GT",
       "city": "Montmeló (Barcelona)",
       "country": "ES",
       "region": "espana",
-      "vehicleType": "Mixt",
       "category": "Fira / Trobada",
       "dateLabel": "19 - 21 Mar 2027",
       "startDate": "2027-03-19",
@@ -64,7 +128,55 @@
       "lat": 41.57,
       "lon": 2.2611,
       "url": "https://espiritudemontjuic.com",
-      "daysLeft": 105
+      "daysLeft": 91
+    },
+    {
+      "vehicleType": "Cotxes",
+      "id": "eurocrew-valencia-2027",
+      "title": "🚘 Eurocrew · Stance & Car Culture Meet",
+      "city": "Cheste (Valencia)",
+      "country": "ES",
+      "region": "espana",
+      "category": "Car Meet",
+      "dateLabel": "20 - 21 Mar 2027",
+      "startDate": "2027-03-20",
+      "endDate": "2027-03-21",
+      "lat": 39.4858,
+      "lon": -0.6281,
+      "url": "https://eurocrew.es",
+      "daysLeft": 92
+    },
+    {
+      "id": "rally-sierra-morena-2027",
+      "title": "🏎️ Rally Sierra Morena (S-CER / ERC)",
+      "city": "Córdoba",
+      "country": "ES",
+      "region": "espana",
+      "vehicleType": "Cotxes",
+      "category": "Ral·li",
+      "dateLabel": "09 - 11 Abr 2027",
+      "startDate": "2027-04-09",
+      "endDate": "2027-04-11",
+      "lat": 37.8882,
+      "lon": -4.7794,
+      "url": "https://rfeda.es",
+      "daysLeft": 112
+    },
+    {
+      "id": "rally-islas-canarias-2027",
+      "title": "🌍 Rally Islas Canarias (WRC)",
+      "city": "Las Palmas de Gran Canaria",
+      "country": "ES",
+      "region": "espana",
+      "vehicleType": "Cotxes",
+      "category": "Ral·li",
+      "dateLabel": "22 - 25 Abr 2027",
+      "startDate": "2027-04-22",
+      "endDate": "2027-04-25",
+      "lat": 28.1235,
+      "lon": -15.4363,
+      "url": "https://rallyislascanarias.com",
+      "daysLeft": 125
     },
     {
       "vehicleType": "Motos",
@@ -80,7 +192,7 @@
       "lat": 36.7083,
       "lon": -6.0342,
       "url": "https://www.circuitodejerez.com",
-      "daysLeft": 141
+      "daysLeft": 127
     },
     {
       "vehicleType": "Motos",
@@ -96,15 +208,15 @@
       "lat": 40.4168,
       "lon": -3.7038,
       "url": "https://www.bmw-motorrad.es",
-      "daysLeft": 167
+      "daysLeft": 153
     },
     {
+      "vehicleType": "Cotxes",
       "id": "nurburgring-24h-2027",
       "title": "ADAC RAVENOL 24h Nürburgring 2027",
       "city": "Nürburg",
       "country": "DE",
       "region": "europa",
-      "vehicleType": "Cotxes",
       "category": "Competició",
       "dateLabel": "22 - 23 Mai 2027",
       "startDate": "2027-05-22",
@@ -112,7 +224,7 @@
       "lat": 50.3356,
       "lon": 6.9475,
       "url": "https://24h-rennen.de",
-      "daysLeft": 169
+      "daysLeft": 155
     },
     {
       "vehicleType": "Motos",
@@ -128,7 +240,7 @@
       "lat": 41.6311,
       "lon": 0.8962,
       "url": "https://rider1000.com",
-      "daysLeft": 175
+      "daysLeft": 161
     },
     {
       "vehicleType": "Motos",
@@ -144,15 +256,15 @@
       "lat": 54.1678,
       "lon": -4.4793,
       "url": "https://www.iomttraces.com",
-      "daysLeft": 178
+      "daysLeft": 164
     },
     {
+      "vehicleType": "Cotxes",
       "id": "f1-barcelona-2027",
       "title": "Formula 1 Gran Premio de España - Montmeló",
       "city": "Montmeló (Barcelona)",
       "country": "ES",
       "region": "espana",
-      "vehicleType": "Cotxes",
       "category": "Competició",
       "dateLabel": "04 - 06 Jun 2027",
       "startDate": "2027-06-04",
@@ -160,7 +272,7 @@
       "lat": 41.57,
       "lon": 2.2611,
       "url": "https://circuitcat.com",
-      "daysLeft": 182
+      "daysLeft": 168
     },
     {
       "vehicleType": "Motos",
@@ -176,15 +288,15 @@
       "lat": 41.57,
       "lon": 2.2611,
       "url": "https://www.circuitcat.com",
-      "daysLeft": 189
+      "daysLeft": 175
     },
     {
+      "vehicleType": "Cotxes",
       "id": "lemans-24h-2027",
       "title": "24 Heures du Mans 2027 (WEC)",
       "city": "Le Mans",
       "country": "FR",
       "region": "europa",
-      "vehicleType": "Cotxes",
       "category": "Competició",
       "dateLabel": "12 - 13 Jun 2027",
       "startDate": "2027-06-12",
@@ -192,7 +304,23 @@
       "lat": 47.956,
       "lon": 0.2076,
       "url": "https://24h-lemans.com",
-      "daysLeft": 190
+      "daysLeft": 176
+    },
+    {
+      "vehicleType": "Cotxes",
+      "id": "volrace-summer-2027",
+      "title": "🔥 Volrace Summer · Drift, Track & Expo",
+      "city": "Circuito del Jarama (Madrid)",
+      "country": "ES",
+      "region": "espana",
+      "category": "Festival Motor",
+      "dateLabel": "19 - 20 Jun 2027",
+      "startDate": "2027-06-19",
+      "endDate": "2027-06-20",
+      "lat": 40.6172,
+      "lon": -3.5856,
+      "url": "https://volrace.com",
+      "daysLeft": 183
     },
     {
       "vehicleType": "Motos",
@@ -208,15 +336,15 @@
       "lat": 47.4917,
       "lon": 11.0955,
       "url": "https://www.bmw-motorrad.com",
-      "daysLeft": 210
+      "daysLeft": 196
     },
     {
+      "vehicleType": "Mixt",
       "id": "goodwood-fos-2027",
       "title": "Goodwood Festival of Speed 2027",
       "city": "Chichester (West Sussex)",
       "country": "UK",
       "region": "europa",
-      "vehicleType": "Mixt",
       "category": "Fira / Trobada",
       "dateLabel": "08 - 11 Jul 2027",
       "startDate": "2027-07-08",
@@ -224,7 +352,39 @@
       "lat": 50.8594,
       "lon": -0.7589,
       "url": "https://goodwood.com",
-      "daysLeft": 216
+      "daysLeft": 202
+    },
+    {
+      "id": "rally-princesa-asturias-2027",
+      "title": "🏎️ Rally Princesa de Asturias (S-CER)",
+      "city": "Oviedo (Asturias)",
+      "country": "ES",
+      "region": "espana",
+      "vehicleType": "Cotxes",
+      "category": "Ral·li",
+      "dateLabel": "10 - 12 Set 2027",
+      "startDate": "2027-09-10",
+      "endDate": "2027-09-12",
+      "lat": 43.3614,
+      "lon": -5.8593,
+      "url": "https://rfeda.es",
+      "daysLeft": 266
+    },
+    {
+      "id": "rally-racc-catalunya-2027",
+      "title": "🏁 RallyRACC Catalunya - Costa Daurada",
+      "city": "Salou / PortAventura (Tarragona)",
+      "country": "ES",
+      "region": "espana",
+      "vehicleType": "Cotxes",
+      "category": "Ral·li",
+      "dateLabel": "22 - 24 Oct 2027",
+      "startDate": "2027-10-22",
+      "endDate": "2027-10-24",
+      "lat": 41.0869,
+      "lon": 1.1572,
+      "url": "https://rallyracc.com",
+      "daysLeft": 308
     },
     {
       "vehicleType": "Motos",
@@ -240,7 +400,23 @@
       "lat": 45.5197,
       "lon": 9.0811,
       "url": "https://www.eicma.it",
-      "daysLeft": 342
+      "daysLeft": 328
+    },
+    {
+      "vehicleType": "Motos",
+      "id": "gp-valencia-2027",
+      "title": "🏆 Gran Premio Motul de la Comunitat Valenciana (MotoGP)",
+      "city": "Cheste (Valencia)",
+      "country": "ES",
+      "region": "espana",
+      "category": "Competició",
+      "dateLabel": "19 - 21 Nov 2027",
+      "startDate": "2027-11-19",
+      "endDate": "2027-11-21",
+      "lat": 39.4858,
+      "lon": -0.6281,
+      "url": "https://circuitricardotormo.com",
+      "daysLeft": 336
     }
   ]
 }

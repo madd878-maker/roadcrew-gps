@@ -38,11 +38,22 @@ function normKey(ev) {
 }
 
 const CORE_2027_EVENTS = [
+  { id: 'rally-costa-brava-2027', title: '🏎️ Rally Costa Brava (FIA Historic)', city: 'Girona', country: 'ES', region: 'espana', vehicleType: 'Cotxes', category: 'Ral·li', dateLabel: '11 - 13 Mar 2027', startDate: '2027-03-11', endDate: '2027-03-13', lat: 41.9794, lon: 2.8214, url: 'https://rallyclassics.club' },
+  { id: 'rally-sierra-morena-2027', title: '🏎️ Rally Sierra Morena (S-CER / ERC)', city: 'Córdoba', country: 'ES', region: 'espana', vehicleType: 'Cotxes', category: 'Ral·li', dateLabel: '09 - 11 Abr 2027', startDate: '2027-04-09', endDate: '2027-04-11', lat: 37.8882, lon: -4.7794, url: 'https://rfeda.es' },
+  { id: 'rally-islas-canarias-2027', title: '🌍 Rally Islas Canarias (WRC)', city: 'Las Palmas de Gran Canaria', country: 'ES', region: 'espana', vehicleType: 'Cotxes', category: 'Ral·li', dateLabel: '22 - 25 Abr 2027', startDate: '2027-04-22', endDate: '2027-04-25', lat: 28.1235, lon: -15.4363, url: 'https://rallyislascanarias.com' },
+  { id: 'rally-princesa-asturias-2027', title: '🏎️ Rally Princesa de Asturias (S-CER)', city: 'Oviedo (Asturias)', country: 'ES', region: 'espana', vehicleType: 'Cotxes', category: 'Ral·li', dateLabel: '10 - 12 Set 2027', startDate: '2027-09-10', endDate: '2027-09-12', lat: 43.3614, lon: -5.8593, url: 'https://rfeda.es' },
+  { id: 'rally-racc-catalunya-2027', title: '🏁 RallyRACC Catalunya - Costa Daurada', city: 'Salou / PortAventura (Tarragona)', country: 'ES', region: 'espana', vehicleType: 'Cotxes', category: 'Ral·li', dateLabel: '22 - 24 Oct 2027', startDate: '2027-10-22', endDate: '2027-10-24', lat: 41.0869, lon: 1.1572, url: 'https://rallyracc.com' },
+  { id: 'la-leyenda-2027', title: '❄️ La Leyenda Continúa 2027 (Concentración Invernal)', city: 'Cantalejo (Segovia)', country: 'ES', region: 'espana', vehicleType: 'Motos', category: 'Concentració', dateLabel: '08 - 10 Gen 2027', startDate: '2027-01-08', endDate: '2027-01-10', lat: 41.2586, lon: -3.9289, url: 'https://laleyendacontinua.info' },
+  { id: 'javalambre-2027', title: '🏔️ Estrella de Javalambre 2027 (Reunión Libre)', city: 'Manzanera (Teruel)', country: 'ES', region: 'espana', vehicleType: 'Motos', category: 'Concentració', dateLabel: '30 - 31 Gen 2027', startDate: '2027-01-30', endDate: '2027-01-31', lat: 40.0583, lon: -0.8314, url: 'https://tumotoweb.com' },
+  { id: 'volrace-ice-2027', title: '🔥 Volrace Ice · Drift, Grip & Car Expo', city: 'Cheste (Valencia)', country: 'ES', region: 'espana', vehicleType: 'Cotxes', category: 'Festival Motor', dateLabel: '20 - 21 Feb 2027', startDate: '2027-02-20', endDate: '2027-02-21', lat: 39.4858, lon: -0.6281, url: 'https://volrace.com' },
+  { id: 'eurocrew-valencia-2027', title: '🚘 Eurocrew · Stance & Car Culture Meet', city: 'Cheste (Valencia)', country: 'ES', region: 'espana', vehicleType: 'Cotxes', category: 'Car Meet', dateLabel: '20 - 21 Mar 2027', startDate: '2027-03-20', endDate: '2027-03-21', lat: 39.4858, lon: -0.6281, url: 'https://eurocrew.es' },
+  { id: 'espiritu-montjuic-2027', title: 'Espíritu de Montjuïc · Clàssics & Le Mans Classic', city: 'Montmeló (Barcelona)', country: 'ES', region: 'espana', vehicleType: 'Mixt', category: 'Fira / Trobada', dateLabel: '02 - 04 Abr 2027', startDate: '2027-04-02', endDate: '2027-04-04', lat: 41.57, lon: 2.2611, url: 'https://espiritudemontjuic.com' },
   { id: 'f1-barcelona-2027', title: 'Formula 1 Gran Premio de España - Montmeló', city: 'Montmeló (Barcelona)', country: 'ES', region: 'espana', vehicleType: 'Cotxes', category: 'Competició', dateLabel: '04 - 06 Jun 2027', startDate: '2027-06-04', endDate: '2027-06-06', lat: 41.57, lon: 2.2611, url: 'https://circuitcat.com' },
-  { id: 'lemans-24h-2027', title: '24 Heures du Mans 2027 (WEC)', city: 'Le Mans', country: 'FR', region: 'europa', vehicleType: 'Cotxes', category: 'Competició', dateLabel: '12 - 13 Jun 2027', startDate: '2027-06-12', endDate: '2027-06-13', lat: 47.956, lon: 0.2076, url: 'https://24h-lemans.com' },
-  { id: 'nurburgring-24h-2027', title: 'ADAC RAVENOL 24h Nürburgring 2027', city: 'Nürburg', country: 'DE', region: 'europa', vehicleType: 'Cotxes', category: 'Competició', dateLabel: '22 - 23 Mai 2027', startDate: '2027-05-22', endDate: '2027-05-23', lat: 50.3356, lon: 6.9475, url: 'https://24h-rennen.de' },
-  { id: 'espiritu-montjuic-2027', title: 'Espíritu de Montjuïc · Clàssics & GT', city: 'Montmeló (Barcelona)', country: 'ES', region: 'espana', vehicleType: 'Mixt', category: 'Fira / Trobada', dateLabel: '19 - 21 Mar 2027', startDate: '2027-03-19', endDate: '2027-03-21', lat: 41.57, lon: 2.2611, url: 'https://espiritudemontjuic.com' },
-  { id: 'goodwood-fos-2027', title: 'Goodwood Festival of Speed 2027', city: 'Chichester (West Sussex)', country: 'UK', region: 'europa', vehicleType: 'Mixt', category: 'Fira / Trobada', dateLabel: '08 - 11 Jul 2027', startDate: '2027-07-08', endDate: '2027-07-11', lat: 50.8594, lon: -0.7589, url: 'https://goodwood.com' },
+  { id: 'volrace-summer-2027', title: '🔥 Volrace Summer · Drift, Track & Expo', city: 'Circuito del Jarama (Madrid)', country: 'ES', region: 'espana', vehicleType: 'Cotxes', category: 'Festival Motor', dateLabel: '19 - 20 Jun 2027', startDate: '2027-06-19', endDate: '2027-06-20', lat: 40.6172, lon: -3.5856, url: 'https://volrace.com' },
+  { id: 'lemans-24h-2027', title: '24 Heures du Mans 2027 (WEC)', city: 'Le Mans', country: 'FR', region: 'europa', vehicleType: 'Cotxes', category: 'Competició', dateLabel: '09 - 13 Jun 2027', startDate: '2027-06-09', endDate: '2027-06-13', lat: 47.956, lon: 0.2076, url: 'https://24h-lemans.com' },
+  { id: 'nurburgring-24h-2027', title: 'ADAC RAVENOL 24h Nürburgring 2027', city: 'Nürburg', country: 'DE', region: 'europa', vehicleType: 'Cotxes', category: 'Competició', dateLabel: '27 - 30 Mai 2027', startDate: '2027-05-27', endDate: '2027-05-30', lat: 50.3356, lon: 6.9475, url: 'https://24h-rennen.de' },
+  { id: 'goodwood-fos-2027', title: 'Goodwood Festival of Speed 2027', city: 'Chichester (West Sussex)', country: 'UK', region: 'europa', vehicleType: 'Mixt', category: 'Fira / Trobada', dateLabel: '15 - 18 Jul 2027', startDate: '2027-07-15', endDate: '2027-07-18', lat: 50.8594, lon: -0.7589, url: 'https://goodwood.com' },
+  { id: 'gp-valencia-2027', title: '🏆 Gran Premio Motul de la Comunitat Valenciana (MotoGP)', city: 'Cheste (Valencia)', country: 'ES', region: 'espana', vehicleType: 'Motos', category: 'Competició', dateLabel: '19 - 21 Nov 2027', startDate: '2027-11-19', endDate: '2027-11-21', lat: 39.4858, lon: -0.6281, url: 'https://circuitricardotormo.com' },
 ];
 
 async function fetchExternalEvents() {
@@ -93,7 +104,8 @@ const seenKeys = new Set();
 const activeEvents = [];
 
 for (const ev of mergedInput) {
-  if (ev.endDate && ev.endDate < todayISO) continue;
+  const cutoffDate = ev.endDate || ev.startDate;
+  if (cutoffDate && cutoffDate < todayISO) continue;
   const k = normKey(ev);
   if (seenIds.has(ev.id) || seenKeys.has(k)) continue;
   seenIds.add(ev.id);
