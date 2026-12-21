@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-18T19:23:28.543Z",
+  "updatedAt": "2026-12-21T16:44:03.700Z",
   "total": 26,
   "events": [
     {
@@ -16,7 +16,7 @@
       "lat": 41.6132,
       "lon": -4.7495,
       "url": "https://www.clubturismoto.com",
-      "daysLeft": 21
+      "daysLeft": 18
     },
     {
       "vehicleType": "Motos",
@@ -32,7 +32,7 @@
       "lat": 41.2586,
       "lon": -3.9289,
       "url": "https://laleyendacontinua.info",
-      "daysLeft": 21
+      "daysLeft": 18
     },
     {
       "vehicleType": "Motos",
@@ -48,7 +48,7 @@
       "lat": 41.4988,
       "lon": -5.0069,
       "url": "https://motauros.es",
-      "daysLeft": 27
+      "daysLeft": 24
     },
     {
       "vehicleType": "Motos",
@@ -64,7 +64,7 @@
       "lat": 48.8021,
       "lon": 13.3189,
       "url": "https://www.bvdm.de",
-      "daysLeft": 42
+      "daysLeft": 39
     },
     {
       "vehicleType": "Motos",
@@ -80,7 +80,7 @@
       "lat": 40.0583,
       "lon": -0.8314,
       "url": "https://tumotoweb.com",
-      "daysLeft": 43
+      "daysLeft": 40
     },
     {
       "vehicleType": "Cotxes",
@@ -96,15 +96,15 @@
       "lat": 39.4858,
       "lon": -0.6281,
       "url": "https://volrace.com",
-      "daysLeft": 64
+      "daysLeft": 61
     },
     {
+      "vehicleType": "Cotxes",
       "id": "rally-costa-brava-2027",
       "title": "🏎️ Rally Costa Brava (FIA Historic)",
       "city": "Girona",
       "country": "ES",
       "region": "espana",
-      "vehicleType": "Cotxes",
       "category": "Ral·li",
       "dateLabel": "11 - 13 Mar 2027",
       "startDate": "2027-03-11",
@@ -112,7 +112,7 @@
       "lat": 41.9794,
       "lon": 2.8214,
       "url": "https://rallyclassics.club",
-      "daysLeft": 83
+      "daysLeft": 80
     },
     {
       "vehicleType": "Mixt",
@@ -128,7 +128,7 @@
       "lat": 41.57,
       "lon": 2.2611,
       "url": "https://espiritudemontjuic.com",
-      "daysLeft": 91
+      "daysLeft": 88
     },
     {
       "vehicleType": "Cotxes",
@@ -144,15 +144,15 @@
       "lat": 39.4858,
       "lon": -0.6281,
       "url": "https://eurocrew.es",
-      "daysLeft": 92
+      "daysLeft": 89
     },
     {
+      "vehicleType": "Cotxes",
       "id": "rally-sierra-morena-2027",
       "title": "🏎️ Rally Sierra Morena (S-CER / ERC)",
       "city": "Córdoba",
       "country": "ES",
       "region": "espana",
-      "vehicleType": "Cotxes",
       "category": "Ral·li",
       "dateLabel": "09 - 11 Abr 2027",
       "startDate": "2027-04-09",
@@ -160,15 +160,15 @@
       "lat": 37.8882,
       "lon": -4.7794,
       "url": "https://rfeda.es",
-      "daysLeft": 112
+      "daysLeft": 109
     },
     {
+      "vehicleType": "Cotxes",
       "id": "rally-islas-canarias-2027",
       "title": "🌍 Rally Islas Canarias (WRC)",
       "city": "Las Palmas de Gran Canaria",
       "country": "ES",
       "region": "espana",
-      "vehicleType": "Cotxes",
       "category": "Ral·li",
       "dateLabel": "22 - 25 Abr 2027",
       "startDate": "2027-04-22",
@@ -176,7 +176,7 @@
       "lat": 28.1235,
       "lon": -15.4363,
       "url": "https://rallyislascanarias.com",
-      "daysLeft": 125
+      "daysLeft": 122
     },
     {
       "vehicleType": "Motos",
@@ -192,7 +192,7 @@
       "lat": 36.7083,
       "lon": -6.0342,
       "url": "https://www.circuitodejerez.com",
-      "daysLeft": 127
+      "daysLeft": 124
     },
     {
       "vehicleType": "Motos",
@@ -208,7 +208,7 @@
       "lat": 40.4168,
       "lon": -3.7038,
       "url": "https://www.bmw-motorrad.es",
-      "daysLeft": 153
+      "daysLeft": 150
     },
     {
       "vehicleType": "Cotxes",
@@ -224,7 +224,7 @@
       "lat": 50.3356,
       "lon": 6.9475,
       "url": "https://24h-rennen.de",
-      "daysLeft": 155
+      "daysLeft": 152
     },
     {
       "vehicleType": "Motos",
@@ -240,7 +240,7 @@
       "lat": 41.6311,
       "lon": 0.8962,
       "url": "https://rider1000.com",
-      "daysLeft": 161
+      "daysLeft": 158
     },
     {
       "vehicleType": "Motos",
@@ -256,7 +256,7 @@
       "lat": 54.1678,
       "lon": -4.4793,
       "url": "https://www.iomttraces.com",
-      "daysLeft": 164
+      "daysLeft": 161
     },
     {
       "vehicleType": "Cotxes",
@@ -272,7 +272,7 @@
       "lat": 41.57,
       "lon": 2.2611,
       "url": "https://circuitcat.com",
-      "daysLeft": 168
+      "daysLeft": 165
     },
     {
       "vehicleType": "Motos",
@@ -288,7 +288,7 @@
       "lat": 41.57,
       "lon": 2.2611,
       "url": "https://www.circuitcat.com",
-      "daysLeft": 175
+      "daysLeft": 172
     },
     {
       "vehicleType": "Cotxes",
@@ -304,7 +304,7 @@
       "lat": 47.956,
       "lon": 0.2076,
       "url": "https://24h-lemans.com",
-      "daysLeft": 176
+      "daysLeft": 173
     },
     {
       "vehicleType": "Cotxes",
@@ -320,7 +320,7 @@
       "lat": 40.6172,
       "lon": -3.5856,
       "url": "https://volrace.com",
-      "daysLeft": 183
+      "daysLeft": 180
     },
     {
       "vehicleType": "Motos",
@@ -336,7 +336,7 @@
       "lat": 47.4917,
       "lon": 11.0955,
       "url": "https://www.bmw-motorrad.com",
-      "daysLeft": 196
+      "daysLeft": 193
     },
     {
       "vehicleType": "Mixt",
@@ -352,15 +352,15 @@
       "lat": 50.8594,
       "lon": -0.7589,
       "url": "https://goodwood.com",
-      "daysLeft": 202
+      "daysLeft": 199
     },
     {
+      "vehicleType": "Cotxes",
       "id": "rally-princesa-asturias-2027",
       "title": "🏎️ Rally Princesa de Asturias (S-CER)",
       "city": "Oviedo (Asturias)",
       "country": "ES",
       "region": "espana",
-      "vehicleType": "Cotxes",
       "category": "Ral·li",
       "dateLabel": "10 - 12 Set 2027",
       "startDate": "2027-09-10",
@@ -368,15 +368,15 @@
       "lat": 43.3614,
       "lon": -5.8593,
       "url": "https://rfeda.es",
-      "daysLeft": 266
+      "daysLeft": 263
     },
     {
+      "vehicleType": "Cotxes",
       "id": "rally-racc-catalunya-2027",
       "title": "🏁 RallyRACC Catalunya - Costa Daurada",
       "city": "Salou / PortAventura (Tarragona)",
       "country": "ES",
       "region": "espana",
-      "vehicleType": "Cotxes",
       "category": "Ral·li",
       "dateLabel": "22 - 24 Oct 2027",
       "startDate": "2027-10-22",
@@ -384,7 +384,7 @@
       "lat": 41.0869,
       "lon": 1.1572,
       "url": "https://rallyracc.com",
-      "daysLeft": 308
+      "daysLeft": 305
     },
     {
       "vehicleType": "Motos",
@@ -400,7 +400,7 @@
       "lat": 45.5197,
       "lon": 9.0811,
       "url": "https://www.eicma.it",
-      "daysLeft": 328
+      "daysLeft": 325
     },
     {
       "vehicleType": "Motos",
@@ -416,7 +416,7 @@
       "lat": 39.4858,
       "lon": -0.6281,
       "url": "https://circuitricardotormo.com",
-      "daysLeft": 336
+      "daysLeft": 333
     }
   ]
 }
