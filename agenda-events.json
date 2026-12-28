@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21T16:44:03.700Z",
+  "updatedAt": "2026-12-28T17:36:17.660Z",
   "total": 26,
   "events": [
     {
@@ -16,7 +16,7 @@
       "lat": 41.6132,
       "lon": -4.7495,
       "url": "https://www.clubturismoto.com",
-      "daysLeft": 18
+      "daysLeft": 11
     },
     {
       "vehicleType": "Motos",
@@ -32,7 +32,7 @@
       "lat": 41.2586,
       "lon": -3.9289,
       "url": "https://laleyendacontinua.info",
-      "daysLeft": 18
+      "daysLeft": 11
     },
     {
       "vehicleType": "Motos",
@@ -48,7 +48,7 @@
       "lat": 41.4988,
       "lon": -5.0069,
       "url": "https://motauros.es",
-      "daysLeft": 24
+      "daysLeft": 17
     },
     {
       "vehicleType": "Motos",
@@ -64,7 +64,7 @@
       "lat": 48.8021,
       "lon": 13.3189,
       "url": "https://www.bvdm.de",
-      "daysLeft": 39
+      "daysLeft": 32
     },
     {
       "vehicleType": "Motos",
@@ -80,7 +80,7 @@
       "lat": 40.0583,
       "lon": -0.8314,
       "url": "https://tumotoweb.com",
-      "daysLeft": 40
+      "daysLeft": 33
     },
     {
       "vehicleType": "Cotxes",
@@ -96,7 +96,7 @@
       "lat": 39.4858,
       "lon": -0.6281,
       "url": "https://volrace.com",
-      "daysLeft": 61
+      "daysLeft": 54
     },
     {
       "vehicleType": "Cotxes",
@@ -112,7 +112,7 @@
       "lat": 41.9794,
       "lon": 2.8214,
       "url": "https://rallyclassics.club",
-      "daysLeft": 80
+      "daysLeft": 73
     },
     {
       "vehicleType": "Mixt",
@@ -128,7 +128,7 @@
       "lat": 41.57,
       "lon": 2.2611,
       "url": "https://espiritudemontjuic.com",
-      "daysLeft": 88
+      "daysLeft": 81
     },
     {
       "vehicleType": "Cotxes",
@@ -144,7 +144,7 @@
       "lat": 39.4858,
       "lon": -0.6281,
       "url": "https://eurocrew.es",
-      "daysLeft": 89
+      "daysLeft": 82
     },
     {
       "vehicleType": "Cotxes",
@@ -160,7 +160,7 @@
       "lat": 37.8882,
       "lon": -4.7794,
       "url": "https://rfeda.es",
-      "daysLeft": 109
+      "daysLeft": 102
     },
     {
       "vehicleType": "Cotxes",
@@ -176,7 +176,7 @@
       "lat": 28.1235,
       "lon": -15.4363,
       "url": "https://rallyislascanarias.com",
-      "daysLeft": 122
+      "daysLeft": 115
     },
     {
       "vehicleType": "Motos",
@@ -192,7 +192,7 @@
       "lat": 36.7083,
       "lon": -6.0342,
       "url": "https://www.circuitodejerez.com",
-      "daysLeft": 124
+      "daysLeft": 117
     },
     {
       "vehicleType": "Motos",
@@ -208,7 +208,7 @@
       "lat": 40.4168,
       "lon": -3.7038,
       "url": "https://www.bmw-motorrad.es",
-      "daysLeft": 150
+      "daysLeft": 143
     },
     {
       "vehicleType": "Cotxes",
@@ -224,7 +224,7 @@
       "lat": 50.3356,
       "lon": 6.9475,
       "url": "https://24h-rennen.de",
-      "daysLeft": 152
+      "daysLeft": 145
     },
     {
       "vehicleType": "Motos",
@@ -240,7 +240,7 @@
       "lat": 41.6311,
       "lon": 0.8962,
       "url": "https://rider1000.com",
-      "daysLeft": 158
+      "daysLeft": 151
     },
     {
       "vehicleType": "Motos",
@@ -256,7 +256,7 @@
       "lat": 54.1678,
       "lon": -4.4793,
       "url": "https://www.iomttraces.com",
-      "daysLeft": 161
+      "daysLeft": 154
     },
     {
       "vehicleType": "Cotxes",
@@ -272,7 +272,7 @@
       "lat": 41.57,
       "lon": 2.2611,
       "url": "https://circuitcat.com",
-      "daysLeft": 165
+      "daysLeft": 158
     },
     {
       "vehicleType": "Motos",
@@ -288,7 +288,7 @@
       "lat": 41.57,
       "lon": 2.2611,
       "url": "https://www.circuitcat.com",
-      "daysLeft": 172
+      "daysLeft": 165
     },
     {
       "vehicleType": "Cotxes",
@@ -304,7 +304,7 @@
       "lat": 47.956,
       "lon": 0.2076,
       "url": "https://24h-lemans.com",
-      "daysLeft": 173
+      "daysLeft": 166
     },
     {
       "vehicleType": "Cotxes",
@@ -320,7 +320,7 @@
       "lat": 40.6172,
       "lon": -3.5856,
       "url": "https://volrace.com",
-      "daysLeft": 180
+      "daysLeft": 173
     },
     {
       "vehicleType": "Motos",
@@ -336,7 +336,7 @@
       "lat": 47.4917,
       "lon": 11.0955,
       "url": "https://www.bmw-motorrad.com",
-      "daysLeft": 193
+      "daysLeft": 186
     },
     {
       "vehicleType": "Mixt",
@@ -352,7 +352,7 @@
       "lat": 50.8594,
       "lon": -0.7589,
       "url": "https://goodwood.com",
-      "daysLeft": 199
+      "daysLeft": 192
     },
     {
       "vehicleType": "Cotxes",
@@ -368,7 +368,7 @@
       "lat": 43.3614,
       "lon": -5.8593,
       "url": "https://rfeda.es",
-      "daysLeft": 263
+      "daysLeft": 256
     },
     {
       "vehicleType": "Cotxes",
@@ -384,7 +384,7 @@
       "lat": 41.0869,
       "lon": 1.1572,
       "url": "https://rallyracc.com",
-      "daysLeft": 305
+      "daysLeft": 298
     },
     {
       "vehicleType": "Motos",
@@ -400,7 +400,7 @@
       "lat": 45.5197,
       "lon": 9.0811,
       "url": "https://www.eicma.it",
-      "daysLeft": 325
+      "daysLeft": 318
     },
     {
       "vehicleType": "Motos",
@@ -416,7 +416,7 @@
       "lat": 39.4858,
       "lon": -0.6281,
       "url": "https://circuitricardotormo.com",
-      "daysLeft": 333
+      "daysLeft": 326
     }
   ]
 }
